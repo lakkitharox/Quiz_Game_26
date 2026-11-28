@@ -759,7 +759,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v57";
+var BUILD_VERSION="Build v58";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -3340,6 +3340,46 @@ function resetPlayer(i){
   state.players[i].score=0;state.players[i].streak=0;state.players[i].correct=0;if(state.answers)state.answers[i]=null;if(state.answerSeq)state.answerSeq[i]=null;
   render(); toast("Player "+(i+1)+" score reset to 0 — their seat and name stay theirs");
 }
+function adminFreeSeat(i){
+  /* v58: Admin-only — free ONE player seat so another device can join
+     with the link. This is the deliberate exception to the v57 rule
+     that the host never writes seats: Admin explicitly frees the seat,
+     and only that seat. Cleared for that slot only: the seat claim
+     (occupied), Ready, the name, score, correct count, streak and
+     that slot's answers. The other seat, the room code, the question
+     bank and saved sessions are never touched. The seat fields go to
+     Firebase as one small multi-path update of just this slot; the
+     host-owned score/answer fields go out with the host's normal
+     delta publish (render queues it). The freed iPad sees its id
+     leave occupied[] in the room row and drops back to its join form
+     by itself (playerSeatCheck) — no new mechanism. */
+  if(live.mode==="player")return;
+  var freedName=dispName(i);
+  var wasSeated=!!live.occupied[i];
+  live.occupied[i]=null; live.ready[i]=false; live.lastSeen[i]=0;
+  state.players[i]={name:"Player "+(i+1),score:0,streak:0,correct:0};
+  if(state.answers)state.answers[i]=null;
+  if(state.answerTimes)state.answerTimes[i]=null;
+  if(state.answerSeq)state.answerSeq[i]=null;
+  if(state.lastGain)state.lastGain[i]=0;
+  if(state.pAns)state.pAns[i]=null;
+  state.answerLog=state.answerLog.filter(function(en){return en.player!==i;});
+  if(live.extraDelta)delete live.extraDelta["players/"+i+"/name"]; /* a pending Admin name edit for this slot must not resurrect the freed name */
+  if(live.mode==="host"&&live.code){
+    var r=roomRef(live.code);
+    if(r){
+      var upd={};
+      upd["occupied/"+i]=null;
+      upd["ready/"+i]=false;
+      upd["players/"+i+"/name"]="Player "+(i+1);
+      upd["pAns/"+i]=null;
+      upd["lastWriter"]=tabId;
+      r.update(fbClean(upd)).then(function(){markRoomsOk();}).catch(function(err){noteRoomsError(err);});
+    }
+  }
+  render();
+  toast(wasSeated?("Player "+(i+1)+" seat freed — "+freedName+" is out; another device can join as Player "+(i+1)+" with the link"):("Player "+(i+1)+" seat is free — a device can join as Player "+(i+1)+" with the link"));
+}
 
 /* ================= LIVE MONITOR ================= */
 function connFor(i){
@@ -3418,7 +3458,7 @@ function renderLiveMonitor(){
         +'<div class="pstats"><div class="pstat"><b>'+p.score+'</b><small>Score</small></div><div class="pstat"><b>'+p.correct+'</b><small>Correct</small></div><div class="pstat"><b>'+p.streak+'</b><small>Streak</small></div><div class="pstat"><b>'+fmtSecs(at)+'</b><small>Answer time</small></div></div>'
         +'<div class="panswer '+ansCls+'">'+ansBox+(conn.detail?'<div style="margin-top:6px;color:var(--muted);font-size:12.5px">'+esc(conn.detail)+'</div>':"")+'</div>'
         +histHtml
-        +'<div class="plinkrow"><a class="btn small" href="'+esc(screenPath('p'+(i+1)))+'" style="text-decoration:none">Open '+esc(dispName(i))+'</a></div>'
+        +'<div class="plinkrow"><a class="btn small" href="'+esc(screenPath('p'+(i+1)))+'" style="text-decoration:none">Open '+esc(dispName(i))+'</a><button class="btn small danger" onclick="adminFreeSeat('+i+')">Free seat</button></div>'
         +(live.mode==="host"?'<div style="font-size:12.5px;color:var(--muted);margin-top:6px">Last action: '+(live.lastSeen[i]?(Math.max(0,Math.round((Date.now()-live.lastSeen[i])/1000))+"s ago"):"—")+(live.occupied[i]?"":" · slot free")+'</div>':"")
         +'</div>';
     })(i);
