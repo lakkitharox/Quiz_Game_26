@@ -722,7 +722,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
       <div class="panel">
         <h3>About</h3>
         <p><b style="color:var(--text)">Myth or Fact</b> — 2 players · 10 random statements per round · fastest correct tap scores.</p>
-        <p style="margin-bottom:0"><b style="color:var(--text)">Build v54</b> · 28 Nov 2026 — v54: today's room code is one shared source of truth in Firebase (/todayRoom): Admin writes it on Create and on Change room code, and the Host and both iPads follow it first (date code only as fallback), so a fresh code reaches every screen without re-sending links. Start gate: the game cannot start — Manual or Automatic — until both seats hold real joined players with real names; a Start tap before that just says it is waiting for both players to join. Admin's room panels show the hosted code with the joined count, and a wrong code on a player screen now says “wrong code” instead of looking like a connection failure. Everything from v53 stays: sound effects, made in the page with Web Audio tones (no sound files). A short click on button presses (MYTH/FACT, Ready, Start, Next and the main Admin buttons), a tick on the countdown — firm in the last 3 seconds, much softer each second before that, and ticking through the “Next question in 3… 2… 1…” wait too — a chime when the answer reveals, and a short fanfare when the winner shows. Every screen (Host TV, both iPads, Admin) plays its own sounds; sound unlocks on the first tap on that screen (the browser rule — the join and Ready taps cover it) and never blocks or delays a tap. The 🔊/🔇 toggle sits in the top corner of every screen (top-left beside the timer on the iPads), sound is ON by default, and each device remembers its own choice. Everything from v52 stays: Automatic mode starts by itself when both players are Ready (once per room and session; Manual still waits for Start), a player's tap locks instantly on their own screen, answers are one small direct update, the Host shows “locked in” the moment its listener receives it, and player screens carry the small top-left timer. Firebase Realtime Database is the game server: one entry at rooms/&lt;code&gt; holds the whole game, the statement bank lives at /questions and finished games are recorded at /sessions. Each screen keeps exactly one listener on its room, writes only when someone acts, and makes no calls while idle.</p>
+        <p style="margin-bottom:0"><b style="color:var(--text)">Build v55</b> · 28 Nov 2026 — v55: the frozen-join fix. A host tab that reloads or is taken over now continues the room's stored write count instead of restarting at 0, and adopts any seats the room still holds before its first write — so a refresh can no longer wipe seated players, and their screens can no longer freeze on a confirmed seat the server no longer has. A player screen ignores a room update only when both its write count and its timestamp are older than the newest it has applied, never on the count alone; a row showing its own seat missing is always acted on. A player screen that is shown again, or whose connection drops and returns, re-checks its seat once against the room — no polling. The host adopts a player's seat, name and Ready from every player write, however it was based. Everything from v54 stays: today's room code is one shared source of truth in Firebase (/todayRoom): Admin writes it on Create and on Change room code, and the Host and both iPads follow it first (date code only as fallback), so a fresh code reaches every screen without re-sending links. Start gate: the game cannot start — Manual or Automatic — until both seats hold real joined players with real names; a Start tap before that just says it is waiting for both players to join. Admin's room panels show the hosted code with the joined count, and a wrong code on a player screen now says “wrong code” instead of looking like a connection failure. Everything from v53 stays: sound effects, made in the page with Web Audio tones (no sound files). A short click on button presses (MYTH/FACT, Ready, Start, Next and the main Admin buttons), a tick on the countdown — firm in the last 3 seconds, much softer each second before that, and ticking through the “Next question in 3… 2… 1…” wait too — a chime when the answer reveals, and a short fanfare when the winner shows. Every screen (Host TV, both iPads, Admin) plays its own sounds; sound unlocks on the first tap on that screen (the browser rule — the join and Ready taps cover it) and never blocks or delays a tap. The 🔊/🔇 toggle sits in the top corner of every screen (top-left beside the timer on the iPads), sound is ON by default, and each device remembers its own choice. Everything from v52 stays: Automatic mode starts by itself when both players are Ready (once per room and session; Manual still waits for Start), a player's tap locks instantly on their own screen, answers are one small direct update, the Host shows “locked in” the moment its listener receives it, and player screens carry the small top-left timer. Firebase Realtime Database is the game server: one entry at rooms/&lt;code&gt; holds the whole game, the statement bank lives at /questions and finished games are recorded at /sessions. Each screen keeps exactly one listener on its room, writes only when someone acts, and makes no calls while idle.</p>
       </div>
       </div>
     </div>
@@ -925,7 +925,7 @@ function getQ(){return state.active[state.idx]||state.questions[state.idx]||null
 
 /* ================= LIVE (v40: Firebase tables — see the game-server section below) ================= */
 var fbDb=null;
-var live={mode:"offline",code:null,channel:null,connected:false,mySlot:null,wantSlot:null,myName:"",clientId:persistedClientId("main"),joinError:"",roomWriteFails:0,roomWriteErrorShown:false,occupied:[null,null],ready:[false,false],readyPending:false,readyWant:null,answerPending:false,startPending:false,assigned:false,lastSeen:[0,0],hostHbTimer:null,startPendingTimer:null,lastStateAt:0,hasValidState:false,emptyRoom:false,joinPending:false,joinStartedAt:0,joinFromSlot:null,joinWaitTimer:null,lastWriteOkAt:0,lastWriteFailedAt:0,lastReadOkAt:0,lastReadFailed:false,claimDone:false,claimStamp:0,readyStamp:null,answerStamp:null,lastRowHostSeq:null};
+var live={mode:"offline",code:null,channel:null,connected:false,mySlot:null,wantSlot:null,myName:"",clientId:persistedClientId("main"),joinError:"",roomWriteFails:0,roomWriteErrorShown:false,occupied:[null,null],ready:[false,false],readyPending:false,readyWant:null,answerPending:false,startPending:false,assigned:false,lastSeen:[0,0],hostHbTimer:null,startPendingTimer:null,lastStateAt:0,hasValidState:false,emptyRoom:false,joinPending:false,joinStartedAt:0,joinFromSlot:null,joinWaitTimer:null,lastWriteOkAt:0,lastWriteFailedAt:0,lastReadOkAt:0,lastReadFailed:false,claimDone:false,claimStamp:0,readyStamp:null,answerStamp:null,lastRowHostSeq:null,lastRowTs:null};
 /* ================= PER-TAB HOST IDENTITY (v42) =================
    The single-host guard needs to tell TABS apart, but v41 made
    live.clientId one persisted id per BROWSER (“main”) — every tab in the
@@ -941,6 +941,7 @@ var hostBlocked=null; /* v42: set when the single-host guard refuses Create — 
 var hostForceOnce=false; /* v42: one guard bypass, armed only by the Take over button */
 var adoptSeats=null; /* v42: seats/players read from an existing room row just before (re)creating it, so a takeover or host restart never wipes seated players */
 var hostWriteSeq=0; /* v42: stamps each room write with this tab's id + a counter, so a read-back can tell “my save” from “another host tab's save” */
+var adoptHostSeq=null; /* v55: the hostSeq stored in the existing room row, read on create/takeover — the (re)starting host continues from it, so its writes never carry a lower hostSeq than followers have already seen */
 var pendingWantSlot=null; /* set by a /PlayerN screen's own join form so the host pins that exact slot */
 var joinDraft={"c0":"","n0":"","c1":"","n1":""}; /* v19: text typed into a player screen's join form, kept across stage re-renders (see render()) */
 var lastHostState=null, liveMyAnswer=null, liveMyIdx=-1, roomWriteQueued=false;
@@ -1342,7 +1343,7 @@ function onTodayRoomCode(c){
       /* Admin changed today's code — follow it: leave the old room
          and join the new one as a viewer. */
       detachRoomListener();
-      live.mode="offline"; live.code=null; live.connected=false; live.hasValidState=false; live.lastStateAt=0; lastHostState=null; live.lastRowHostSeq=null;
+      live.mode="offline"; live.code=null; live.connected=false; live.hasValidState=false; live.lastStateAt=0; lastHostState=null; live.lastRowHostSeq=null; live.lastRowTs=null;
       hostViewerJoin(c,false);
     } else if(live.mode==="offline"){
       stopHostDiscovery();
@@ -1471,7 +1472,7 @@ function buildStatePayload(){
     design:clone(liveDesign), screenTs:clone(designScreenTs), ts:Date.now(),
     pAns:clone(state.pAns), /* v47: the players' own answer writes ride in the row — the host adopts them from here */
     baseSeq:hostWriteSeq+1, lastWriter:tabId,
-    hostTab:tabId, hostSeq:++hostWriteSeq}; /* which host tab wrote this row, and its write count — the host ignores its own echoes (lastWriter) and spots stale-based player patches via baseSeq */
+    hostTab:tabId, hostSeq:++hostWriteSeq}; /* which host tab wrote this row, and its write count — the host ignores its own echoes (lastWriter); baseSeq is still stamped on writes but since v55 the host adopts seat fields from patches regardless of it */
 }
 
 function writeRoomState(){
@@ -1505,18 +1506,19 @@ function queueRoomWrite(){ if(roomWriteQueued) return; roomWriteQueued=true; set
    scans, no pings, no heartbeat writes. Adopting is field-by-field and
    idempotent: the host's own write echoes match its state and change
    nothing; a player patch changes only that player's seat fields.
-   A patch based on a stale host write (baseSeq older than the host's
-   current write count) contributes only its answer — seat claims and
-   Ready/name changes are re-issued by the player against the fresh
-   row it follows (playerReconcile), so nothing stale can resurrect a
-   freed seat or roll the game back. */
+   v55: seat claims and Ready/name changes are adopted from EVERY patch,
+   whatever host write it was based on (baseSeq is no longer consulted
+   here). The old freshness gate dropped exactly the patches a player
+   sent after a host restart — their base was the pre-restart write
+   count — and the host's next whole-row write then overwrote their
+   seat with its own empty copy, which is how a confirmed player
+   vanished from Admin while their iPad still showed “you're in”. */
 function hostRowChanged(row){
   if(live.mode!=="host"||!row||!row.state)return;
   var pl=row.state;
   if(pl.lastWriter===tabId)return; /* this tab's own write echoing back */
   live.lastStateAt=Date.now();
   var changed=false;
-  var fresh=(typeof pl.baseSeq!=="number")||pl.baseSeq>=hostWriteSeq;
   var occ=pl.occupied||[null,null];
   var pAns=pl.pAns||[null,null];
   for(var i=0;i<2;i++){
@@ -1533,8 +1535,7 @@ function hostRowChanged(row){
         toast(state.answers[0]!==null&&state.answers[1]!==null?"Both players in — revealing the answer!":state.players[i].name+" locked in ✓");
         maybeAutoReveal();
       }
-      if(!fresh)return; /* stale-based patch: answers only — seat fields wait for the player's re-issue against the fresh row */
-      /* --- seat claims --- */
+      /* --- seat claims: adopted regardless of the patch's baseSeq (v55) --- */
       if(occ[i]&&occ[i]!==live.occupied[i]){
         live.occupied[i]=occ[i]; live.lastSeen[i]=Date.now();
         var nm=pl.players&&pl.players[i]?String(pl.players[i].name||"").trim().slice(0,18):"";
@@ -1642,25 +1643,52 @@ function hostCreateRoom(){
   autoStartFiredKey=null; if(autoStartTimer){clearTimeout(autoStartTimer);autoStartTimer=null;} /* v52: a freshly created room gets a fresh automatic-start latch */
   live.code=getDailyRoomCode(); live.mode="host"; live.connected=false; live.occupied=[null,null]; live.ready=[false,false]; live.lastSeen=[0,0]; /* today's code — the same room all day, reopening never changes it */
   try{if(window.localStorage)localStorage.setItem(OPEN_ROOM_KEY,live.code);}catch(e){}
+  var hadAdopt=(!!adoptSeats||typeof adoptHostSeq==="number"); /* takeover already read the existing row — its seats and write count are adopted below, no second read needed */
   if(adoptSeats)applyAdoptedSeats(); /* takeover: seats go back in BEFORE the first write, so nobody is kicked */
-  /* Creating the room on Firebase: subscribe FIRST (the one listener on
-     rooms/<code>), then write the entry. The listener is what delivers
-     the room to every screen and proves the connection; the write's own
-     confirmation stamps hostWriteFresh. No gate, no read first, no
-     retries. */
-  writeTodayRoom(live.code); /* v54: today's code goes to the shared /todayRoom node first, so Host discovery and player joins on every other screen find THIS room */
-  hostSubscribeRow();
-  writeRoomState().then(function(wrote){
+  if(typeof adoptHostSeq==="number"&&adoptHostSeq>hostWriteSeq)hostWriteSeq=adoptHostSeq; /* v55: continue the row's write count, never restart below it */
+  adoptHostSeq=null;
+  var finishHostCreate=function(){
     if(live.mode!=="host")return;
-    if(wrote)toast("Today's room QUIZ-"+live.code+" is open — saved on Firebase, this one code works all day!");
+    /* Creating the room on Firebase: subscribe FIRST (the one listener on
+       rooms/<code>), then write the entry. The listener is what delivers
+       the room to every screen and proves the connection; the write's own
+       confirmation stamps hostWriteFresh. */
+    writeTodayRoom(live.code); /* v54: today's code goes to the shared /todayRoom node first, so Host discovery and player joins on every other screen find THIS room */
+    hostSubscribeRow();
+    writeRoomState().then(function(wrote){
+      if(live.mode!=="host")return;
+      if(wrote)toast("Today's room QUIZ-"+live.code+" is open — saved on Firebase, this one code works all day!");
+    });
+    updateLiveUI(); render();
+    stopHostDiscovery();
+    /* The single-host guard heartbeat below lives ONLY in this browser's
+       localStorage — it never touches Firebase. */
+    if(live.hostHbTimer)clearInterval(live.hostHbTimer);
+    var writeHb=function(){try{if(window.localStorage)localStorage.setItem(HOST_HB_KEY,JSON.stringify({code:live.code,clientId:live.clientId,tabId:tabId,ts:Date.now()}));}catch(e){}};
+    writeHb(); live.hostHbTimer=setInterval(writeHb,4000);
+  };
+  if(hadAdopt){finishHostCreate();return;}
+  /* v55 MONOTONIC hostSeq: a plain Create in a reloaded Admin tab used to
+     restart this tab's write counter at 0 and publish rows whose hostSeq
+     was LOWER than what the seated iPads had already seen — their
+     stale-read guard then discarded every new row and they froze on a
+     confirmed seat the server no longer held. So Create now makes ONE
+     read of the existing rooms/<code> row before its first write (one
+     call, only when someone taps Create — the quiet discipline holds):
+     the host continues from the row's stored hostSeq, and adopts any
+     seats that row still holds, so its first write can neither go
+     backwards nor erase a seated player. A deliberate close deletes the
+     row first (disconnectLive), so a genuinely fresh room still starts
+     empty; if the read does not answer, the room is created anyway. */
+  var createCode=live.code;
+  fetchRoomRow(createCode).then(function(row){
+    if(live.mode!=="host"||live.code!==createCode)return;
+    if(row&&row.state){
+      if(typeof row.state.hostSeq==="number"&&row.state.hostSeq>hostWriteSeq)hostWriteSeq=row.state.hostSeq;
+      if(!adoptSeats){adoptSeats={occupied:(row.state.occupied||[]).slice(),ready:(row.state.ready||[]).slice(),players:row.state.players||null};applyAdoptedSeats();}
+    }
+    finishHostCreate();
   });
-  updateLiveUI(); render();
-  stopHostDiscovery();
-  /* The single-host guard heartbeat below lives ONLY in this browser's
-     localStorage — it never touches Firebase. */
-  if(live.hostHbTimer)clearInterval(live.hostHbTimer);
-  var writeHb=function(){try{if(window.localStorage)localStorage.setItem(HOST_HB_KEY,JSON.stringify({code:live.code,clientId:live.clientId,tabId:tabId,ts:Date.now()}));}catch(e){}};
-  writeHb(); live.hostHbTimer=setInterval(writeHb,4000);
 }
 /* ================= HOST TAKEOVER (v42) =================
    The way out of a guard refusal: this tab reads the room row the other
@@ -1673,7 +1701,7 @@ function hostTakeOver(){
   if(live.mode!=="offline"){toast("Already in a live room");return;}
   var code=getDailyRoomCode();
   fetchRoomRow(code).then(function(row){
-    if(row&&row.state)adoptSeats={occupied:(row.state.occupied||[]).slice(),ready:(row.state.ready||[]).slice(),players:row.state.players||null};
+    if(row&&row.state){adoptSeats={occupied:(row.state.occupied||[]).slice(),ready:(row.state.ready||[]).slice(),players:row.state.players||null};if(typeof row.state.hostSeq==="number")adoptHostSeq=row.state.hostSeq; /* v55: the taking-over host continues the row's write count, never below it */}
     hostBlocked=null; clearLiveError();
     try{if(window.localStorage)localStorage.removeItem(HOST_HB_KEY);}catch(e){}
     hostForceOnce=true;
@@ -1802,7 +1830,7 @@ function playerJoinFrom(prefix){
   if(live.mode==="player"&&live.code===code&&live.joinPending){setStatus("Still connecting — writing your seat into the room… You are not in yet.");return;}
   if(live.mode!=="offline") disconnectLive(true);
   live.joinPending=true; live.joinStartedAt=Date.now();
-  live.mode="player"; live.code=code; live.myName=name.slice(0,18); live.connected=false; live.assigned=false; live.mySlot=null; live.wantSlot=pendingWantSlot; pendingWantSlot=null; live.joinFromSlot=live.wantSlot; live.clientId=persistedClientId((live.wantSlot===0||live.wantSlot===1)?("slot"+live.wantSlot):"join"); live.joinError=""; live.hasValidState=false; live.emptyRoom=false; live.claimDone=false; live.claimStamp=0; live.lastRowHostSeq=null;
+  live.mode="player"; live.code=code; live.myName=name.slice(0,18); live.connected=false; live.assigned=false; live.mySlot=null; live.wantSlot=pendingWantSlot; pendingWantSlot=null; live.joinFromSlot=live.wantSlot; live.clientId=persistedClientId((live.wantSlot===0||live.wantSlot===1)?("slot"+live.wantSlot):"join"); live.joinError=""; live.hasValidState=false; live.emptyRoom=false; live.claimDone=false; live.claimStamp=0; live.lastRowHostSeq=null; live.lastRowTs=null;
   lastHostState=null; liveMyAnswer=null; liveMyIdx=-1; live.readyPending=false; live.readyWant=null; live.answerPending=false;
   savePlayerDaySession(code,live.wantSlot); /* v21: remember the CODE (and slot) for the whole day — the name is per-session and is never stored */
   setStatus("Connecting to the room…");
@@ -1922,13 +1950,26 @@ function onRoomRow(row){
     return;
   }
   var pl=row.state||{};
-  /* Stale-read guard: a catch-up read issued earlier can resolve after
-     newer rows have already been applied. Host writes carry a rising
-     hostSeq — a row older than the newest one applied is ignored, so a
-     late stale read can never unseat a player or roll the game back. */
+  /* Stale-read guard (v55 rework): a catch-up read issued earlier can
+     resolve after newer rows have already been applied, so a genuinely
+     old row is still ignored — but never on hostSeq alone. The old guard
+     dropped every row whose hostSeq was below the highest seen, which
+     froze a seated iPad forever when the host tab reloaded and its
+     per-tab write counter restarted from 0: the iPad kept showing its
+     old confirmed seat while the (truthful) new rows were discarded.
+     Now a row is dropped only when BOTH its hostSeq AND its timestamp
+     are older than the newest applied row — a restarted host's rows
+     carry a fresh timestamp, so they are applied and the high-water
+     marks re-base onto them. And a row that shows THIS device's seat
+     missing while it believes itself seated is always processed, so
+     playerSeatCheck can end or re-claim the seat instead of the device
+     sitting on a frozen “you're in” screen. */
   if(typeof pl.hostSeq==="number"){
-    if(typeof live.lastRowHostSeq==="number"&&pl.hostSeq<live.lastRowHostSeq)return;
+    var rowTs=(typeof pl.ts==="number"&&isFinite(pl.ts))?pl.ts:0;
+    var seatMissing=(live.mode==="player"&&live.assigned&&(live.mySlot===0||live.mySlot===1)&&pl.occupied&&pl.occupied[live.mySlot]!==live.clientId);
+    if(!seatMissing&&typeof live.lastRowHostSeq==="number"&&pl.hostSeq<live.lastRowHostSeq&&typeof live.lastRowTs==="number"&&rowTs<live.lastRowTs)return;
     live.lastRowHostSeq=pl.hostSeq;
+    if(rowTs>0)live.lastRowTs=rowTs;
   }
   live.lastStateAt=Date.now();
   var merged={}; for(var k in pl)merged[k]=pl[k];
@@ -1974,6 +2015,51 @@ function playerSeatCheck(pl){
     toast("Admin reset your player slot — use the join form on this screen to rejoin");
     disconnectLive(true); switchView(myView);
   }
+}
+function revalidateMySeat(){
+  /* v55: ONE fresh read of rooms/<code>, run only when this player screen
+     is shown again or the socket reconnects — never on a timer, never
+     polled. The row goes through onRoomRow like any other arrival, so
+     playerSeatCheck re-judges the seat from the server's truth: if the
+     row no longer holds this device's id (e.g. a restarted host wiped
+     it), the assigned / “confirmed” display is cleared and the join form
+     comes back, instead of the screen sitting frozen on a seat that no
+     longer exists. If the read does not answer, nothing is claimed
+     either way — the screen keeps its last server-confirmed state. */
+  if(live.mode!=="player"||!live.code)return;
+  if(!live.assigned&&!live.joinPending)return;
+  var code=live.code;
+  fetchRoomRow(code).then(function(row){
+    if(live.mode!=="player"||live.code!==code)return;
+    if(row){onRoomRow(row);return;}
+    if(!live.lastReadFailed&&live.assigned){
+      /* The room itself is gone — the host closed it. Leave honestly,
+         the same way the row-deleted listener path does. */
+      var mv=live.mySlot===1?"p2":"p1";
+      toast("Admin closed the room — you can join a new room from this screen");
+      disconnectLive(true); switchView(mv);
+    }
+  });
+}
+var socketWasConnected=null, socketWatchStarted=false;
+function watchSocketReconnect(){
+  /* v55: Firebase's own connection state — ONE local listener, attached
+     once at load. It makes no calls while the socket is steady; only
+     when the socket has dropped and comes back does a seated player
+     screen re-check its seat with one fresh read (revalidateMySeat), so
+     a “Live / confirmed” display that went stale while the connection
+     was down corrects itself the moment the connection returns. */
+  if(socketWatchStarted)return;
+  var db=getDb(); if(!db)return;
+  socketWatchStarted=true;
+  var ref;
+  try{ref=db.ref(".info/connected");}catch(e){return;}
+  ref.on("value",function(snap){
+    var nowConnected=!!(snap&&snap.val());
+    var was=socketWasConnected;
+    socketWasConnected=nowConnected;
+    if(nowConnected&&was===false)revalidateMySeat();
+  });
 }
 function playerReconcile(pl){
   /* Event-driven self-healing — runs only when a NEW room row arrives,
@@ -2037,7 +2123,7 @@ function hostViewerJoin(code,viaStored){
   var db=getDb(); if(!db)return;
   if(live.mode!=="offline")return;
   discovery.active=false; /* the listener IS the discovery now */
-  live.mode="viewer"; live.code=code; live.connected=false; live.mySlot=null; live.assigned=false; lastHostState=null; liveMyAnswer=null; liveMyIdx=-1; live.lastStateAt=0; live.hasValidState=false; live.emptyRoom=false; live.lastRowHostSeq=null;
+  live.mode="viewer"; live.code=code; live.connected=false; live.mySlot=null; live.assigned=false; lastHostState=null; liveMyAnswer=null; liveMyIdx=-1; live.lastStateAt=0; live.hasValidState=false; live.emptyRoom=false; live.lastRowHostSeq=null; live.lastRowTs=null;
   subscribeRoomRow(code,function(status){
     if(status==="SUBSCRIBED"){
       live.connected=true; /* socket is up — “Live” itself still waits for a valid game state (hostIsAlive) */
@@ -2351,7 +2437,7 @@ function disconnectLive(silent){
   
   live.lastSeen=[0,0]; 
   detachRoomListener();
-  live.mode="offline";live.code=null;live.connected=false;live.mySlot=null;live.wantSlot=null;live.assigned=false;live.occupied=[null,null];live.ready=[false,false];live.startPending=false;lastHostState=null;liveMyAnswer=null;hostBlocked=null;live.lastWriteOkAt=0;live.lastWriteFailedAt=0;live.lastReadOkAt=0;live.claimDone=false;live.claimStamp=0;live.readyStamp=null;live.answerStamp=null;live.lastRowHostSeq=null;
+  live.mode="offline";live.code=null;live.connected=false;live.mySlot=null;live.wantSlot=null;live.assigned=false;live.occupied=[null,null];live.ready=[false,false];live.startPending=false;lastHostState=null;liveMyAnswer=null;hostBlocked=null;live.lastWriteOkAt=0;live.lastWriteFailedAt=0;live.lastReadOkAt=0;live.claimDone=false;live.claimStamp=0;live.readyStamp=null;live.answerStamp=null;live.lastRowHostSeq=null;live.lastRowTs=null;
   live.hasValidState=false; live.emptyRoom=false;
   if(wasPlayer){state.questions=clone(DEFAULT_QS);state.active=[];state.phase="lobby";state.idx=0;state.answers=[null,null];state.lastGain=[0,0];state.players=[{name:"Player 1",score:0,streak:0,correct:0},{name:"Player 2",score:0,streak:0,correct:0}];}
   updateLiveUI(); render();
@@ -3942,6 +4028,7 @@ loadBankFromFirebase(); /* v50: the shared bank lives in Firebase at /questions 
 renderCurrentSession(); renderSessionsStatus(); loadSessionsFromFirebase(); /* v28: saved game sessions, loaded from the same Firebase project */
 renderRoomsStatus(); probeGameServer(); /* v50: ONE read of rooms/<today's code> up front — so Admin → Live shows Firebase's real state before anyone tries to connect. If it fails, nothing retries in the background. */
 followTodayRoom(); /* v54: ONE listener on the shared /todayRoom node — today's code is followed from there first, so a fresh code reaches this screen by itself */
+watchSocketReconnect(); /* v55: ONE local listener on Firebase's connection state — a seated player re-checks its seat once when the socket comes back */
 var initialView=routeFromURL();
 switchView(initialView||"host");
 maybeHostViewer();
@@ -3990,6 +4077,7 @@ document.addEventListener("visibilitychange",function(){
   try{
     if(document.hidden)return;
     if(currentView==="host"&&live.mode==="offline")maybeHostViewer();
+    else if(live.mode==="player")revalidateMySeat(); /* v55: a player screen shown again re-checks its seat once against the room row */
   }catch(e){}
 });
 /* The room panel + connection pills re-render every 3s so the day's
