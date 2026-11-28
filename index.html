@@ -96,7 +96,15 @@ a{color:inherit}
    seconds left while the question is open, then “Next question in N…”
    through the reveal dwell, so the wait never feels dead. Local clock
    only; never covers the question or the buttons. */
-.corner-timer{position:absolute;top:10px;left:10px;z-index:6;padding:6px 11px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.28);color:#fff;font-size:12.5px;font-weight:800;letter-spacing:.02em;backdrop-filter:blur(6px);pointer-events:none;white-space:nowrap}
+.corner-timer{position:absolute;top:10px;left:60px;z-index:6;padding:6px 11px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.28);color:#fff;font-size:12.5px;font-weight:800;letter-spacing:.02em;backdrop-filter:blur(6px);pointer-events:none;white-space:nowrap}
+/* v53: speaker mute toggle — a persistent button OUTSIDE the stage markup
+   (stages rebuild every second; this must never be swapped mid-tap).
+   On player screens it sits top-left, right beside the corner timer;
+   on the Host screen top-right; in the topbar on Admin / Join. */
+.mute-btn{width:42px;height:42px;min-height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:18px;display:grid;place-items:center;padding:0;flex:none;line-height:1}
+.mute-btn.muted{opacity:.65}
+.stage-mute{position:fixed;top:10px;z-index:48;background:rgba(0,0,0,.45);border-color:rgba(255,255,255,.3);color:#fff;backdrop-filter:blur(6px)}
+.stage-mute.left{left:10px}.stage-mute.right{right:10px}
 /* v35: persistent error line — stays on screen until the problem is actually fixed; never used for success claims */
 .live-error{position:fixed;left:50%;transform:translateX(-50%);bottom:52px;z-index:47;max-width:min(680px,92vw);padding:11px 16px;border-radius:14px;background:rgba(69,10,10,.93);border:1.5px solid var(--red);color:#FECACA;font-size:13.5px;font-weight:700;line-height:1.45;text-align:center;backdrop-filter:blur(8px)}
 
@@ -383,12 +391,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
     <a data-view="join" id="nav-join" href="/join">Join</a>
     <a data-view="admin" id="nav-admin" href="/admin">⚙ Admin</a>
   </nav>
+  <button class="mute-btn" id="muteBtnTop" onclick="toggleMute()" aria-label="Sound on — tap to mute" title="Sound on">🔊</button>
 </div></header>
 
 <!-- ================= HOST — full screen ================= -->
 <section id="view-host">
   <div class="stage" id="hostStage"></div>
   <div class="conn-pill-fixed" id="hostConnPill">○ Not connected</div>
+  <button class="mute-btn stage-mute right" id="muteBtnHost" onclick="toggleMute()" aria-label="Sound on — tap to mute" title="Sound on">🔊</button>
   <button class="host-connect-btn" id="hostConnectBtn" onclick="openHostLogin(true)" hidden>🔑 Connect to room</button>
   <!-- v39 HOST LOGIN POP-UP: the Host screen DOES need to connect to the room.
        The operator types the code here (masked, like a password) and taps
@@ -416,8 +426,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 </section>
 
 <!-- ================= PLAYER 1 / 2 — full screen ================= -->
-<section id="view-p1" hidden><div class="stage" id="p1Stage"></div><div class="join-dock" id="p1Dock" hidden></div><div class="conn-pill-fixed" id="p1ConnPill">○ Not connected</div></section>
-<section id="view-p2" hidden><div class="stage" id="p2Stage"></div><div class="join-dock" id="p2Dock" hidden></div><div class="conn-pill-fixed" id="p2ConnPill">○ Not connected</div></section>
+<section id="view-p1" hidden><div class="stage" id="p1Stage"></div><div class="join-dock" id="p1Dock" hidden></div><div class="conn-pill-fixed" id="p1ConnPill">○ Not connected</div><button class="mute-btn stage-mute left" id="muteBtnP1" onclick="toggleMute()" aria-label="Sound on — tap to mute" title="Sound on">🔊</button></section>
+<section id="view-p2" hidden><div class="stage" id="p2Stage"></div><div class="join-dock" id="p2Dock" hidden></div><div class="conn-pill-fixed" id="p2ConnPill">○ Not connected</div><button class="mute-btn stage-mute left" id="muteBtnP2" onclick="toggleMute()" aria-label="Sound on — tap to mute" title="Sound on">🔊</button></section>
 
 <!-- ================= IPAD JOIN (live) ================= -->
 <section id="view-join" hidden>
@@ -712,7 +722,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
       <div class="panel">
         <h3>About</h3>
         <p><b style="color:var(--text)">Myth or Fact</b> — 2 players · 10 random statements per round · fastest correct tap scores.</p>
-        <p style="margin-bottom:0"><b style="color:var(--text)">Build v52</b> · 28 Nov 2026 — v52: in Automatic mode the game now starts by itself — when the room shows both players seated, named and Ready while the game is still in the lobby, the host starts the session on its own and the first question pops up on the Host and both iPads, with nobody pressing Start. It fires only once per room and session (a Ready re-send or a reconnect never restarts it, and it never fires while playing or after the game has finished); in Manual mode nothing starts until Admin presses Start. Everything from v51 stays: a player's tap locks instantly on their own screen (“Sending…” → “Locked in” only when a room row confirms it), answers are one small direct update of just that player's own answer fields, the Host shows “locked in” the moment its room listener receives it, and player screens carry the small top-left timer. Firebase Realtime Database is the game server: one entry at rooms/&lt;code&gt; holds the whole game, the statement bank lives at /questions and finished games are recorded at /sessions. Each screen keeps exactly one listener on its room, writes only when someone acts, and makes no calls while idle.</p>
+        <p style="margin-bottom:0"><b style="color:var(--text)">Build v53</b> · 28 Nov 2026 — v53: sound effects, made in the page with Web Audio tones (no sound files). A short click on button presses (MYTH/FACT, Ready, Start, Next and the main Admin buttons), a tick on the countdown — firm in the last 3 seconds, much softer each second before that, and ticking through the “Next question in 3… 2… 1…” wait too — a chime when the answer reveals, and a short fanfare when the winner shows. Every screen (Host TV, both iPads, Admin) plays its own sounds; sound unlocks on the first tap on that screen (the browser rule — the join and Ready taps cover it) and never blocks or delays a tap. The 🔊/🔇 toggle sits in the top corner of every screen (top-left beside the timer on the iPads), sound is ON by default, and each device remembers its own choice. Everything from v52 stays: Automatic mode starts by itself when both players are Ready (once per room and session; Manual still waits for Start), a player's tap locks instantly on their own screen, answers are one small direct update, the Host shows “locked in” the moment its listener receives it, and player screens carry the small top-left timer. Firebase Realtime Database is the game server: one entry at rooms/&lt;code&gt; holds the whole game, the statement bank lives at /questions and finished games are recorded at /sessions. Each screen keeps exactly one listener on its room, writes only when someone acts, and makes no calls while idle.</p>
       </div>
       </div>
     </div>
@@ -783,6 +793,76 @@ function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"
 function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(function(){t.classList.remove("show")},2400)}
 function initials(n){return String(n||"P").trim().split(/\s+/).map(function(w){return w[0]}).join("").slice(0,2).toUpperCase()||"P"}
 function clone(o){return JSON.parse(JSON.stringify(o))}
+
+/* ================= SOUND (v53) =================
+   All sounds are Web Audio tones made in the page — no sound files.
+   Each screen plays its OWN sounds from its own state changes, so the
+   Host TV, both iPads and Admin each sound independently and nothing
+   extra ever touches Firebase. Browsers block audio until the first
+   tap on a screen: the AudioContext is created/resumed on the first
+   pointerdown or click (the join and Ready taps cover this), and every
+   play call is fire-and-forget — a sound can never block, delay or
+   break a tap. The mute choice is remembered per device. */
+var SND_MUTE_KEY="tfq-sound-muted-v1";
+var soundMuted=false;
+try{soundMuted=!!(window.localStorage&&localStorage.getItem(SND_MUTE_KEY)==="1");}catch(e){}
+var audioCtx=null;
+var lastDwellN=null; /* v53: last “Next question in N…” second this screen ticked for — one tick per second, never two */
+function sndEnsure(){
+  try{
+    if(!audioCtx){var AC=window.AudioContext||window.webkitAudioContext; if(!AC)return null; audioCtx=new AC();}
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    return audioCtx;
+  }catch(e){return null;}
+}
+function sndTone(freq,dur,delay,peak,type,slideTo){
+  if(soundMuted||!audioCtx)return; /* no context yet = not unlocked on this screen — stay silent, never queue */
+  try{
+    if(audioCtx.state==="suspended")audioCtx.resume();
+    var t0=audioCtx.currentTime+(delay||0);
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||"sine"; o.frequency.setValueAtTime(freq,t0);
+    if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t0+dur);
+    g.gain.setValueAtTime(0.0001,t0);
+    g.gain.exponentialRampToValueAtTime(peak||0.08,t0+0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0); o.stop(t0+dur+0.05);
+  }catch(e){}
+}
+function sfxClick(){sndTone(620,0.06,0,0.07,"triangle",340);}
+function sfxTick(left){if(left<=3)sndTone(1050,0.08,0,0.11,"square");else sndTone(840,0.035,0,0.028,"sine");}
+function sfxReveal(){sndTone(784,0.14,0,0.09,"sine");sndTone(1175,0.24,0.09,0.09,"sine");}
+function sfxWinner(){[523,659,784,1047].forEach(function(f,i){sndTone(f,0.16,i*0.11,0.1,"triangle");});sndTone(1319,0.36,0.46,0.1,"triangle");}
+function syncMuteBtns(){
+  document.querySelectorAll(".mute-btn").forEach(function(b){
+    b.textContent=soundMuted?"🔇":"🔊";
+    b.setAttribute("aria-label",soundMuted?"Sound off — tap to turn on":"Sound on — tap to mute");
+    b.title=soundMuted?"Sound off":"Sound on";
+    b.classList.toggle("muted",soundMuted);
+  });
+}
+function toggleMute(){
+  soundMuted=!soundMuted;
+  try{if(window.localStorage)localStorage.setItem(SND_MUTE_KEY,soundMuted?"1":"0");}catch(e){}
+  syncMuteBtns();
+  if(!soundMuted){sndEnsure();sfxClick();} /* unmuting answers with a click so the player hears sound is back */
+}
+/* Unlock on the first tap anywhere on this screen (browser rule), and
+   one soft click for every real button press — MYTH/FACT taps, Ready,
+   Start, Next and the main Admin buttons are all <button>s, so this one
+   delegated listener covers them all without touching their handlers.
+   Capture is not used and nothing here stops or delays the tap itself. */
+document.addEventListener("pointerdown",function(){sndEnsure();},{passive:true});
+document.addEventListener("click",function(ev){
+  sndEnsure();
+  try{
+    var t=ev.target; if(!t||!t.closest)return;
+    if(t.closest(".mute-btn"))return; /* the toggle speaks for itself */
+    var b=t.closest("button"); if(!b||b.disabled)return;
+    sfxClick();
+  }catch(e){}
+},false);
 
 /* ================= DESIGN (customisable screens) ================= */
 var HOST_ELS={badge:{label:"Live badge / title",x:14,y:10,s:100,show:true},timer:{label:"Timer",x:88,y:12,s:100,show:true},logo:{label:"Logo image",x:50,y:20,s:100,show:false},headline:{label:"Headline text",x:50,y:31,s:100,show:false},question:{label:"Question",x:50,y:48,s:100,show:true},subtext:{label:"Sub-text / tagline",x:50,y:66,s:100,show:false},score1:{label:"Player 1 — name & score",x:23,y:85,s:100,show:true},score2:{label:"Player 2 — name & score",x:77,y:85,s:100,show:true}};
@@ -2025,6 +2105,12 @@ function applyRemoteState(pl){
   var newTimerDur=(typeof pl.timerDur==="number"&&isFinite(pl.timerDur)&&pl.timerDur>=0)?pl.timerDur:null;
   var newPoints=(typeof pl.points==="number"&&isFinite(pl.points)&&pl.points>=0)?pl.points:null;
   var keepLocalTime=(pl.phase==="playing"&&state.phase==="playing"&&validIdx===state.idx&&newTimeLeft!==null&&typeof state.timeLeft==="number"&&isFinite(state.timeLeft)&&newTimeLeft>state.timeLeft);
+  /* v53: this screen's own sounds for state changes that arrive from
+     the room row — chime the moment it enters the reveal, fanfare the
+     moment the winner lands. Transition-only: a re-delivered row for
+     the phase this screen is already in stays silent. */
+  if(pl.phase==="reveal"&&state.phase!=="reveal")sfxReveal();
+  if(pl.phase==="finished"&&state.phase!=="finished")sfxWinner();
   /* v51: stamp the moment THIS screen enters the reveal — the player
      screens' corner countdown (“Next question in 3… 2… 1…”) runs off
      this local stamp and the shared dwell length, nothing else. */
@@ -2694,6 +2780,7 @@ function startTimer(){
     if(state.paused)return;
     state.timeLeft--;
     if(state.timeLeft<=0){state.timeLeft=0;revealAnswer();return;} /* v36: the timer reveals the answer in BOTH modes — Automatic and Manual (“Timer reveals it”) */
+    sfxTick(state.timeLeft); /* v53: countdown tick — firm in the last 3 seconds, a much softer tick each second before that */
     var hs=$("hostStage");hs.innerHTML=hostStageHTML();applyAccent(hs,liveDesign.host);
     var s1=$("p1Stage");s1.innerHTML=playerStageHTML(0);applyAccent(s1,liveDesign.player1);
     var s2=$("p2Stage");s2.innerHTML=playerStageHTML(1);applyAccent(s2,liveDesign.player2);
@@ -2800,13 +2887,13 @@ function revealAnswer(){
   });
   if(state.answerLog.length>40)state.answerLog=state.answerLog.slice(-40);
   revealStartedAt=Date.now(); /* v51: this screen's reveal dwell starts now — the player screens' corner countdown runs off it */
-  state.phase="reveal"; render();
+  state.phase="reveal"; sfxReveal(); render(); /* v53: reveal chime on this screen */
   queueSaveSession("playing"); /* v28: persist this statement's answers + scores to the session record */
   scheduleAutoAdvance(); /* v36: Automatic only — moves on by itself after the dwell; in Manual this does nothing and Admin taps Next */
 }
 function nextQuestion(){if(live.mode==="player")return;clearAutoAdvance();state.idx++;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();render();startTimer();}
-function finishGame(){if(live.mode==="player")return;clearAutoAdvance();state.phase="finished";stopTimer();render();saveSessionRecord("finished");}
-function endGame(){if(live.mode==="player"){toast("Only Admin / host can end the game");return;}clearAutoAdvance();stopTimer();state.paused=false;state.phase="finished";render();saveSessionRecord("finished");toast("Game stopped by Admin — winner is on the Host screen 🏆");}
+function finishGame(){if(live.mode==="player")return;clearAutoAdvance();state.phase="finished";stopTimer();sfxWinner();render();saveSessionRecord("finished");} /* v53: winner fanfare */
+function endGame(){if(live.mode==="player"){toast("Only Admin / host can end the game");return;}clearAutoAdvance();stopTimer();state.paused=false;state.phase="finished";sfxWinner();render();saveSessionRecord("finished");toast("Game stopped by Admin — winner is on the Host screen 🏆");} /* v53: winner fanfare */
 function stopToLobby(){if(live.mode==="player"){toast("Only Admin / host can stop the game");return;}clearAutoAdvance();stopTimer();state.paused=false;state.phase="lobby";state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;render();toast("■ Game stopped — back to lobby. Scores kept; press Start to play again.");}
 function restartGame(){if(live.mode==="player"){toast("Only Admin / host can restart");return;}clearAutoAdvance();state.paused=false;startGame();} /* v30: startGame reports the outcome — no unconditional “restarted” toast */
 function togglePause(){
@@ -3695,7 +3782,7 @@ try{if(location.hash){history.replaceState(null,"",location.pathname+location.se
 refreshNavLinks();
 restorePublishedDesign(); /* last Go Live design, restored before first paint so a reload keeps it */
 restoreQuestionBank(); /* instant paint from this browser's cache — Firebase load below overrides it with the shared bank */
-render(); updateLiveUI();
+render(); updateLiveUI(); syncMuteBtns(); /* v53: paint this device's remembered sound choice on every mute toggle */
 loadBankFromFirebase(); /* v50: the shared bank lives in Firebase at /questions — read once over the cache as soon as it answers; seeded from DEFAULT_QS if empty */
 renderCurrentSession(); renderSessionsStatus(); loadSessionsFromFirebase(); /* v28: saved game sessions, loaded from the same Firebase project */
 renderRoomsStatus(); probeGameServer(); /* v50: ONE read of rooms/<today's code> up front — so Admin → Live shows Firebase's real state before anyone tries to connect. If it fails, nothing retries in the background. */
@@ -3713,7 +3800,16 @@ maybeHostViewer();
    and the next question all arrive as room-row changes. */
 setInterval(function(){
   try{
+    if(state.phase!=="reveal")lastDwellN=null; /* v53: re-arm the dwell tick for the next reveal */
     if(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused){
+      /* v53: tick each second of the “Next question in 3… 2… 1…” dwell
+         countdown on this screen (lastDwellN keeps it to one tick per
+         second). Runs on host tabs too — the dwell is shown there as
+         “Next statement coming up…”. */
+      if(revealStartedAt){
+        var dn=Math.ceil((AUTO_REVEAL_DWELL_MS-(Date.now()-revealStartedAt))/1000); if(dn>3)dn=3; if(dn<1)dn=1;
+        if(dn!==lastDwellN){lastDwellN=dn;sfxTick(dn);}
+      }
       /* v51: during the reveal dwell, re-render the player stage on view
          once a second so its corner countdown (“Next question in 3… 2…
          1…”) ticks. Display only — no server calls; the next question
@@ -3725,6 +3821,7 @@ setInterval(function(){
     if(live.mode!=="viewer"&&live.mode!=="player")return;
     if(state.phase!=="playing"||state.paused||state.timerDur===0)return;
     if(state.timeLeft>0)state.timeLeft--;
+    if(state.timeLeft>0)sfxTick(state.timeLeft); /* v53: follower countdown tick — same rule as the host's timer (firm last 3s, soft before) */
     var hs=$("hostStage"); if(hs&&currentView==="host"){hs.innerHTML=hostStageHTML();applyAccent(hs,liveDesign.host);}
     var s1=$("p1Stage"); if(s1&&currentView==="p1"){s1.innerHTML=playerStageHTML(0);applyAccent(s1,liveDesign.player1);}
     var s2=$("p2Stage"); if(s2&&currentView==="p2"){s2.innerHTML=playerStageHTML(1);applyAccent(s2,liveDesign.player2);}
