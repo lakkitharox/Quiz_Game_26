@@ -626,7 +626,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
            again instead of waiting for a message that may never come. -->
       <div class="panel">
         <h3>☁️ Game server — Firebase</h3>
-        <p>One entry at <b style="color:var(--text)">rooms/&lt;code&gt;</b> in the Firebase Realtime Database is the whole game: room code, players, Ready states, question, scores, winner and the screen designs. Every screen follows that entry with one listener — changes arrive live. Player taps (join, name, Ready, answer) are written straight into the same entry by the player, and the Host adopts them from it. When nobody is doing anything, no screen calls the server at all.</p>
+        <p>One entry at <b style="color:var(--text)">rooms/&lt;code&gt;</b> in the Firebase Realtime Database is the game itself: room code, players, Ready states, question, scores and winner. The screen designs live in their own entry at <b style="color:var(--text)">designs/&lt;code&gt;</b> — every screen reads that once and only re-downloads it when Admin actually changes it, so the room entry stays a few KB. Every screen follows its entries with one listener each — changes arrive live. Player taps (join, name, Ready, answer) are written straight into the room entry by the player, and the Host adopts them from it. When nobody is doing anything, no screen calls the server at all.</p>
         <div id="roomsStatus" style="font-size:13px;line-height:1.55;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:0 0 14px;background:var(--card2)">☁️ Checking…</div>
         
       </div>
@@ -759,7 +759,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v59";
+var BUILD_VERSION="Build v60";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -968,6 +968,158 @@ var lastHostState=null, liveMyAnswer=null, liveMyIdx=-1, roomWriteQueued=false;
    stamp for that screen is at least as new as the one it already has,
    so publishing one screen can never roll another screen back. */
 var designScreenTs={host:0,player1:0,player2:0};
+/* ================= v60: THE DESIGN LIVES IN ITS OWN NODE =================
+   The screen designs no longer ride inside rooms/<code>. They live at
+   designs/<code> in the same Realtime Database, keyed by room code:
+   {host, player1, player2, screenTs, updatedAt}. Every screen holds ONE
+   listener on that node — Firebase delivers it once on attach and again
+   only when Admin actually publishes a change, so the ~3 MB design is
+   downloaded once per screen, not with every room write. The room row
+   now carries only game data (a few KB), so even a bad rewrite costs
+   nothing. In memory, liveDesign always holds the full design exactly
+   as before — only the STORED form changes:
+   DEDUPE — when a screen's bgImage and logoUrl are the same image
+   byte-for-byte (the Host screen's was), the stored copy keeps the
+   image ONCE: logoUrl is stored empty with _logoSameAsBg set, and
+   reading expands it back to logoUrl = bgImage. The bytes are stored
+   as-is — never recompressed or re-encoded. If Admin later sets a
+   different logo, the two differ and both are stored. */
+var designFbRefObj=null, designFbHandler=null, designFbCode=null;
+var designMigrateDone={}; /* per room code, this page load: the legacy in-room design is moved at most once per load — and after the move the room no longer carries one, so later loads have nothing to move */
+var lastDesignWriteSig={}; /* per room code: the exact payload this tab last wrote to designs/<code> — an unchanged design is never written twice */
+function designRef(code){return fbRef("designs/"+code);}
+function dedupeScreenForStore(d){
+  var c=clone(d);
+  if(c&&c.bgImage&&c.logoUrl&&c.bgImage===c.logoUrl){c.logoUrl="";c._logoSameAsBg=true;}
+  return c;
+}
+function expandScreenFromStore(c){
+  if(!c||typeof c!=="object")return c;
+  var d=clone(c);
+  if(d._logoSameAsBg){d.logoUrl=d.bgImage||"";delete d._logoSameAsBg;}
+  return d;
+}
+function dedupeDesignForStore(des){
+  var out={};
+  ["host","player1","player2"].forEach(function(k){if(des&&des[k])out[k]=dedupeScreenForStore(des[k]);});
+  return out;
+}
+function expandDesignFromStore(stored){
+  var out=clone(DEFAULT_DESIGN);
+  ["host","player1","player2"].forEach(function(k){if(stored&&stored[k])out[k]=expandScreenFromStore(stored[k]);});
+  return out;
+}
+function currentDesignCode(){return live.code||todayRoomCache||getDailyRoomCode();}
+function applyRemoteDesign(val){
+  /* A designs/<code> value arrived (the once-on-attach delivery, or a
+     real Admin publish). Same publish-stamp rule as always: a screen
+     is adopted only when its stamp is at least as new as the one this
+     screen already has, so a stale tab can never roll a screen back.
+     A payload identical to what this screen already shows is a no-op. */
+  if(!val||typeof val!=="object")return;
+  var merged=false;
+  ["host","player1","player2"].forEach(function(k){
+    var raw=val[k]; if(!raw)return;
+    var inc=expandScreenFromStore(raw);
+    var incTs=(val.screenTs&&typeof val.screenTs[k]==="number")?val.screenTs[k]:(typeof val.updatedAt==="number"?val.updatedAt:null);
+    if(incTs===null)return;
+    if(JSON.stringify(inc)===JSON.stringify(liveDesign[k])){if(incTs>designScreenTs[k])designScreenTs[k]=incTs;return;}
+    if(incTs>=designScreenTs[k]){liveDesign[k]=inc;designScreenTs[k]=incTs;merged=true;}
+  });
+  if(merged){
+    ensureDesign();
+    if(!designIsDirty())design=clone(liveDesign); /* an Admin tab with unsaved draft edits keeps its draft — only the live design moves */
+    persistPublishedDesign();
+    render();
+    if(!$("view-admin").hidden)renderDesigner();
+  }
+}
+function detachDesignListener(){
+  if(designFbRefObj&&designFbHandler){try{designFbRefObj.off("value",designFbHandler);}catch(e){}}
+  else if(designFbRefObj){try{designFbRefObj.off("value");}catch(e){}}
+  designFbRefObj=null; designFbHandler=null; designFbCode=null;
+}
+function followDesign(code){
+  /* This screen's ONE listener on designs/<code> — attached when the
+     screen points at a room, re-pointed when today's code changes,
+     never stacked, never polled. */
+  if(!code)return;
+  code=normalizeCode(code); if(code.length<3)return;
+  if(designFbCode===code&&designFbRefObj)return;
+  var r=designRef(code); if(!r)return;
+  detachDesignListener();
+  designFbRefObj=r; designFbCode=code;
+  var handler=function(snap){
+    if(designFbRefObj!==r)return;
+    var val=snap.val();
+    if(val===null||val===undefined)return; /* no design published for this room yet — the local copy stands; a legacy in-room design, if any, is migrated by migrateLegacyDesign */
+    applyRemoteDesign(val);
+  };
+  designFbHandler=handler;
+  r.on("value",handler,function(){});
+}
+function writeDesignToFirebase(screenKey){
+  /* Admin's publish path (Go Live): ONE update of designs/<code> —
+     just the published screen (or all three), deduped, with its
+     publish stamp. A payload identical to the last one this tab wrote
+     is not sent again. Resolves true when Firebase confirms (or the
+     node already holds exactly this). */
+  var code=currentDesignCode(); if(!code)return Promise.resolve(false);
+  var r=designRef(code); if(!r)return Promise.resolve(false);
+  var stored=dedupeDesignForStore(liveDesign);
+  var upd={};
+  if(screenKey){if(!stored[screenKey])return Promise.resolve(false);upd[screenKey]=stored[screenKey];upd["screenTs/"+screenKey]=designScreenTs[screenKey];}
+  else{["host","player1","player2"].forEach(function(k){if(stored[k]){upd[k]=stored[k];upd["screenTs/"+k]=designScreenTs[k];}});}
+  upd.updatedAt=Date.now();
+  var sig=JSON.stringify(upd);
+  if(lastDesignWriteSig[code]===sig)return Promise.resolve(true); /* unchanged — write nothing */
+  return r.update(fbClean(upd)).then(function(){lastDesignWriteSig[code]=sig;markRoomsOk();return true;}).catch(function(err){noteRoomsError(err);return false;});
+}
+function seedDesignNodeIfEmpty(code){
+  /* On Create, if designs/<code> has nothing yet, this tab's published
+     design (restored from this browser, or just published) seeds it —
+     ONE read on the Create action only. A node that already holds a
+     design is never overwritten here; the followDesign listener adopts
+     it by publish stamps instead. */
+  var dr=designRef(code); if(!dr)return;
+  dr.once("value").then(function(snap){
+    var v=snap.val();
+    if(v&&(v.host||v.player1||v.player2))return;
+    writeDesignToFirebase(null);
+  }).catch(function(){});
+}
+function migrateLegacyDesign(code,roomDesign,roomScreenTs){
+  /* v60 MIGRATION — a room row written by an older build still carries
+     its design inside it (the live room 7339 holds ~3 MB of it). The
+     first screen that sees that row moves it: ONE read of
+     designs/<code>; if the node is empty, the room's design is copied
+     there (deduped — the image stored once, bytes untouched), and
+     either way the design fields are then removed from the room with a
+     small delta update ({design:null, screenTs:null} — never a
+     whole-row write), so the room shrinks to a few KB. The design
+     itself is never deleted. Runs at most once per code per page load,
+     and once the room is clean no later load has anything to move. */
+  if(!code||!roomDesign)return;
+  code=normalizeCode(code); if(code.length<3)return;
+  if(designMigrateDone[code])return;
+  designMigrateDone[code]=true;
+  var dr=designRef(code); if(!dr){designMigrateDone[code]=false;return;}
+  dr.once("value").then(function(snap){
+    var existing=snap.val();
+    var cleanRoom=function(){
+      var rr=roomRef(code); if(!rr)return;
+      rr.update({design:null,screenTs:null}).then(function(){markRoomsOk();}).catch(function(){});
+    };
+    if(existing&&(existing.host||existing.player1||existing.player2)){cleanRoom();return;} /* already moved — just shrink the room */
+    var stored=dedupeDesignForStore(expandDesignFromStore(roomDesign));
+    var node={screenTs:{},updatedAt:Date.now()};
+    ["host","player1","player2"].forEach(function(k){
+      if(stored[k])node[k]=stored[k];
+      node.screenTs[k]=(roomScreenTs&&typeof roomScreenTs[k]==="number")?roomScreenTs[k]:node.updatedAt;
+    });
+    dr.set(fbClean(node)).then(function(){markRoomsOk();cleanRoom();}).catch(function(){});
+  }).catch(function(){});
+}
 function diagTime(ts){if(!ts)return "—";try{return new Date(ts).toLocaleTimeString();}catch(e){return "—";}}
 
 function getDb(){
@@ -1351,6 +1503,7 @@ function onTodayRoomCode(c){
      the local day record (so links and prefills agree), a Host viewer
      re-points at the new room by itself, and an unjoined iPad's join
      form is prefilled with the new code — no link needs re-sending. */
+  try{followDesign(c);}catch(e){} /* v60: the design listener follows today's code too — designs/<new code> replaces designs/<old code> */
   if(live.mode==="host")return;
   if(currentView!=="admin"){
     try{
@@ -1495,8 +1648,11 @@ function failJoin(msg){
 }
 /* ================= v57: THE HOST OWNS ONLY THE GAME FIELDS =================
    The room row is shared, field by field: the HOST owns the game —
-   phase, timer, question, scores, winner, design — and each PLAYER
+   phase, timer, question, scores, winner — and each PLAYER
    owns their own seat (occupied, ready, their name, their answer).
+   v60: the screen designs are NOT host-owned room fields any more —
+   they live at designs/<code> (see the design-node section above),
+   so this row carries only game data, a few KB.
    The host's publish is a DELTA: a multi-path update of just the
    host-owned fields whose values actually changed since the last
    confirmed write. There is no whole-row .set() any more, so a host
@@ -1525,7 +1681,8 @@ function hostOwnedState(){
   m.orderMode=state.orderMode; m.timerStyle=state.timerStyle; m.timeoutMode=state.timeoutMode; m.paused=state.paused; m.strict2p=state.strict2p; m.gameMode=state.gameMode;
   m.buttonStyle=state.buttonStyle; m.buttonScale=state.buttonScale; m.trueColor=state.trueColor; m.falseColor=state.falseColor; m.trueLabel=state.trueLabel; m.falseLabel=state.falseLabel;
   m.timerDur=state.timerDur; m.timeLeft=state.timeLeft;
-  m.design=clone(liveDesign); m.screenTs=clone(designScreenTs);
+  /* v60: no design, no screenTs here — the design is published to
+     designs/<code> by writeDesignToFirebase, never with the room. */
   return m;
 }
 
@@ -1592,6 +1749,7 @@ function hostRowChanged(row){
      row. (Its own writes carry its own tab id and never trigger this.) */
   var cl=pl.hostClaim;
   if(cl&&cl.tab&&cl.tab!==tabId){stepDownHost();return;}
+  if(pl.design){try{migrateLegacyDesign(live.code,pl.design,pl.screenTs);}catch(e){}} /* v60: a legacy row still carrying its design — move it to designs/<code> once and shrink this row (before the own-write return below: a same-tab legacy write must migrate too) */
   if(pl.lastWriter===tabId)return; /* this tab's own write echoing back */
   live.lastStateAt=Date.now();
   var changed=false;
@@ -1712,7 +1870,10 @@ function stepDownHost(){
    is deleted, one delete per stale room. Only /rooms/<code> entries
    whose code is NOT the new today's code are touched: /questions,
    /sessions and /todayRoom are never read or written here, and the
-   room being created is never deleted. This runs ONLY on an Admin
+   room being created is never deleted. v60: each stale room's design
+   node at /designs/<same code> is deleted with it — and the CURRENT
+   room's design node is never touched (the same keep check guards
+   both deletes). This runs ONLY on an Admin
    action that creates a room: hostCreateRoom below, and — through
    the hostCreateRoom call it makes when it was hosting — the
    Change room code action (changeRoomCode). One read of /rooms on
@@ -1727,8 +1888,9 @@ function cleanupStaleRooms(keepCode){
     var val=snap.val();
     if(!val||typeof val!=="object")return;
     Object.keys(val).forEach(function(k){
-      if(k===keepRaw||k===keep||normalizeCode(k)===keep)return; /* never the room being created */
+      if(k===keepRaw||k===keep||normalizeCode(k)===keep)return; /* never the room being created — nor its design node */
       try{var r=fbRef("rooms/"+k); if(r)r.remove().then(function(){markRoomsOk();}).catch(function(){});}catch(e){}
+      try{var dr=fbRef("designs/"+k); if(dr)dr.remove().then(function(){markRoomsOk();}).catch(function(){});}catch(e){} /* v60: the stale room's design node goes with its room */
     });
   }).catch(function(){});
 }
@@ -1766,6 +1928,8 @@ function hostCreateRoom(){
        the room to every screen and proves the connection; the write's own
        confirmation stamps hostWriteFresh. */
     writeTodayRoom(live.code); /* v54: today's code goes to the shared /todayRoom node first, so Host discovery and player joins on every other screen find THIS room */
+    followDesign(live.code); /* v60: this tab also follows designs/<code> — a design published from another Admin screen arrives here by stamps */
+    seedDesignNodeIfEmpty(live.code); /* v60: a fresh room with no design node yet gets this tab's published design, once */
     hostSubscribeRow();
     live.claimPending=false; /* the claim check passed — this tab may write now */
     writeRoomState().then(function(wrote){
@@ -2066,6 +2230,7 @@ function subscribeRoomRow(code,onStatus){
      “read it now” and “it changed live” are the same door (onRoomRow)
      and can never disagree. No catch-up reads, no polls, no retries. */
   var db=getDb(); if(!db)return null;
+  followDesign(code); /* v60: following a room also follows its design node, designs/<code> — read once, re-downloaded only on a real publish */
   detachRoomListener();
   var r=roomRef(code); if(!r)return null;
   live.fbRefObj=r;
@@ -2104,6 +2269,7 @@ function onRoomRow(row){
     return;
   }
   var pl=row.state||{};
+  if(pl.design){try{migrateLegacyDesign(live.code||row.code,pl.design,pl.screenTs);}catch(e){}} /* v60: a legacy row still carrying its design — move it to designs/<code> once and shrink this row */
   /* Stale-read guard (v55 rework): a catch-up read issued earlier can
      resolve after newer rows have already been applied, so a genuinely
      old row is still ignored — but never on hostSeq alone. The old guard
@@ -3893,10 +4059,11 @@ document.querySelectorAll("#globalScalePresets [data-gs]").forEach(function(b){b
 /* Save = publish live ONLY. No JSON download, no file export, no import.
    Pressing Save copies the draft design into liveDesign (what the Host/Player
    screens render from) and publishes it through the ONE system this app has:
-   the design rides inside the room row in rooms (the host's delta
-   publish carries design + screenTs), so every screen — Host TV, both iPads, other
-   Admin tabs — receives it by reading/following that row, exactly like the
-   game state. Screens opened later get it from the same row. This browser's
+   the design node at designs/<code> in Firebase (v60 — it used to ride
+   inside the room row), so every screen — Host TV, both iPads, other
+   Admin tabs — receives it by following that node, and re-downloads it
+   only when a publish actually changes it. Screens opened later read it
+   from the same node. This browser's
    localStorage copy (persistPublishedDesign + the storage event) is only an
    offline cache for instant paint, never a second live channel.
    v43 REMOVED: the old same-browser design channel is gone — there is no
@@ -4172,7 +4339,7 @@ function downloadSessionCSV(id){
    Go Live now also writes the published design into this browser's storage:
    it survives reloads on this device, and any screen opened in this browser
    (Admin, Host, players) restores it before first paint. Screens on OTHER
-   devices still receive it live through the room room-row write / design pull.
+   devices receive it live through the design node, designs/<code> (v60).
    One key, read and written: Publish writes DESIGN_STORE_KEY and the
    read path reads that same key. The read also REFRESHES
    after load: a `storage` event (another tab in this browser pressing Go
@@ -4183,14 +4350,14 @@ var lastDesignStoreStr="";
 function persistPublishedDesign(){
   try{
     if(!window.localStorage)return;
-    var str=JSON.stringify({design:liveDesign,screenTs:designScreenTs,style:{timerStyle:state.timerStyle,timeoutMode:state.timeoutMode,buttonStyle:state.buttonStyle,buttonScale:state.buttonScale,trueColor:state.trueColor,falseColor:state.falseColor,trueLabel:state.trueLabel,falseLabel:state.falseLabel,strict2p:state.strict2p,gameMode:state.gameMode},ts:Date.now()});
+    var str=JSON.stringify({design:dedupeDesignForStore(liveDesign),screenTs:designScreenTs,style:{timerStyle:state.timerStyle,timeoutMode:state.timeoutMode,buttonStyle:state.buttonStyle,buttonScale:state.buttonScale,trueColor:state.trueColor,falseColor:state.falseColor,trueLabel:state.trueLabel,falseLabel:state.falseLabel,strict2p:state.strict2p,gameMode:state.gameMode},ts:Date.now()}); /* v60: the stored copy is deduped too — a screen whose logo IS its background image stores that image once, here and in Firebase */
     if(str===lastDesignStoreStr)return;
     lastDesignStoreStr=str;
     localStorage.setItem(DESIGN_STORE_KEY,str);
   }catch(e){}
 }
 function applyStoredDesign(saved,keyUsed){
-  liveDesign=clone(saved.design); design=clone(saved.design); ensureDesign();
+  liveDesign=expandDesignFromStore(saved.design); design=clone(liveDesign); ensureDesign(); /* v60: expand the deduped stored form back to the full design (a v59 stored copy has no dedupe flags and expands unchanged) */
   if(saved.screenTs){["host","player1","player2"].forEach(function(k){if(typeof saved.screenTs[k]==="number")designScreenTs[k]=saved.screenTs[k];});}
   else if(saved.ts){designScreenTs={host:saved.ts,player1:saved.ts,player2:saved.ts};}
   if(saved.style){["timerStyle","timeoutMode","buttonStyle","buttonScale","trueColor","falseColor","trueLabel","falseLabel","strict2p","gameMode"].forEach(function(k){if(saved.style[k]!==undefined)state[k]=saved.style[k];});}
@@ -4220,7 +4387,7 @@ function refreshDesignFromStore(){
     var saved=JSON.parse(raw); if(!saved||!saved.design)return;
     var changed=false;
     ["host","player1","player2"].forEach(function(k){
-      var inc=saved.design[k]; if(!inc)return;
+      var inc=expandScreenFromStore(saved.design[k]); if(!inc)return; /* v60: the stored copy may be deduped — expand before comparing/adopting */
       var incTs=saved.screenTs&&typeof saved.screenTs[k]==="number"?saved.screenTs[k]:(typeof saved.ts==="number"?saved.ts:null);
       if(incTs!==null&&incTs>=designScreenTs[k]){liveDesign[k]=clone(inc);designScreenTs[k]=incTs;changed=true;}
     });
@@ -4250,7 +4417,8 @@ function publishDesignLive(what,screenKey){
   persistPublishedDesign(); /* survives an Admin reload — see store note above */
   refreshDesignFromStore(); /* v18: the read path re-reads the same key Publish just wrote, so this tab's live design is provably the stored one */
   
-  writeRoomState(); /* immediate — not just queued — when this tab hosts the room: the design travels inside the room row to every screen */
+  writeDesignToFirebase(screenKey); /* v60: the design is published to its OWN node, designs/<code> — every screen re-downloads it only because this publish actually changed it; the room row never carries it */
+  writeRoomState(); /* the game SETTINGS published alongside (timer/button styles, labels) still ride in the room row when this tab hosts it */
   queueRoomWrite();
   
   
@@ -4271,6 +4439,7 @@ loadBankFromFirebase(); /* v50: the shared bank lives in Firebase at /questions 
 renderCurrentSession(); renderSessionsStatus(); loadSessionsFromFirebase(); /* v28: saved game sessions, loaded from the same Firebase project */
 renderRoomsStatus(); probeGameServer(); /* v50: ONE read of rooms/<today's code> up front — so Admin → Live shows Firebase's real state before anyone tries to connect. If it fails, nothing retries in the background. */
 followTodayRoom(); /* v54: ONE listener on the shared /todayRoom node — today's code is followed from there first, so a fresh code reaches this screen by itself */
+followDesign(todayRoomCache||earlyRoomCode||getDailyRoomCode()); /* v60: ONE listener on designs/<code> — the shared design is read once here and re-downloaded only when Admin publishes a change; onTodayRoomCode re-points it if today's code changes */
 watchSocketReconnect(); /* v55: ONE local listener on Firebase's connection state — a seated player re-checks its seat once when the socket comes back */
 var initialView=routeFromURL();
 switchView(initialView||"host");
@@ -4344,8 +4513,9 @@ document.addEventListener("visibilitychange",function(){
    code rolls over at midnight on its own. */
 setInterval(function(){try{renderAdminRoomPanel();renderConnPills();}catch(e){}},3000); /* the room panel re-renders too, so at midnight it rolls over to the new day's code on its own */
 /* A freshly opened screen needs no design request: the published design
-   arrives inside the room row it already follows (and, before any room
-   exists, from this browser's stored copy restored at load above). */
+   arrives from the designs/<code> node it already follows (and, before
+   that node answers, from this browser's stored copy restored at load
+   above). The room row it follows carries only the game. */
 </script>
 </body>
 </html>
