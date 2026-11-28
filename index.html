@@ -722,7 +722,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
       <div class="panel">
         <h3>About</h3>
         <p><b style="color:var(--text)">Myth or Fact</b> — 2 players · 10 random statements per round · fastest correct tap scores.</p>
-        <p style="margin-bottom:0"><b style="color:var(--text)">Build v53</b> · 28 Nov 2026 — v53: sound effects, made in the page with Web Audio tones (no sound files). A short click on button presses (MYTH/FACT, Ready, Start, Next and the main Admin buttons), a tick on the countdown — firm in the last 3 seconds, much softer each second before that, and ticking through the “Next question in 3… 2… 1…” wait too — a chime when the answer reveals, and a short fanfare when the winner shows. Every screen (Host TV, both iPads, Admin) plays its own sounds; sound unlocks on the first tap on that screen (the browser rule — the join and Ready taps cover it) and never blocks or delays a tap. The 🔊/🔇 toggle sits in the top corner of every screen (top-left beside the timer on the iPads), sound is ON by default, and each device remembers its own choice. Everything from v52 stays: Automatic mode starts by itself when both players are Ready (once per room and session; Manual still waits for Start), a player's tap locks instantly on their own screen, answers are one small direct update, the Host shows “locked in” the moment its listener receives it, and player screens carry the small top-left timer. Firebase Realtime Database is the game server: one entry at rooms/&lt;code&gt; holds the whole game, the statement bank lives at /questions and finished games are recorded at /sessions. Each screen keeps exactly one listener on its room, writes only when someone acts, and makes no calls while idle.</p>
+        <p style="margin-bottom:0"><b style="color:var(--text)">Build v54</b> · 28 Nov 2026 — v54: today's room code is one shared source of truth in Firebase (/todayRoom): Admin writes it on Create and on Change room code, and the Host and both iPads follow it first (date code only as fallback), so a fresh code reaches every screen without re-sending links. Start gate: the game cannot start — Manual or Automatic — until both seats hold real joined players with real names; a Start tap before that just says it is waiting for both players to join. Admin's room panels show the hosted code with the joined count, and a wrong code on a player screen now says “wrong code” instead of looking like a connection failure. Everything from v53 stays: sound effects, made in the page with Web Audio tones (no sound files). A short click on button presses (MYTH/FACT, Ready, Start, Next and the main Admin buttons), a tick on the countdown — firm in the last 3 seconds, much softer each second before that, and ticking through the “Next question in 3… 2… 1…” wait too — a chime when the answer reveals, and a short fanfare when the winner shows. Every screen (Host TV, both iPads, Admin) plays its own sounds; sound unlocks on the first tap on that screen (the browser rule — the join and Ready taps cover it) and never blocks or delays a tap. The 🔊/🔇 toggle sits in the top corner of every screen (top-left beside the timer on the iPads), sound is ON by default, and each device remembers its own choice. Everything from v52 stays: Automatic mode starts by itself when both players are Ready (once per room and session; Manual still waits for Start), a player's tap locks instantly on their own screen, answers are one small direct update, the Host shows “locked in” the moment its listener receives it, and player screens carry the small top-left timer. Firebase Realtime Database is the game server: one entry at rooms/&lt;code&gt; holds the whole game, the statement bank lives at /questions and finished games are recorded at /sessions. Each screen keeps exactly one listener on its room, writes only when someone acts, and makes no calls while idle.</p>
       </div>
       </div>
     </div>
@@ -1115,6 +1115,7 @@ function changeRoomCode(){
   while(newCode===oldCode&&guard<50){newCode=genCode();guard++;}
   if(newCode===oldCode){newCode=String(1000+(((parseInt(oldCode,10)||1000)+137)%9000));if(newCode===oldCode)newCode=newCode==="9999"?"1000":String(parseInt(newCode,10)+1);}
   try{if(window.localStorage)localStorage.setItem(DAILY_ROOM_KEY,JSON.stringify({date:todayKey(),code:newCode,fresh:true,changedAt:Date.now(),replaced:oldCode}));}catch(e){}
+  writeTodayRoom(newCode); /* v54: publish the fresh code to the shared /todayRoom node — Host discovery and the iPads follow that node, so the new code reaches every screen without re-sending links */
   try{var ps=getPlayerDaySession();if(ps&&ps.code===oldCode)savePlayerDaySession(newCode,ps.slot);}catch(e){}
   try{for(var k in joinDraft){if(joinDraft[k]===oldCode)joinDraft[k]=newCode;}dockSig=[null,null];}catch(e){}
   try{var jc=$("joinCode2");if(jc&&normalizeCode(jc.value)===oldCode)jc.value=newCode;}catch(e){}
@@ -1286,6 +1287,96 @@ function fetchRoomRow(code){
     val=normalizeRoomState(val);
     return {code:code,state:val,time_left:(typeof val.timeLeft==="number"?val.timeLeft:0)};
   }).catch(function(err){live.lastReadFailed=true;noteRoomsError(err);return null;});
+}
+/* ================= v54: TODAY'S CODE IS ONE SHARED NODE =================
+   The room-code split bug: Admin's fresh code lived only in that
+   browser's localStorage, so the Host TV and the iPads kept deriving
+   the date code and listened to a room that did not exist. Today's
+   code now also lives at /todayRoom {code, date} in Firebase — the
+   ONE source of truth every screen follows. Admin writes it when it
+   creates the room and when it changes the code; Host discovery and
+   player joins read/follow it FIRST and fall back to the date-derived
+   code only when the node is absent or stale (a different date).
+   Quiet discipline is kept: followers hold ONE small value listener
+   on /todayRoom (the discovery listener) plus their one room
+   listener — no polling, no retries, no heartbeats; when nothing
+   changes, Firebase receives zero calls. */
+var todayRoomCache=null; /* last code seen at /todayRoom on this screen */
+var todayRoomRefObj=null, todayRoomHandler=null;
+function writeTodayRoom(code){
+  if(!code)return Promise.resolve(false);
+  var r=fbRef("todayRoom"); if(!r)return Promise.resolve(false);
+  return r.set({code:code,date:todayKey(),updatedAt:Date.now()}).then(function(){markRoomsOk();return true;}).catch(function(){return false;});
+}
+function fetchTodayRoomCode(){
+  /* One read of /todayRoom — used only when someone acts (a join tap,
+     a Host (re)join). Resolves today's shared code, or null when the
+     node is absent, stale (yesterday's), or Firebase did not answer —
+     callers then fall back to the date-derived code. */
+  var r=fbRef("todayRoom"); if(!r)return Promise.resolve(null);
+  return r.once("value").then(function(snap){
+    var v=snap.val();
+    if(v&&v.code&&(!v.date||v.date===todayKey())){
+      var c=normalizeCode(v.code);
+      if(c.length>=3){todayRoomCache=c;return c;}
+    }
+    return null;
+  }).catch(function(){return null;});
+}
+function onTodayRoomCode(c){
+  /* A shared code arrived (or changed) on a follower screen. The host
+     tab itself is the writer and ignores it. Everyone else aligns:
+     the local day record (so links and prefills agree), a Host viewer
+     re-points at the new room by itself, and an unjoined iPad's join
+     form is prefilled with the new code — no link needs re-sending. */
+  if(live.mode==="host")return;
+  if(currentView!=="admin"){
+    try{
+      var rec=getDailyRoom();
+      if(rec.code!==c&&window.localStorage)localStorage.setItem(DAILY_ROOM_KEY,JSON.stringify({date:todayKey(),code:c,fresh:true,changedAt:Date.now(),replaced:rec.code}));
+    }catch(e){}
+    try{refreshNavLinks();}catch(e){}
+  }
+  if(currentView==="host"){
+    if(live.mode==="viewer"&&live.code!==c){
+      /* Admin changed today's code — follow it: leave the old room
+         and join the new one as a viewer. */
+      detachRoomListener();
+      live.mode="offline"; live.code=null; live.connected=false; live.hasValidState=false; live.lastStateAt=0; lastHostState=null; live.lastRowHostSeq=null;
+      hostViewerJoin(c,false);
+    } else if(live.mode==="offline"){
+      stopHostDiscovery();
+      hostViewerJoin(c,false);
+    }
+  } else if(currentView==="p1"||currentView==="p2"||currentView==="join"){
+    var slot=currentView==="p1"?0:currentView==="p2"?1:null;
+    try{savePlayerDaySession(c,slot);}catch(e){}
+    if(slot!==null)joinDraft["c"+slot]=c; else {joinDraft.c0=c;joinDraft.c1=c;}
+    var jc=$("joinCode2"); if(jc&&normalizeCode(jc.value)!==c)jc.value=c;
+    dockSig=[null,null]; /* force the join docks to rebuild with the shared code prefilled */
+    if(live.mode==="offline"){renderJoinDocks();renderAdminRoomPanel();}
+  }
+}
+function followTodayRoom(){
+  /* The follower's discovery listener — attached once at load, never
+     stacked, never polled. Firebase delivers the current node on
+     attach and again only when Admin writes a new code. */
+  if(todayRoomRefObj)return;
+  var r=fbRef("todayRoom"); if(!r)return;
+  todayRoomRefObj=r;
+  var handler=function(snap){
+    if(todayRoomRefObj!==r)return;
+    var v=snap.val();
+    if(!v||!v.code)return;
+    if(v.date&&v.date!==todayKey())return; /* yesterday's node — the date code is today's fallback */
+    var c=normalizeCode(v.code);
+    if(c.length<3)return;
+    var changed=c!==todayRoomCache;
+    todayRoomCache=c;
+    if(changed)onTodayRoomCode(c);
+  };
+  todayRoomHandler=handler;
+  r.on("value",handler,function(){});
 }
 /* ================= BOOT PROBE (v43 origin, v47: single read) =================
    One read of today's room when the page opens, so Admin → Live shows
@@ -1557,6 +1648,7 @@ function hostCreateRoom(){
      the room to every screen and proves the connection; the write's own
      confirmation stamps hostWriteFresh. No gate, no read first, no
      retries. */
+  writeTodayRoom(live.code); /* v54: today's code goes to the shared /todayRoom node first, so Host discovery and player joins on every other screen find THIS room */
   hostSubscribeRow();
   writeRoomState().then(function(wrote){
     if(live.mode!=="host")return;
@@ -1634,7 +1726,8 @@ function startHostDiscovery(){
      moment Admin creates it (an INSERT event). No polling, ever.
      A same-browser stored code gets ONE read first, as before. */
   var sc=storedRoomCode();
-  var daily=getDailyRoomCode();
+  var daily=todayRoomCache||getDailyRoomCode(); /* v54: the shared /todayRoom code wins over the date-derived code */
+  if(todayRoomCache){hostViewerJoin(todayRoomCache,false);return;}
   if(sc&&sc!==daily){
     fetchRoomRow(sc).then(function(row){
       if(live.mode!=="offline")return;
@@ -1677,6 +1770,31 @@ function playerJoinFrom(prefix){
   if(code.length<3){setStatus("Enter the room code from Admin first.");return;}
   if(!name){setStatus("Enter your name so the host knows who you are.");$("joinName2").focus();return;}
   var s=getDb(); if(!s){setStatus("⚠ Live connection unavailable in this browser.");return;}
+  /* v54: before anything else, ONE read of the shared /todayRoom node.
+     If Admin has set (or changed) today's code there and this screen
+     is about to join a DIFFERENT code, that code is simply wrong —
+     say so plainly (a code problem, not a connection problem), put
+     the shared code into the form, and stop. The next tap joins the
+     real room. When the node is absent, the typed code stands. */
+  if(playerJoinFrom._tc!==code){
+    playerJoinFrom._tc=code;
+    fetchTodayRoomCode().then(function(shared){
+      if(shared&&shared!==code){
+        playerJoinFrom._tc=null;
+        live.joinError="Wrong code — today's room is QUIZ-"+shared+", not QUIZ-"+code+". Admin changed today's code, so the old code has no room. This screen now has the new code — tap Join again to join QUIZ-"+shared+".";
+        var elx=$("joinStatus2"); if(elx){elx.textContent="✕ "+live.joinError;elx.className="statusline wait";}
+        if($("joinCode2"))$("joinCode2").value=shared;
+        joinDraft.c0=shared; joinDraft.c1=shared; dockSig=[null,null];
+        try{savePlayerDaySession(shared,pendingWantSlot);}catch(e){}
+        renderJoinDocks(); updateLiveUI();
+        return;
+      }
+      playerJoinFrom._tc=code; /* checked — the re-entry below sees this and proceeds straight to the join */
+      playerJoinFrom(prefix);
+    });
+    return;
+  }
+  playerJoinFrom._tc=null;
   /* v38 NO FAKE JOINS, kept: the shortcut to a player screen applies
      only to a CONFIRMED seat; a tap during a pending join just says it
      is still connecting. */
@@ -1703,7 +1821,14 @@ function playerJoinFrom(prefix){
   fetchRoomRow(code).then(function(row){
     if(live.mode!=="player"||live.code!==code||!live.joinPending)return;
     if(live.lastReadFailed){failJoin("The game server did not answer — you are NOT in the game. Check this device's internet connection, then tap Join again.");return;}
-    if(!row){failJoin("No room with that code yet — Admin hasn't created today's room, so you are NOT in. Tap Join again once Admin has created it.");return;}
+    if(!row){
+      /* v54: “no room” is a CODE problem and is worded differently from
+         the connection failure above (lastReadFailed) — the player can
+         tell whether to fix the code or fix the internet. */
+      if(todayRoomCache&&todayRoomCache===code)failJoin("Right code, but no room yet — Admin has set today's code to QUIZ-"+code+" but has not tapped Create Today's Room, so you are NOT in. This is not a connection problem: tap Join again once Admin creates the room.");
+      else failJoin("No room with that code — QUIZ-"+code+" has no game room, so you are NOT in. Check the code on the Admin screen; if Admin changed today's code, join with the new one. This is a code problem, not a connection problem.");
+      return;
+    }
     onRoomRow(row); /* paints the game + adopts the row's state */
     if(!live.joinPending)return; /* the row already held this device's seat — playerSeatCheck confirmed it */
     /* --- claim a seat in the row --- */
@@ -1933,7 +2058,7 @@ function maybeHostViewer(){
        while never joining or discovering the room — the v3.6 live failure. */
     if(currentView!=="host"){return;}
     if(live.mode!=="offline"){return;}
-    var code=earlyRoomCode;
+    var code=todayRoomCache||earlyRoomCode; /* v54: the shared /todayRoom node is read first — a stale ?room= link code can no longer split this screen onto a different room */
     if(!code){
       var q=new URLSearchParams(location.search);
       var r=q.get("room")||q.get("code");
@@ -2242,10 +2367,10 @@ function countJoined(){return live.occupied.filter(function(x){return !!x}).leng
    actually landing on the server (hostWriteFresh — the last save
    succeeded and no later save has failed). */
 function hostPanelStatus(){
-  var joinedTxt=countJoined()+" of 2 joined · "+countReady()+" of 2 ready";
+  var joinedTxt="<b>Hosting QUIZ-"+esc(live.code||"")+"</b> · "+countJoined()+" of 2 joined · "+countReady()+" of 2 ready"; /* v54: the hosted code and the joined count sit together, prominently, in both room panels */
   if(hostWriteFresh())return "<b style='color:#16A34A'>● Live</b> · "+joinedTxt;
   if(live.lastWriteOkAt)return "<b>Server not answering…</b> · last room save failed · "+joinedTxt;
-  return "<b>Not live yet</b> · waiting for the first room save to land on the server";
+  return "<b>Not live yet</b> · waiting for the first room save to land on the server · "+joinedTxt;
 }
 function countReady(){return live.ready.filter(function(x){return !!x}).length}
 /* v30: once a player has set a name, every screen shows THAT name — the
@@ -2791,6 +2916,21 @@ function startTimer(){
   },1000);
 }
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a}
+/* ================= v54: START GATE =================
+   The game cannot start — Manual Start or Automatic auto-start —
+   until both seats hold REAL joined players: a seat taken in the room
+   row (occupied) AND a real name set, not the “Player 1” / “Player 2”
+   placeholders. A game that started with empty seats played only on
+   the Admin tab while the Host and iPads saw nothing. */
+function bothRealPlayersSeated(){
+  var joined=0, named=0;
+  for(var i=0;i<2;i++){
+    if(live.occupied[i])joined++;
+    var nm=String(state.players[i].name||"").trim();
+    if(live.occupied[i]&&nm&&nm!=="Player "+(i+1))named++;
+  }
+  return {ok:joined===2&&named===2, joined:joined, named:named};
+}
 function startGame(){
   if(live.mode==="player"){toast("Only the host can start the game");return;}
   /* v35 NO FAKE STARTS — the user's rule: never show a status that is not
@@ -2822,6 +2962,20 @@ function startGame(){
     return;
   }
   if(!state.questions.length){toast("Add at least one statement in Admin first");switchView("admin");return;}
+  /* v54 START GATE: in host mode the game starts only when both seats
+     hold real, named players. A Start tap before that shows a plain
+     waiting message and starts nothing — on any screen. */
+  if(live.mode==="host"){
+    var gate=bothRealPlayersSeated();
+    if(!gate.ok){
+      live.startPending=false; disarmStartPendingTimeout();
+      toast(gate.joined<2
+        ?("Waiting for both players to join — "+gate.joined+" of 2 joined. The game starts only when both players have joined and set their names.")
+        :("Waiting for both players to join — both seats are taken but "+(2-gate.named===1?"one player still needs":"both players still need")+" to set a name before the game can start."));
+      renderAdminRoomPanel(); updateLiveUI(); render();
+      return;
+    }
+  }
   disarmStartPendingTimeout();
   clearAutoAdvance();
   /* v20 game rule: each round is ROUND_SIZE statements picked at random from the whole bank. */
@@ -3027,6 +3181,7 @@ function renderAdmin(){
   var sshEl=$("scoreStepHint"); if(sshEl)sshEl.textContent="− / + step: "+(state.points===0?10:state.points)+" pts";
   var plEl=$("phaseLabel"); if(plEl)plEl.textContent="Phase: "+state.phase.charAt(0).toUpperCase()+state.phase.slice(1)+(state.paused?" · ⏸ Paused":"")+" · "+(state.gameMode==="manual"?"✋ Manual":"▶▶ Automatic")+" · Q "+(state.phase==="lobby"?0:Math.min(state.idx+1,getTotal()))+" / "+getTotal();
   var cpEl=$("ctlPause"); if(cpEl)cpEl.textContent=state.paused?"▶ Resume Game":"⏸ Pause Game";
+  var csEl=$("ctlStart"); if(csEl){csEl.textContent=(live.mode==="host"&&state.phase==="lobby"&&!bothRealPlayersSeated().ok)?("▶ Start Game — waiting for both players ("+countJoined()+" of 2 joined)"):"▶ Start Game";} /* v54: the gate is visible on the button itself — it stays tappable so the waiting message can show */
   document.querySelectorAll("#gameModeSeg button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-gamemode")===state.gameMode);});
   var gmlEl=$("gameModeLabel"); if(gmlEl)gmlEl.textContent=state.gameMode==="manual"?"Manual":"Automatic";
   var gmhEl=$("gameModeHint"); if(gmhEl)gmhEl.textContent=state.gameMode==="manual"
@@ -3786,6 +3941,7 @@ render(); updateLiveUI(); syncMuteBtns(); /* v53: paint this device's remembered
 loadBankFromFirebase(); /* v50: the shared bank lives in Firebase at /questions — read once over the cache as soon as it answers; seeded from DEFAULT_QS if empty */
 renderCurrentSession(); renderSessionsStatus(); loadSessionsFromFirebase(); /* v28: saved game sessions, loaded from the same Firebase project */
 renderRoomsStatus(); probeGameServer(); /* v50: ONE read of rooms/<today's code> up front — so Admin → Live shows Firebase's real state before anyone tries to connect. If it fails, nothing retries in the background. */
+followTodayRoom(); /* v54: ONE listener on the shared /todayRoom node — today's code is followed from there first, so a fresh code reaches this screen by itself */
 var initialView=routeFromURL();
 switchView(initialView||"host");
 maybeHostViewer();
