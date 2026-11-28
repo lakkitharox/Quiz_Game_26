@@ -622,7 +622,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
         <p><b style="color:var(--text)" id="phaseLabel">Phase: Lobby</b></p>
         <div class="field"><label>Game mode — <span id="gameModeLabel">Automatic</span></label>
           <div class="seg" id="gameModeSeg"><button data-gamemode="auto">▶▶ Automatic — plays itself</button><button data-gamemode="manual">✋ Manual — you drive</button></div>
-          <p style="font-size:12.5px;color:var(--muted);margin:7px 0 0;line-height:1.55" id="gameModeHint">Automatic: the timer reveals each answer, then the game moves to the next question by itself and shows the winner by itself at the end. Pause, Stop, Start and Restart work anytime.</p>
+          <p style="font-size:12.5px;color:var(--muted);margin:7px 0 0;line-height:1.55" id="gameModeHint">Automatic: the game starts by itself when both players are Ready, the timer reveals each answer, then the game moves to the next question by itself and shows the winner by itself at the end. Pause, Stop, Start and Restart work anytime.</p>
         </div>
         <div class="field"><label>Strict 2-Player mode — <span id="strictStateLabel">ON</span></label>
           <div class="seg" id="strictSeg"><button data-strict="on">🔒 Strict — exactly 2 players</button><button data-strict="off">Open</button></div>
@@ -712,7 +712,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
       <div class="panel">
         <h3>About</h3>
         <p><b style="color:var(--text)">Myth or Fact</b> — 2 players · 10 random statements per round · fastest correct tap scores.</p>
-        <p style="margin-bottom:0"><b style="color:var(--text)">Build v51</b> · 28 Nov 2026 — v51: a player's tap locks instantly on their own screen — both buttons disable at once, the picked one shows “Sending…” and flips to “Locked in” only when a room row comes back carrying that answer; if the write fails the buttons come back for another tap. Answers are now written as one small direct update of just that player's own answer fields (pAns, answersLocked) — no whole-room transaction — and the Host shows “locked in” the moment its room listener receives it. Player screens also carry a small top-left timer: seconds left during the question, then “Next question in 3… 2… 1…” through the reveal. Firebase Realtime Database is the game server: one entry at rooms/&lt;code&gt; holds the whole game (connection, names, scores, questions, answers, winner, designs), the statement bank lives at /questions and finished games are recorded at /sessions. Each screen keeps exactly one listener on its room, writes only when someone acts, and makes no calls while idle.</p>
+        <p style="margin-bottom:0"><b style="color:var(--text)">Build v52</b> · 28 Nov 2026 — v52: in Automatic mode the game now starts by itself — when the room shows both players seated, named and Ready while the game is still in the lobby, the host starts the session on its own and the first question pops up on the Host and both iPads, with nobody pressing Start. It fires only once per room and session (a Ready re-send or a reconnect never restarts it, and it never fires while playing or after the game has finished); in Manual mode nothing starts until Admin presses Start. Everything from v51 stays: a player's tap locks instantly on their own screen (“Sending…” → “Locked in” only when a room row confirms it), answers are one small direct update of just that player's own answer fields, the Host shows “locked in” the moment its room listener receives it, and player screens carry the small top-left timer. Firebase Realtime Database is the game server: one entry at rooms/&lt;code&gt; holds the whole game, the statement bank lives at /questions and finished games are recorded at /sessions. Each screen keeps exactly one listener on its room, writes only when someone acts, and makes no calls while idle.</p>
       </div>
       </div>
     </div>
@@ -1386,6 +1386,7 @@ function hostRowChanged(row){
     })(i);
   }
   if(changed){render();queueRoomWrite();updateLiveUI();}
+  maybeAutoStart(); /* v52: Automatic mode — the moment this row shows both players Ready in the lobby, the host starts the game by itself (fire-once, see maybeAutoStart) */
 }
 function hostSubscribeRow(){
   /* The host's ONE listener, on its own room entry. Player taps land in
@@ -1467,6 +1468,7 @@ function hostCreateRoom(){
     }catch(e){}
   }
   hostBlocked=null;
+  autoStartFiredKey=null; if(autoStartTimer){clearTimeout(autoStartTimer);autoStartTimer=null;} /* v52: a freshly created room gets a fresh automatic-start latch */
   live.code=getDailyRoomCode(); live.mode="host"; live.connected=false; live.occupied=[null,null]; live.ready=[false,false]; live.lastSeen=[0,0]; /* today's code — the same room all day, reopening never changes it */
   try{if(window.localStorage)localStorage.setItem(OPEN_ROOM_KEY,live.code);}catch(e){}
   if(adoptSeats)applyAdoptedSeats(); /* takeover: seats go back in BEFORE the first write, so nobody is kicked */
@@ -2130,6 +2132,7 @@ function disconnectLive(silent){
   live.joinPending=false; live.joinStartedAt=0; live.joinFromSlot=null; /* v38: leaving the room ends any unconfirmed join — no pending state survives it */
   
   live.readyPending=false; live.readyWant=null; live.answerPending=false; /* v37: no unconfirmed Ready tap survives leaving the room · v51: nor an unconfirmed answer */
+  autoStartFiredKey=null; if(autoStartTimer){clearTimeout(autoStartTimer);autoStartTimer=null;} /* v52: leaving the room ends any pending automatic start and resets its latch */
   
   if(live.startPendingTimer){clearTimeout(live.startPendingTimer);live.startPendingTimer=null;}
   
@@ -2308,6 +2311,7 @@ function hostStageHTML(){
   var centre="";
   if(state.phase==="lobby"){
     var liveBit="";
+    var autoStartNote=state.gameMode==="auto"?'<div style="margin-top:8px;font-size:13px;font-weight:700;opacity:.9">▶▶ Automatic — the first question starts by itself when both players are Ready</div>':"";
     if(live.mode==="host"){
       /* v30: chips show each player BY NAME with their Ready state —
          “NAME — ✅ Ready” / “NAME — ⏳ Not ready”. “Player N” only appears
@@ -2315,7 +2319,7 @@ function hostStageHTML(){
       /* v45 SIMPLE: the chips show the host's own seats — the same
          occupied[] / ready[] this tab writes into the room row. */
       var chips=""; for(var i=0;i<2;i++){var sOcc=live.occupied[i];var sReady=sOcc&&live.ready[i];chips+='<span class="slot-chip '+(sOcc?(sReady?"ready":"filled"):"")+'">'+(sOcc?(esc(state.players[i].name)+(sReady?" — ✅ Ready":" — ⏳ Not ready")):("○ Player "+(i+1)+" — waiting to join…"))+'</span>';}
-      liveBit='<div style="margin-top:16px"><div>'+chips+'</div><div class="statusline '+(hostWriteFresh()?"ok":"wait")+'">'+(hostWriteFresh()?("● Live — "+countJoined()+" of 2 joined · "+countReady()+" of 2 ready"):"◌ Not live yet — the room save has not landed on the server")+'</div></div>';
+      liveBit='<div style="margin-top:16px"><div>'+chips+'</div><div class="statusline '+(hostWriteFresh()?"ok":"wait")+'">'+(hostWriteFresh()?("● Live — "+countJoined()+" of 2 joined · "+countReady()+" of 2 ready"):"◌ Not live yet — the room save has not landed on the server")+'</div>'+autoStartNote+'</div>';
     } else if(live.mode==="viewer"){
       var vchips=""; for(var i=0;i<2;i++){var named=state.players[i].name!=="Player "+(i+1);vchips+='<span class="slot-chip '+(named?(live.ready[i]?"ready":"filled"):"")+'">'+(named?(esc(state.players[i].name)+(live.ready[i]?" — ✅ Ready":" — ⏳ Not ready")):("○ Player "+(i+1)+" — waiting…"))+'</span>';}
       /* v37: freshness line — a viewer that joined a room but hears nothing
@@ -2323,7 +2327,7 @@ function hostStageHTML(){
          time the last room state actually arrived on THIS screen (stamped
          in onRoomRow), or says plainly that none has arrived yet. */
       var vstat=live.emptyRoom?("Room found but no game yet — Admin: tap Create Today's Room, then Start"):(hostIsAlive()?("● Live — following the room · last update "+(live.lastStateAt?diagTime(live.lastStateAt):"—")):(live.lastStateAt?("◌ Connection dropped — waiting for the socket to come back"):"◌ Connecting — waiting for the room…"));
-      liveBit='<div style="margin-top:16px"><div>'+vchips+'</div><div class="statusline '+(hostIsAlive()?"ok":"wait")+'">'+vstat+'</div></div>';
+      liveBit='<div style="margin-top:16px"><div>'+vchips+'</div><div class="statusline '+(hostIsAlive()?"ok":"wait")+'">'+vstat+'</div>'+autoStartNote+'</div>';
     } else if(live.mode==="player"){
       liveBit='';
     } else if(discovery.active){
@@ -2398,6 +2402,7 @@ function playerSetReady(i,val){
   }
   live.ready[i]=!!val;
   render(); toast(val?("You're ready, "+state.players[i].name+" ✅ — the host can see it"):"Not ready — tap I'm Ready when you are");
+  if(val)maybeAutoStart(); /* v52: same-tab Ready — if that was the second player, Automatic mode starts by itself */
 }
 
 /* ================= PLAYER JOIN DOCK (v22) =================
@@ -2599,8 +2604,58 @@ function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
    and when both players have answered, but Admin taps Next Question
    to move on and Stop — Show Winner to finish.
    The reveal dwell is long enough to read the answer and the scores. */
+/* ================= v52: AUTOMATIC START =================
+   In Automatic mode the host also STARTS the game by itself: the
+   moment the room state shows both players seated, named and Ready
+   while the game is still in the lobby, the host calls startGame() —
+   the first question pops up on the Host and both iPads and nobody
+   presses Start. Only the room's host tab can start (Host TV viewers
+   and player iPads never call this; startGame refuses them anyway),
+   and only while it is connected to its room.
+   Fire-once: autoStartFiredKey remembers the room + session the
+   start was fired for, so a Ready re-send, a player reconcile
+   re-issue or a reconnect echo for the same lobby can never fire it
+   twice; the lobby-only phase check means it can never fire while
+   playing, while revealing, or after the game has finished. A new
+   room, a New Session or a Reset changes the key (code / sessionId),
+   so the next group of players auto-starts the same way.
+   Manual mode: maybeAutoStart returns at its first check — nothing
+   starts until Admin presses Start, even when both players are
+   Ready. If the mode is Manual at the moment both become Ready there
+   is no auto-start; switching to Automatic afterwards starts from
+   there (setGameMode calls maybeAutoStart), the same way switching
+   to Automatic during a reveal already resumed the automatic flow. */
 var AUTO_REVEAL_DWELL_MS=4000;
 var autoAdvanceTimer=null;
+var autoStartFiredKey=null; /* v52: “code|sessionId” the automatic start already fired for — the fire-once latch */
+var autoStartTimer=null; /* v52: the one scheduled automatic start, while it is in its short beat */
+function maybeAutoStart(){
+  if(state.gameMode!=="auto")return; /* Manual — Admin presses Start; both players being Ready changes nothing */
+  if(state.phase!=="lobby"||state.paused)return; /* lobby only — never while playing or after the game finished */
+  if(live.startPending||autoStartTimer)return; /* a Start (manual or automatic) is already on its way */
+  if(live.mode!=="host"&&live.mode!=="offline")return; /* only the room's host starts the game */
+  if(live.mode==="host"&&!live.connected)return; /* the host must actually be connected to its room */
+  if(!(live.ready[0]&&live.ready[1]))return; /* both players Ready, as the room state shows them */
+  for(var i=0;i<2;i++){
+    if(!state.players[i].name||state.players[i].name==="Player "+(i+1))return; /* both names set */
+    if(live.mode==="host"&&!live.occupied[i])return; /* both seated in the room */
+  }
+  var key=(live.code||"offline")+"|"+state.sessionId;
+  if(autoStartFiredKey===key)return; /* already fired for this room + session — a Ready re-send or reconnect never fires it again */
+  autoStartFiredKey=key;
+  /* A short beat so the second player's confirmed “You're ready”
+     lands on every screen first. Everything is re-checked when the
+     beat ends, so a switch to Manual, a Not-ready tap or the game
+     leaving the lobby inside the beat cancels the start (and frees
+     the latch, so a later genuine both-Ready moment can still fire).
+     This is one scheduled start, not a poll — nothing retries. */
+  autoStartTimer=setTimeout(function(){
+    autoStartTimer=null;
+    if(state.gameMode!=="auto"||state.phase!=="lobby"||!(live.ready[0]&&live.ready[1])||(live.mode!=="host"&&live.mode!=="offline")){autoStartFiredKey=null;return;}
+    toast("✅ Both players are ready — starting automatically…");
+    startGame();
+  },600);
+}
 function clearAutoAdvance(){if(autoAdvanceTimer){clearTimeout(autoAdvanceTimer);autoAdvanceTimer=null;}}
 function scheduleAutoAdvance(){
   clearAutoAdvance();
@@ -2622,9 +2677,14 @@ function setGameMode(mode,announce){
      automatic flow from there; switching to Manual cancels any pending
      automatic advance so the game waits for Admin. */
   if(state.gameMode==="auto"&&state.phase==="reveal"&&!state.paused)scheduleAutoAdvance();
+  /* v52: switching to Manual also cancels a pending automatic start
+     (and frees its latch); switching to Automatic in the lobby with
+     both players already Ready starts the game from here. */
+  if(state.gameMode==="manual"){if(autoStartTimer){clearTimeout(autoStartTimer);autoStartTimer=null;autoStartFiredKey=null;}}
+  else maybeAutoStart();
   try{persistPublishedDesign();}catch(e){}
   render();
-  if(announce)toast(state.gameMode==="auto"?"▶▶ Automatic — the game plays itself, question by question":"✋ Manual — you advance each question yourself; the timer still reveals the answer");
+  if(announce)toast(state.gameMode==="auto"?"▶▶ Automatic — starts when both players are Ready, then plays itself":"✋ Manual — you press Start and advance each question yourself; the timer still reveals the answer");
 }
 function startTimer(){
   stopTimer();
@@ -2811,7 +2871,7 @@ function renderLiveMonitor(){
   h+='</div>';
   /* current question */
   h+='<div class="live-qbox"><small>'+(state.phase==="lobby"?"Next up":state.phase==="finished"?"Final statement was":"Current statement")+'</small>';
-  if(state.phase==="lobby")h+='<p>Lobby — press <b>Start Game</b>.</p>';
+  if(state.phase==="lobby")h+=state.gameMode==="auto"?'<p>Lobby — starts by itself when both players are <b>Ready</b>.</p>':'<p>Lobby — press <b>Start Game</b>.</p>';
   else if(q&&q.text)h+='<p>Q'+(state.idx+1)+'. '+esc(q.text)+'</p>';
   else if(state.phase==="finished")h+='<p>Finished.</p>';
   else h+='<p>—</p>';
@@ -2883,8 +2943,8 @@ function renderAdmin(){
   document.querySelectorAll("#gameModeSeg button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-gamemode")===state.gameMode);});
   var gmlEl=$("gameModeLabel"); if(gmlEl)gmlEl.textContent=state.gameMode==="manual"?"Manual":"Automatic";
   var gmhEl=$("gameModeHint"); if(gmhEl)gmhEl.textContent=state.gameMode==="manual"
-    ?"Manual: fully manual, question by question. The timer reveals the answer when it runs out (and when both players have answered) — then you tap Next Question yourself, and Stop — Show Winner yourself at the end."
-    :"Automatic: the timer reveals each answer, then the game moves to the next question by itself and shows the winner by itself at the end. Pause, Stop, Start and Restart work anytime.";
+    ?"Manual: nothing starts until you press Start Game — even when both players are Ready. The timer reveals the answer when it runs out (and when both players have answered) — then you tap Next Question yourself, and Stop — Show Winner yourself at the end."
+    :"Automatic: the game starts by itself when both players are Ready — no Start press needed. The timer reveals each answer, then the game moves to the next question by itself and shows the winner by itself at the end. Pause, Stop, Start and Restart work anytime.";
   document.querySelectorAll("#timerStyleSeg button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-tstyle")===state.timerStyle);});
   document.querySelectorAll("#timeoutSeg button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-timeout")===state.timeoutMode);});
   document.querySelectorAll("#strictSeg button").forEach(function(b){b.classList.toggle("on",(b.getAttribute("data-strict")==="on")===!!state.strict2p);});
