@@ -759,7 +759,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v58";
+var BUILD_VERSION="Build v59";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1145,7 +1145,7 @@ function changeRoomCode(){
   try{render();}catch(e){}
   if(wasHosting){
     setTimeout(function(){
-      try{hostCreateRoom();}catch(e){}
+      try{hostCreateRoom();}catch(e){} /* v59: this Create confirms the fresh room first, then cleanupStaleRooms (inside hostCreateRoom) deletes every other /rooms entry — including the old code's room if it still exists and yesterday's — keeping only the new code */
       toast("Fresh code for today: QUIZ-"+newCode+" \u2014 old code QUIZ-"+oldCode+" no longer works. Host link now carries QUIZ-"+newCode+"; players rejoin with the new code.");
     },80);
   }else{
@@ -1705,6 +1705,33 @@ function stepDownHost(){
   setLiveError("✕ This tab stopped hosting QUIZ-"+(code||"")+" — another Admin screen holds the room's host claim in Firebase, and only one host is allowed. This tab now writes nothing, so it cannot overwrite the game. Keep using the other Admin screen, or tap “Take over this room” in the room panel to move hosting here.");
   renderAdminRoomPanel(); updateLiveUI(); render();
 }
+/* ================= v59: DELETE YESTERDAY'S ROOM WHEN TODAY'S IS CREATED =================
+   When Admin creates today's room and that new room is CONFIRMED on
+   Firebase (the first host write lands), every other entry under
+   /rooms is stale — yesterday's room, an old changed-away code — and
+   is deleted, one delete per stale room. Only /rooms/<code> entries
+   whose code is NOT the new today's code are touched: /questions,
+   /sessions and /todayRoom are never read or written here, and the
+   room being created is never deleted. This runs ONLY on an Admin
+   action that creates a room: hostCreateRoom below, and — through
+   the hostCreateRoom call it makes when it was hosting — the
+   Change room code action (changeRoomCode). One read of /rooms on
+   that action, no polling, no timers, no retries: idle screens
+   still make zero calls, exactly as the quiet discipline requires. */
+function cleanupStaleRooms(keepCode){
+  var keepRaw=String(keepCode||"");
+  var keep=normalizeCode(keepRaw);
+  if(!keep)return;
+  var roomsRef=fbRef("rooms"); if(!roomsRef)return;
+  roomsRef.once("value").then(function(snap){
+    var val=snap.val();
+    if(!val||typeof val!=="object")return;
+    Object.keys(val).forEach(function(k){
+      if(k===keepRaw||k===keep||normalizeCode(k)===keep)return; /* never the room being created */
+      try{var r=fbRef("rooms/"+k); if(r)r.remove().then(function(){markRoomsOk();}).catch(function(){});}catch(e){}
+    });
+  }).catch(function(){});
+}
 function hostCreateRoom(){
   var db=getDb();
   if(!db){setLiveError("✕ Room NOT created — the Firebase library did not load in this tab. Check this device's internet connection, then reload this page and tap Create Today's Room again.");toast("Live unavailable in this browser — demo mode still works");return;}
@@ -1743,7 +1770,10 @@ function hostCreateRoom(){
     live.claimPending=false; /* the claim check passed — this tab may write now */
     writeRoomState().then(function(wrote){
       if(live.mode!=="host")return;
-      if(wrote)toast("Today's room QUIZ-"+live.code+" is open — saved on Firebase, this one code works all day!");
+      if(wrote){
+        toast("Today's room QUIZ-"+live.code+" is open — saved on Firebase, this one code works all day!");
+        cleanupStaleRooms(live.code); /* v59: today's room is confirmed created — now, and only now, delete yesterday's / stale rooms (keep = this room) */
+      }
     });
     updateLiveUI(); render();
     stopHostDiscovery();
