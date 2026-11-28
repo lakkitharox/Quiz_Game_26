@@ -92,6 +92,11 @@ a{color:inherit}
 /* v32: one-line Live / Waiting status on the full-screen stages */
 .conn-pill-fixed{position:fixed;left:10px;bottom:10px;z-index:46;padding:7px 12px;border-radius:999px;background:rgba(9,11,17,.78);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:12.5px;font-weight:800;backdrop-filter:blur(8px);pointer-events:none}
 .conn-pill-fixed.on{border-color:var(--green)} .conn-pill-fixed.wait{border-color:var(--amber)} .conn-pill-fixed.err{border-color:var(--red);color:#FCA5A5}
+/* v51: small quiet timer, top-left corner of the player screens only —
+   seconds left while the question is open, then “Next question in N…”
+   through the reveal dwell, so the wait never feels dead. Local clock
+   only; never covers the question or the buttons. */
+.corner-timer{position:absolute;top:10px;left:10px;z-index:6;padding:6px 11px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.28);color:#fff;font-size:12.5px;font-weight:800;letter-spacing:.02em;backdrop-filter:blur(6px);pointer-events:none;white-space:nowrap}
 /* v35: persistent error line — stays on screen until the problem is actually fixed; never used for success claims */
 .live-error{position:fixed;left:50%;transform:translateX(-50%);bottom:52px;z-index:47;max-width:min(680px,92vw);padding:11px 16px;border-radius:14px;background:rgba(69,10,10,.93);border:1.5px solid var(--red);color:#FECACA;font-size:13.5px;font-weight:700;line-height:1.45;text-align:center;backdrop-filter:blur(8px)}
 
@@ -707,7 +712,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
       <div class="panel">
         <h3>About</h3>
         <p><b style="color:var(--text)">Myth or Fact</b> — 2 players · 10 random statements per round · fastest correct tap scores.</p>
-        <p style="margin-bottom:0"><b style="color:var(--text)">Build v50</b> · 28 Nov 2026 — Firebase Realtime Database is the game server: one entry at rooms/&lt;code&gt; holds the whole game (connection, names, scores, questions, answers, winner, designs), the statement bank lives at /questions and finished games are recorded at /sessions. Each screen keeps exactly one listener on its room, writes only when someone acts, and makes no calls while idle.</p>
+        <p style="margin-bottom:0"><b style="color:var(--text)">Build v51</b> · 28 Nov 2026 — v51: a player's tap locks instantly on their own screen — both buttons disable at once, the picked one shows “Sending…” and flips to “Locked in” only when a room row comes back carrying that answer; if the write fails the buttons come back for another tap. Answers are now written as one small direct update of just that player's own answer fields (pAns, answersLocked) — no whole-room transaction — and the Host shows “locked in” the moment its room listener receives it. Player screens also carry a small top-left timer: seconds left during the question, then “Next question in 3… 2… 1…” through the reveal. Firebase Realtime Database is the game server: one entry at rooms/&lt;code&gt; holds the whole game (connection, names, scores, questions, answers, winner, designs), the statement bank lives at /questions and finished games are recorded at /sessions. Each screen keeps exactly one listener on its room, writes only when someone acts, and makes no calls while idle.</p>
       </div>
       </div>
     </div>
@@ -834,12 +839,13 @@ var state={
 function elapsedNow(){ if(state.questionStartedAt) return Math.max(0,(Date.now()-state.questionStartedAt)/1000); if(state.timerDur>0) return Math.max(0,state.timerDur-state.timeLeft); return 0; }
 function fmtSecs(v){ return v===null||v===undefined?"—":(Math.round(v*10)/10)+"s"; }
 var timerId=null;
+var revealStartedAt=0; /* v51: when the current reveal began ON THIS SCREEN (local clock) — drives the player screens' corner countdown through the dwell; display only, the advance itself still arrives as a room-row change */
 function getTotal(){return state.active.length||state.questions.length}
 function getQ(){return state.active[state.idx]||state.questions[state.idx]||null}
 
 /* ================= LIVE (v40: Firebase tables — see the game-server section below) ================= */
 var fbDb=null;
-var live={mode:"offline",code:null,channel:null,connected:false,mySlot:null,wantSlot:null,myName:"",clientId:persistedClientId("main"),joinError:"",roomWriteFails:0,roomWriteErrorShown:false,occupied:[null,null],ready:[false,false],readyPending:false,readyWant:null,startPending:false,assigned:false,lastSeen:[0,0],hostHbTimer:null,startPendingTimer:null,lastStateAt:0,hasValidState:false,emptyRoom:false,joinPending:false,joinStartedAt:0,joinFromSlot:null,joinWaitTimer:null,lastWriteOkAt:0,lastWriteFailedAt:0,lastReadOkAt:0,lastReadFailed:false,claimDone:false,claimStamp:0,readyStamp:null,answerStamp:null,lastRowHostSeq:null};
+var live={mode:"offline",code:null,channel:null,connected:false,mySlot:null,wantSlot:null,myName:"",clientId:persistedClientId("main"),joinError:"",roomWriteFails:0,roomWriteErrorShown:false,occupied:[null,null],ready:[false,false],readyPending:false,readyWant:null,answerPending:false,startPending:false,assigned:false,lastSeen:[0,0],hostHbTimer:null,startPendingTimer:null,lastStateAt:0,hasValidState:false,emptyRoom:false,joinPending:false,joinStartedAt:0,joinFromSlot:null,joinWaitTimer:null,lastWriteOkAt:0,lastWriteFailedAt:0,lastReadOkAt:0,lastReadFailed:false,claimDone:false,claimStamp:0,readyStamp:null,answerStamp:null,lastRowHostSeq:null};
 /* ================= PER-TAB HOST IDENTITY (v42) =================
    The single-host guard needs to tell TABS apart, but v41 made
    live.clientId one persisted id per BROWSER (“main”) — every tab in the
@@ -1597,7 +1603,7 @@ function playerJoinFrom(prefix){
   if(live.mode!=="offline") disconnectLive(true);
   live.joinPending=true; live.joinStartedAt=Date.now();
   live.mode="player"; live.code=code; live.myName=name.slice(0,18); live.connected=false; live.assigned=false; live.mySlot=null; live.wantSlot=pendingWantSlot; pendingWantSlot=null; live.joinFromSlot=live.wantSlot; live.clientId=persistedClientId((live.wantSlot===0||live.wantSlot===1)?("slot"+live.wantSlot):"join"); live.joinError=""; live.hasValidState=false; live.emptyRoom=false; live.claimDone=false; live.claimStamp=0; live.lastRowHostSeq=null;
-  lastHostState=null; liveMyAnswer=null; liveMyIdx=-1; live.readyPending=false; live.readyWant=null; 
+  lastHostState=null; liveMyAnswer=null; liveMyIdx=-1; live.readyPending=false; live.readyWant=null; live.answerPending=false;
   savePlayerDaySession(code,live.wantSlot); /* v21: remember the CODE (and slot) for the whole day — the name is per-session and is never stored */
   setStatus("Connecting to the room…");
   syncJoinBusyUI();
@@ -1807,12 +1813,7 @@ function playerReconcile(pl){
         live.answerStamp=stamp;
         var av=liveMyAnswer, aq=liveMyIdx, aslot=live.mySlot;
         var taken=state.answerTimes[aslot];
-        playerPatchState(function(ns){
-          ns.pAns=ns.pAns||[null,null];
-          if(ns.pAns[aslot]&&ns.pAns[aslot].q===aq)return false;
-          ns.pAns[aslot]={v:av,t:(typeof taken==="number"?taken:0),q:aq,at:Date.now()};
-          return true;
-        });
+        writeMyAnswer(av,(typeof taken==="number"?taken:0),aq,aslot); /* v51: the re-issue is the same one-trip direct update as the tap itself */
       }
     }
   }
@@ -2006,7 +2007,7 @@ function applyRemoteState(pl){
   if(pl.falseLabel)state.falseLabel=pl.falseLabel==="FALSE"?"MYTH":pl.falseLabel;
   var validIdx=(typeof pl.idx==="number"&&isFinite(pl.idx)&&pl.idx>=0)?Math.floor(pl.idx):null;
   if(validIdx!==null){
-    if(validIdx!==liveMyIdx||(pl.phase==="playing"&&state.phase!=="playing")){if(pl.phase==="playing")liveMyAnswer=null;}
+    if(validIdx!==liveMyIdx||(pl.phase==="playing"&&state.phase!=="playing")){if(pl.phase==="playing"){liveMyAnswer=null;live.answerPending=false;}}
     if(validIdx!==liveMyIdx)liveMyIdx=validIdx;
   }
   /* v47: followers count the question down LOCALLY (see the follow
@@ -2022,6 +2023,11 @@ function applyRemoteState(pl){
   var newTimerDur=(typeof pl.timerDur==="number"&&isFinite(pl.timerDur)&&pl.timerDur>=0)?pl.timerDur:null;
   var newPoints=(typeof pl.points==="number"&&isFinite(pl.points)&&pl.points>=0)?pl.points:null;
   var keepLocalTime=(pl.phase==="playing"&&state.phase==="playing"&&validIdx===state.idx&&newTimeLeft!==null&&typeof state.timeLeft==="number"&&isFinite(state.timeLeft)&&newTimeLeft>state.timeLeft);
+  /* v51: stamp the moment THIS screen enters the reveal — the player
+     screens' corner countdown (“Next question in 3… 2… 1…”) runs off
+     this local stamp and the shared dwell length, nothing else. */
+  if(pl.phase==="reveal"&&(state.phase!=="reveal"||!revealStartedAt))revealStartedAt=Date.now();
+  else if(pl.phase&&pl.phase!=="reveal")revealStartedAt=0;
   if(VALID_PHASES.indexOf(pl.phase)!==-1)state.phase=pl.phase;
   if(validIdx!==null)state.idx=validIdx;
   if(newTimerDur!==null)state.timerDur=newTimerDur;
@@ -2030,6 +2036,15 @@ function applyRemoteState(pl){
   else if(state.phase==="playing"&&safeTimeLeft()===null)state.timeLeft=state.timerDur;
   if(pl.occupied&&live.mode!=="host")live.occupied=pl.occupied.slice(); /* v47: followers see the seats from the row — Admin's monitor and the lobby chips read them from here */
   if(pl.pAns)state.pAns=[pl.pAns[0]||null,pl.pAns[1]||null];
+  /* v51: the room row itself confirms this iPad's answer — the first row
+     that comes back carrying pAns for this seat, for this question, with
+     this value clears “Sending…”, and the render at the end of this
+     function flips the button to “Locked in”. Nothing local claims it
+     before that row arrives. */
+  if(live.answerPending&&live.mode==="player"&&(live.mySlot===0||live.mySlot===1)){
+    var confP=pl.pAns&&pl.pAns[live.mySlot];
+    if(confP&&confP.q===liveMyIdx&&confP.v===liveMyAnswer)live.answerPending=false;
+  }
   if(pl.orderMode)state.orderMode=pl.orderMode;
   if(Array.isArray(pl.lastGain)&&pl.lastGain.length===2&&isFinite(pl.lastGain[0])&&isFinite(pl.lastGain[1]))state.lastGain=[pl.lastGain[0],pl.lastGain[1]];
   if(pl.answerTimes)state.answerTimes=pl.answerTimes.slice();
@@ -2052,30 +2067,49 @@ function applyRemoteState(pl){
   if(pl.questionText!=null&&validIdx!==null&&qs[validIdx])qs[validIdx]={text:pl.questionText,answer:pl.correctAnswer===null?false:pl.correctAnswer};
   if(qs.length)state.active=qs;
   if(pl.phase==="reveal"&&live.mySlot!==null&&pl.playerAnswers){var mine=pl.playerAnswers[live.mySlot];if(mine!==null&&mine!==undefined)liveMyAnswer=mine;}
-  if(pl.phase==="lobby")liveMyAnswer=null;
+  if(pl.phase==="lobby"){liveMyAnswer=null;live.answerPending=false;}
   state.answers=[(pl.answersLocked&&pl.answersLocked[0])?true:null,(pl.answersLocked&&pl.answersLocked[1])?true:null];
   if(live.mySlot!==null&&liveMyAnswer!==null)state.answers[live.mySlot]=liveMyAnswer;
   render(); updateLiveUI();
 }
+function writeMyAnswer(val,taken,idx,slot){
+  /* v51: ONE direct update of just this player's own answer fields in
+     the room entry — pAns/<slot> (the answer record), answersLocked/<slot>
+     and the lastWriter stamp the host uses to tell a player write from
+     its own echo. No transaction on the whole room object: a transaction
+     is a read-modify-write of everything and retries whenever the host
+     writes at the same moment, which is what made locking feel slow.
+     This is a single quick trip; the host's room listener receives the
+     changed entry and shows “locked in” the moment it arrives — no
+     extra read anywhere. Resolves true only when Firebase confirms. */
+  if(!live.code)return Promise.resolve(false);
+  var r=roomRef(live.code); if(!r)return Promise.resolve(false);
+  var upd={};
+  upd["pAns/"+slot]={v:val,t:taken,q:idx,at:Date.now()};
+  upd["answersLocked/"+slot]=true;
+  upd["lastWriter"]=live.clientId;
+  return r.update(upd).then(function(){markRoomsOk();return true;}).catch(function(err){noteRoomsError(err);return false;});
+}
 function playerSendAnswer(val){
   if(live.mode!=="player"||live.mySlot===null)return;
   if(state.phase!=="playing"||liveMyAnswer!==null)return;
+  /* v51 INSTANT LOCAL LOCK: the tap lands on THIS screen immediately —
+     both buttons disable and the chosen one shows as picked with a
+     small “Sending…” — without waiting for the server round-trip. The
+     Firebase write happens in the background (writeMyAnswer); the
+     button flips to “Locked in” only when a room row comes back
+     carrying this answer (applyRemoteState clears answerPending), and
+     the room state still decides the score. If the write fails, the
+     tap is unlocked and the player simply taps again. */
   liveMyAnswer=val;
+  live.answerPending=true;
   var taken=state.timerDur>0?Math.max(0,state.timerDur-state.timeLeft):Math.round(elapsedNow()*10)/10;
   taken=Math.round(taken*10)/10;
   if(live.mySlot===0||live.mySlot===1)state.answerTimes[live.mySlot]=taken;
-  /* v47: the answer is written INTO the room row (pAns for this seat).
-     One patch per tap. If a host write already in flight overwrites
-     it, playerReconcile re-issues it once when the next row arrives —
-     no retry loop. The host adopts it from the row and scores it. */
   var myIdx=liveMyIdx, mySlot=live.mySlot;
   live.answerStamp=null;
-  playerPatchState(function(ns){
-    ns.pAns=ns.pAns||[null,null];
-    ns.pAns[mySlot]={v:val,t:taken,q:myIdx,at:Date.now()};
-    return true;
-  }).then(function(ok){
-    if(!ok&&liveMyAnswer===val&&liveMyIdx===myIdx){liveMyAnswer=null;render();toast("⚠ Your answer didn't reach the room — the buttons are back, tap your answer again");}
+  writeMyAnswer(val,taken,myIdx,mySlot).then(function(ok){
+    if(!ok&&liveMyAnswer===val&&liveMyIdx===myIdx){liveMyAnswer=null;live.answerPending=false;state.answerTimes[mySlot]=null;render();toast("⚠ Your answer didn't reach the room — the buttons are back, tap your answer again");}
   });
   render();
 }
@@ -2095,7 +2129,7 @@ function disconnectLive(silent){
   if(live.joinWaitTimer){clearTimeout(live.joinWaitTimer);live.joinWaitTimer=null;}
   live.joinPending=false; live.joinStartedAt=0; live.joinFromSlot=null; /* v38: leaving the room ends any unconfirmed join — no pending state survives it */
   
-  live.readyPending=false; live.readyWant=null; /* v37: no unconfirmed Ready tap survives leaving the room */
+  live.readyPending=false; live.readyWant=null; live.answerPending=false; /* v37: no unconfirmed Ready tap survives leaving the room · v51: nor an unconfirmed answer */
   
   if(live.startPendingTimer){clearTimeout(live.startPendingTimer);live.startPendingTimer=null;}
   
@@ -2240,6 +2274,25 @@ function timerHTML(){
   if(state.timerStyle==="big")return '<div class="timer-big">'+num+'<small>'+(dur===0?"No timer":"Seconds left")+paused+'</small></div>';
   if(state.timerStyle==="minimal")return '<span class="timer-min">⏱ '+num+(dur===0?"":"s")+paused+'</span>';
   return '<div><div class="timer-ring" style="--p:'+pct+'"><b>'+num+'</b></div><div class="timer-cap">'+(dur===0?"No timer":"Seconds left")+paused+'</div></div>';
+}
+function cornerTimerHTML(){
+  /* v51: the player screens' small top-left timer. While the question is
+     open it shows the seconds left; during the Automatic reveal dwell it
+     counts the wait down (“Next question in 3… 2… 1…” — “Winner in …” on
+     the last statement) so moving between questions never feels dead.
+     Purely local display: it reads this screen's own clock and the
+     shared dwell length, and never touches Firebase. */
+  if(state.phase==="playing"){
+    if(state.timerDur===0)return "";
+    var left=safeTimeLeft(); if(left===null)return "";
+    return "⏱ "+left+"s left"+(state.paused?" · ⏸ Paused":"");
+  }
+  if(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused&&revealStartedAt){
+    var remain=AUTO_REVEAL_DWELL_MS-(Date.now()-revealStartedAt);
+    var n=Math.ceil(remain/1000); if(n>3)n=3; if(n<1)n=1;
+    return (state.idx>=getTotal()-1?"🏆 Winner in ":"Next question in ")+n+"…";
+  }
+  return "";
 }
 function hostStageHTML(){
   ensureDesign();
@@ -2438,6 +2491,8 @@ function playerStageHTML(i){
   var q=getQ();
   var h='<div class="stage-bg" style="'+stageBgStyle(d)+'"></div><div class="stage-shade" style="opacity:'+(d.overlay/100)+'"></div>';
   h+=brandingHTML(d);
+  var cornerTxt=cornerTimerHTML();
+  if(cornerTxt)h+='<div class="corner-timer">'+cornerTxt+'</div>';
   h+='<div class="stage-el" style="'+elStyle(d.els.header)+'"><div class="p-head" style="transform:scale('+(d.els.header.s/100)+')"><b>'+esc(p.name)+'</b><span>vs '+esc(other.name)+' ('+other.score+' pts)</span><div><strong>'+p.score+'</strong> <span>points · '+p.correct+' correct · streak '+p.streak+'</span></div></div></div>';
   var body="";
   if(isLiveOther){
@@ -2474,7 +2529,13 @@ function playerStageHTML(i){
       var click=isLiveMine?"playerSendAnswer":"answer";
       body=qh+'<div class="'+tfCls+'"'+tfScale+'><button class="tbtn"'+tStyle+' onclick="'+click+'('+(isLiveMine?"true":i+",true")+')">✓ '+esc(state.trueLabel)+'<small>Tap if it\'s a fact</small></button><button class="fbtn"'+fStyle+' onclick="'+click+'('+(isLiveMine?"false":i+",false")+')">✕ '+esc(state.falseLabel)+'<small>Tap if it\'s a myth</small></button></div>';
     } else {
-      body=qh+'<div class="'+tfCls+'"'+tfScale+'><button class="tbtn '+(myAnswer===true?"selected":"")+'"'+tStyle+' disabled>✓ '+esc(state.trueLabel)+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'"'+fStyle+' disabled>✕ '+esc(state.falseLabel)+'</button></div>';
+      /* v51: the chosen button carries the tap's state — “⏳ Sending…”
+         from the instant of the tap until a room row comes back with
+         this answer in it, then “🔒 Locked in”. Both buttons are
+         disabled from the tap itself; the player never waits on the
+         server to see their tap land. */
+      var sendBit=(isLiveMine&&live.answerPending)?'<small>⏳ Sending…</small>':'<small>🔒 Locked in</small>';
+      body=qh+'<div class="'+tfCls+'"'+tfScale+'><button class="tbtn '+(myAnswer===true?"selected":"")+'"'+tStyle+' disabled>✓ '+esc(state.trueLabel)+(myAnswer===true?sendBit:"")+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'"'+fStyle+' disabled>✕ '+esc(state.falseLabel)+(myAnswer===false?sendBit:"")+'</button></div>';
     }
   } else if(state.phase==="reveal"){
     body=(q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':"")+'<div class="tf style-'+state.buttonStyle+'"><button class="tbtn '+(myAnswer===true?"selected":"")+'" disabled>✓ '+esc(state.trueLabel)+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'" disabled>✕ '+esc(state.falseLabel)+'</button></div>';
@@ -2482,7 +2543,7 @@ function playerStageHTML(i){
   h+='<div class="stage-el" style="'+elStyle(d.els.buttons)+'"><div style="transform:scale('+(d.els.buttons.s/100)+')">'+body+'</div></div>';
   var status="",sCls="";
   if(!isLiveOther){
-    if(state.phase==="playing"&&myAnswer!==null){status='🔒 Locked in — '+(myAnswer?"FACT":"MYTH");}
+    if(state.phase==="playing"&&myAnswer!==null){status=(isLiveMine&&live.answerPending)?('⏳ Sending… '+(myAnswer?"FACT":"MYTH")):('🔒 Locked in — '+(myAnswer?"FACT":"MYTH"));}
     else if(state.phase==="playing"){status='⏱ '+(state.timerDur===0?"Take your time":(safeTimeLeft()===null?"—":(safeTimeLeft()+"s left")));}
     else if(state.phase==="reveal"&&q){
       if(myAnswer===null){status="No answer — 0 points. It was a "+(q.answer?"FACT":"MYTH")+".";}
@@ -2678,6 +2739,7 @@ function revealAnswer(){
     state.answerLog.push({player:i,qNum:state.idx+1,text:q.text,answer:a,correctAnswer:q.answer,isCorrect:isC,time:state.answerTimes[i],gain:state.lastGain[i]});
   });
   if(state.answerLog.length>40)state.answerLog=state.answerLog.slice(-40);
+  revealStartedAt=Date.now(); /* v51: this screen's reveal dwell starts now — the player screens' corner countdown runs off it */
   state.phase="reveal"; render();
   queueSaveSession("playing"); /* v28: persist this statement's answers + scores to the session record */
   scheduleAutoAdvance(); /* v36: Automatic only — moves on by itself after the dwell; in Manual this does nothing and Admin taps Next */
@@ -3591,6 +3653,15 @@ maybeHostViewer();
    and the next question all arrive as room-row changes. */
 setInterval(function(){
   try{
+    if(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused){
+      /* v51: during the reveal dwell, re-render the player stage on view
+         once a second so its corner countdown (“Next question in 3… 2…
+         1…”) ticks. Display only — no server calls; the next question
+         still arrives as a room-row change from the host. */
+      if(currentView==="p1"){var rp1=$("p1Stage"); if(rp1){rp1.innerHTML=playerStageHTML(0);applyAccent(rp1,liveDesign.player1);}}
+      else if(currentView==="p2"){var rp2=$("p2Stage"); if(rp2){rp2.innerHTML=playerStageHTML(1);applyAccent(rp2,liveDesign.player2);}}
+      return;
+    }
     if(live.mode!=="viewer"&&live.mode!=="player")return;
     if(state.phase!=="playing"||state.paused||state.timerDur===0)return;
     if(state.timeLeft>0)state.timeLeft--;
