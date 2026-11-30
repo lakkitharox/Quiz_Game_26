@@ -43,6 +43,14 @@
     {
       "destination": "/index.html",
       "source": "/Join"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/leaderboard"
+    },
+    {
+      "destination": "/index.html",
+      "source": "/Leaderboard"
     }
   ]
 }

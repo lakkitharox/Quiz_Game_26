@@ -161,6 +161,14 @@ a{color:inherit}
 @media(max-width:560px){.qitem{grid-template-columns:28px 1fr}.qitem .seg,.qitem .del{grid-column:2}}
 .qnum-badge{width:30px;height:30px;border-radius:50%;background:var(--text);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:13px}
 .qitem textarea{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:10px 11px;resize:vertical;min-height:44px;line-height:1.4}
+/* v62: optional “why” explanation per statement + its reveal display */
+.qitem{align-items:start}
+.qitem .qnum-badge{margin-top:7px}
+.q-why-wrap{grid-column:2/-1;display:grid;gap:5px}
+.q-why-wrap label{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.q-why-wrap textarea{min-height:38px}
+.answer-why{margin:14px auto 0;max-width:640px;padding:13px 18px;border-radius:16px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.28);font-size:16px;line-height:1.55;backdrop-filter:blur(8px)}
+.p-why{margin:12px auto 0;padding:12px 15px;border-radius:14px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.28);font-size:14.5px;line-height:1.55;max-width:620px;text-align:left}
 .del{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--muted);font-size:18px}
 .linkrow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
 .linkrow:last-child{border:0}
@@ -353,6 +361,64 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .qa-p{border:1px solid var(--line);border-radius:11px;padding:9px 11px;background:var(--card);font-size:13px;line-height:1.55}
 .qa-p.good{border-color:var(--green)} .qa-p.bad{border-color:var(--red)}
 .qa-p b{font-family:Archivo}
+/* --- v61: all-time leaderboard (Admin only) --- */
+.lb-table{width:100%;border-collapse:collapse;font-size:14px}
+.lb-table th{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+.lb-table th.num,.lb-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+.lb-table td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.lb-table tr:last-child td{border-bottom:0}
+.lb-rank{font-family:Archivo;font-weight:900;font-size:17px;width:38px}
+.lb-rank.top{color:var(--amber)}
+.lb-name{font-weight:800;line-height:1.2}
+.lb-name small{display:block;font-weight:600;color:var(--muted);font-size:12px;margin-top:2px}
+.lb-avg{font-family:Archivo;font-weight:900;font-size:17px}
+@media(max-width:640px){
+  .lb-table thead{display:none}
+  .lb-table,.lb-table tbody,.lb-table tr,.lb-table td{display:block;width:100%}
+  .lb-table tr{border:1px solid var(--line);border-radius:14px;background:var(--card2);padding:12px 13px;margin-bottom:10px}
+  .lb-table td{border:0;padding:4px 0;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:right}
+  .lb-table td::before{content:attr(data-label);font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left}
+  .lb-table td.lb-rank-cell{justify-content:flex-start}
+  .lb-table td.lb-rank-cell::before{content:"Rank"}
+  .lb-table td.num{text-align:right}
+}
+/* --- v63: leaderboard TV — a full-screen podium of the top 3 only.
+   Big type, readable across a room. The rank medallion and the place
+   label carry the medal colour: 1st gold, 2nd silver, 3rd bronze. --- */
+.lbtv{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:38px 22px 46px;text-align:center}
+.lbtv-head{max-width:900px}
+.lbtv-kicker{font-size:clamp(13px,1.6vw,17px);font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
+.lbtv-title{font-size:clamp(36px,5.6vw,68px);font-weight:900;line-height:1.02;margin-top:10px}
+.lbtv-sub{color:var(--muted);font-size:clamp(14px,1.7vw,19px);line-height:1.5;margin:12px 0 0}
+.lbtv-podium{display:flex;align-items:flex-end;justify-content:center;gap:clamp(12px,2.4vw,30px);width:min(1180px,100%);margin-top:clamp(26px,4.5vh,48px)}
+.lbtv-card{flex:1 1 0;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:clamp(20px,3vw,34px) clamp(14px,2vw,26px) clamp(18px,2.6vw,28px);display:flex;flex-direction:column;align-items:center}
+.lbtv-card.place-1{order:2;padding-top:clamp(28px,4vw,46px);padding-bottom:clamp(26px,3.6vw,40px)}
+.lbtv-card.place-2{order:1}
+.lbtv-card.place-3{order:3}
+.lbtv-medal{width:clamp(64px,8vw,96px);height:clamp(64px,8vw,96px);border-radius:50%;display:grid;place-items:center;font-family:Archivo;font-weight:900;font-size:clamp(30px,4vw,46px);color:#231a04;box-shadow:0 10px 26px rgba(0,0,0,.28),inset 0 -6px 0 rgba(0,0,0,.18)}
+.lbtv-card.place-1 .lbtv-medal{width:clamp(80px,10vw,120px);height:clamp(80px,10vw,120px);font-size:clamp(38px,5vw,58px)}
+.medal-gold{background:linear-gradient(145deg,#FFE27A,#F5B921 55%,#D9940D)}
+.medal-silver{background:linear-gradient(145deg,#F4F6F9,#C3CAD4 55%,#9AA3B2);color:#23272e}
+.medal-bronze{background:linear-gradient(145deg,#F2B183,#D0813C 55%,#A85B21);color:#2b1807}
+.lbtv-place{font-size:clamp(12px,1.5vw,16px);font-weight:900;letter-spacing:.16em;text-transform:uppercase;margin-top:16px}
+.place-1 .lbtv-place{color:#D9940D}
+.place-2 .lbtv-place{color:#8A94A3}
+.place-3 .lbtv-place{color:#B96F2E}
+.lbtv-name{font-family:Archivo;font-weight:900;font-size:clamp(24px,3.4vw,42px);line-height:1.08;margin-top:7px;max-width:100%;overflow-wrap:break-word}
+.place-1 .lbtv-name{font-size:clamp(30px,4.4vw,54px)}
+.lbtv-avg{font-family:Archivo;font-weight:900;font-size:clamp(34px,4.6vw,58px);line-height:1;margin-top:16px}
+.place-1 .lbtv-avg{font-size:clamp(42px,5.8vw,74px)}
+.lbtv-avg small{display:block;font-family:Inter;font-size:clamp(11px,1.3vw,14px);font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.lbtv-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.lbtv-stats div{min-width:0}
+.lbtv-stats b{font-family:Archivo;font-size:clamp(16px,2vw,24px);display:block;line-height:1.1}
+.lbtv-stats small{font-size:clamp(10px,1.2vw,12px);font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.lbtv-empty{font-size:clamp(17px,2.4vw,26px);color:var(--muted);line-height:1.6;max-width:640px;margin:34px auto 0}
+@media(max-width:700px){
+  .lbtv{justify-content:flex-start}
+  .lbtv-podium{flex-direction:column;align-items:stretch}
+  .lbtv-card.place-1{order:1}.lbtv-card.place-2{order:2}.lbtv-card.place-3{order:3}
+}
 /* --- v22: player join dock — a FIXED form that lives OUTSIDE the stage ---
    The stage markup is rebuilt wholesale on every state/design/timer render,
    which kept destroying the join inputs mid-tap (v19–v21). The dock is a
@@ -398,6 +464,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
     <a data-view="p1" id="nav-p1" href="/player1">Player 1</a>
     <a data-view="p2" id="nav-p2" href="/player2">Player 2</a>
     <a data-view="join" id="nav-join" href="/join">Join</a>
+    <a data-view="leaderboard" id="nav-leaderboard" href="/leaderboard">🏆 Leaderboard</a>
     <a data-view="admin" id="nav-admin" href="/admin">⚙ Admin</a>
   </nav>
   <span class="build-version" data-version-label aria-label="Build version"></span>
@@ -460,6 +527,19 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
   <div id="livePlayerNote" hidden><p class="hint" style="padding-top:22px">✅ You're in — use your <b>Player screen</b>.</p></div>
 </section>
 
+<!-- ================= LEADERBOARD TV — full screen, top 3 podium ================= -->
+<section id="view-leaderboard" hidden>
+  <div class="build-version version-fixed version-fixed--left" data-version-label aria-label="Build version"></div>
+  <div class="lbtv">
+    <div class="lbtv-head">
+      <div class="lbtv-kicker">🏆 Leaderboard</div>
+      <h1 class="lbtv-title">Fastest Players — All Time</h1>
+      <p class="lbtv-sub" id="lbTvStatus">Loading…</p>
+    </div>
+    <div class="lbtv-podium" id="lbTvPodium"></div>
+  </div>
+</section>
+
 <!-- ================= ADMIN ================= -->
 <section id="view-admin" hidden>
   <div class="build-version version-fixed version-fixed--right" data-version-label aria-label="Build version"></div>
@@ -499,6 +579,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
       <button data-sec="questions">❓ Statements</button>
       <button data-sec="live">● Live</button>
       <button data-sec="sessions">🗂 Sessions</button>
+      <button data-sec="leaderboard">🏆 Leaderboard</button>
       <button data-sec="about">ℹ About</button>
     </nav>
     <div class="admin-main">
@@ -583,12 +664,13 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
       <!-- QUESTIONS -->
       <div class="panel">
         <h3>Statement bank <span id="qCount" style="color:var(--amber)"></span></h3>
-        <p>10 picked at random per round. Tap 💾 Save Questions to save.</p>
+        <p>10 picked at random per round. Each statement can have an optional <b style="color:var(--text)">Why</b> — the real answer — which shows on the answer reveal. Tap 💾 Save Questions to save.</p>
         <div id="qBankStatus" style="font-size:13px;line-height:1.55;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:0 0 14px;background:var(--card2)">☁️ Checking…</div>
         
         <div id="qList"></div>
         <div class="divider"></div>
         <div class="field"><label for="newQ">Add a new statement</label><input id="newQ" placeholder="e.g. The Moon is made of cheese."></div>
+        <div class="field"><label for="newWhy">Why / the answer — optional (shows on the reveal)</label><input id="newWhy" placeholder="e.g. It's a myth — the Moon is rock, not cheese." maxlength="300"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <div class="seg"><button id="newTrue" class="on-true">✓ FACT is correct</button><button id="newFalse">✕ MYTH is correct</button></div>
           <button class="btn primary" id="addQBtn">+ Add statement</button>
@@ -730,6 +812,16 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
         <div id="sessList"></div>
       </div>
       </div>
+      <div class="admin-sec" data-sec="leaderboard" hidden>
+      <!-- ALL-TIME LEADERBOARD — computed from /sessions, read once on open -->
+      <div class="panel">
+        <h3>🏆 Leaderboard — fastest players, all-time</h3>
+        <p>Ranked by fastest average correct-answer time across every saved game. Fastest single correct answer, games played, wins and total correct are shown alongside. Players are ranked by the name recorded in each game — the same person under a different name appears as a separate entry. Games with no recorded answer times are left out of this speed ranking.</p>
+        <div id="lbStatus" style="font-size:13px;line-height:1.55;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:0 0 14px;background:var(--card2)">Tap Leaderboard to load.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn small" id="refreshLbBtn" type="button">↻ Refresh leaderboard</button></div>
+        <div id="lbList"></div>
+      </div>
+      </div>
       <div class="admin-sec" data-sec="about" hidden>
       <!-- ABOUT -->
       <div class="panel">
@@ -759,7 +851,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v60";
+var BUILD_VERSION="Build v63";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -940,6 +1032,7 @@ var timerId=null;
 var revealStartedAt=0; /* v51: when the current reveal began ON THIS SCREEN (local clock) — drives the player screens' corner countdown through the dwell; display only, the advance itself still arrives as a room-row change */
 function getTotal(){return state.active.length||state.questions.length}
 function getQ(){return state.active[state.idx]||state.questions[state.idx]||null}
+function qWhy(q){return q&&typeof q.why==="string"?q.why.trim():""} /* v62: a statement's optional explanation — "" when it has none, and nothing is ever invented for it */
 
 /* ================= LIVE (v40: Firebase tables — see the game-server section below) ================= */
 var fbDb=null;
@@ -1160,6 +1253,7 @@ function normalizeRoomState(pl){
   }
   if(pl.questionText===undefined)pl.questionText=null;
   if(pl.correctAnswer===undefined)pl.correctAnswer=null;
+  if(pl.questionWhy===undefined)pl.questionWhy=null;
   return pl;
 }
 /* QUIET discipline: exactly one value listener per screen, on its room
@@ -1331,9 +1425,10 @@ function copyAllScreenLinks(btn){
     "Player 1: "+screenURL("p1"),
     "Player 2: "+screenURL("p2"),
     "Join: "+screenURL("join"),
+    "Leaderboard TV: "+screenURL("leaderboard"),
     "Admin: "+screenURL("admin")
   ];
-  copyTextGeneric(lines.join("\n"),"Copied ✓  All 5 screen links",btn);
+  copyTextGeneric(lines.join("\n"),"Copied ✓  All 6 screen links",btn);
 }
 function renderAdminRoomPanel(){
   try{if(typeof refreshNavLinks==="function")refreshNavLinks();}catch(e){}
@@ -1375,6 +1470,7 @@ function renderAdminRoomPanel(){
       ["📱 Player 1","p1"],
       ["📱 Player 2","p2"],
       ["📱 Join","join"],
+      ["🏆 Leaderboard — TV","leaderboard"],
       ["⚙ Admin","admin"]
     ];
     ll.innerHTML='<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:2px 0 8px"><p style="font-size:13px;color:var(--muted);margin:0">Full link for each screen — tap Copy and send it to that device:</p><button class="btn small primary" onclick="copyAllScreenLinks(this)">Copy all links</button></div>'+litems.map(function(it){
@@ -1667,6 +1763,7 @@ function hostOwnedState(){
   m.phase=state.phase; m.idx=state.idx; m.total=getTotal(); m.sessionId=state.sessionId;
   m.questionText=(state.phase==="playing"||state.phase==="reveal")&&q?q.text:null;
   m.correctAnswer=(state.phase==="reveal"||state.phase==="finished")&&q?q.answer:null;
+  m.questionWhy=(state.phase==="reveal"||state.phase==="finished")&&q?(qWhy(q)||null):null; /* v62: the explanation rides with the reveal only — one small field in the host's existing reveal write, never a write of its own */
   for(var i=0;i<2;i++){
     m["players/"+i+"/score"]=state.players[i].score;
     m["players/"+i+"/correct"]=state.players[i].correct;
@@ -2707,7 +2804,7 @@ function applyRemoteState(pl){
   }
   var totalN=(typeof pl.total==="number"&&isFinite(pl.total)&&pl.total>0)?Math.floor(pl.total):0;
   var qs=[]; for(var i=0;i<totalN;i++)qs.push({text:"",answer:false});
-  if(pl.questionText!=null&&validIdx!==null&&qs[validIdx])qs[validIdx]={text:pl.questionText,answer:pl.correctAnswer===null?false:pl.correctAnswer};
+  if(pl.questionText!=null&&validIdx!==null&&qs[validIdx])qs[validIdx]={text:pl.questionText,answer:pl.correctAnswer===null?false:pl.correctAnswer,why:typeof pl.questionWhy==="string"?pl.questionWhy:""};
   if(qs.length)state.active=qs;
   if(pl.phase==="reveal"&&live.mySlot!==null&&pl.playerAnswers){var mine=pl.playerAnswers[live.mySlot];if(mine!==null&&mine!==undefined)liveMyAnswer=mine;}
   if(pl.phase==="lobby"){liveMyAnswer=null;live.answerPending=false;}
@@ -2934,7 +3031,7 @@ function timerHTML(){
 function cornerTimerHTML(){
   /* v51: the player screens' small top-left timer. While the question is
      open it shows the seconds left; during the Automatic reveal dwell it
-     counts the wait down (“Next question in 3… 2… 1…” — “Winner in …” on
+     counts the wait down (“Next question in 15… 14… 1…” — “Winner in …” on
      the last statement) so moving between questions never feels dead.
      Purely local display: it reads this screen's own clock and the
      shared dwell length, and never touches Firebase. */
@@ -2945,7 +3042,7 @@ function cornerTimerHTML(){
   }
   if(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused&&revealStartedAt){
     var remain=AUTO_REVEAL_DWELL_MS-(Date.now()-revealStartedAt);
-    var n=Math.ceil(remain/1000); if(n>3)n=3; if(n<1)n=1;
+    var n=Math.ceil(remain/1000); var nMax=Math.ceil(AUTO_REVEAL_DWELL_MS/1000); if(n>nMax)n=nMax; if(n<1)n=1; /* v62: counts the full 15-second break down, not just the last 3 seconds */
     return (state.idx>=getTotal()-1?"🏆 Winner in ":"Next question in ")+n+"…";
   }
   return "";
@@ -2995,7 +3092,8 @@ function hostStageHTML(){
     centre='<div class="winner-box"><div class="trophy">'+(a.score===b.score?"🤝":"🏆")+'</div><h2>'+esc(title)+'</h2><p>'+esc(a.name)+': <b>'+a.score+' pts</b> ('+a.correct+' correct) &nbsp;·&nbsp; '+esc(b.name)+': <b>'+b.score+' pts</b> ('+b.correct+' correct)<br>Out of '+roundTotal+' statements.</p></div>';
   } else if(q){
     var autoNote=(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused)?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.idx<roundTotal-1?"Next statement coming up…":"Winner coming up…")+'</div>':(state.phase==="reveal"&&state.paused?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">⏸ Paused</div>':"");
-    var banner=state.phase==="reveal"?'<div><span class="answer-banner '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+autoNote:"";
+    var whyBit=(state.phase==="reveal"&&qWhy(q))?'<div class="answer-why"><b>Why:</b> '+esc(qWhy(q))+'</div>':""; /* v62: the statement's explanation, only when it has one */
+    var banner=state.phase==="reveal"?'<div><span class="answer-banner '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+whyBit+autoNote:"";
     centre='<div><div class="q-kicker">Statement '+(state.idx+1)+' of '+roundTotal+' — Myth or Fact?</div><div class="q-text">'+esc(q.text)+'</div>'+banner+'</div>';
   }
   h+='<div class="stage-el" style="'+elStyle(d.els.question)+'"><div style="transform:scale('+(d.els.question.s/100)+')">'+centre+'</div></div>';
@@ -3205,7 +3303,7 @@ function playerStageHTML(i){
       body=qh+'<div class="'+tfCls+'"'+tfScale+'><button class="tbtn '+(myAnswer===true?"selected":"")+'"'+tStyle+' disabled>✓ '+esc(state.trueLabel)+(myAnswer===true?sendBit:"")+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'"'+fStyle+' disabled>✕ '+esc(state.falseLabel)+(myAnswer===false?sendBit:"")+'</button></div>';
     }
   } else if(state.phase==="reveal"){
-    body=(q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':"")+'<div class="tf style-'+state.buttonStyle+'"><button class="tbtn '+(myAnswer===true?"selected":"")+'" disabled>✓ '+esc(state.trueLabel)+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'" disabled>✕ '+esc(state.falseLabel)+'</button></div>';
+    body=(q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':"")+'<div class="tf style-'+state.buttonStyle+'"><button class="tbtn '+(myAnswer===true?"selected":"")+'" disabled>✓ '+esc(state.trueLabel)+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'" disabled>✕ '+esc(state.falseLabel)+'</button></div>'+(qWhy(q)?'<div class="p-why"><b>Why:</b> '+esc(qWhy(q))+'</div>':""); /* v62: the explanation under the revealed answer, only when the statement has one */
   }
   h+='<div class="stage-el" style="'+elStyle(d.els.buttons)+'"><div style="transform:scale('+(d.els.buttons.s/100)+')">'+body+'</div></div>';
   var status="",sCls="";
@@ -3257,7 +3355,7 @@ function render(){
 function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
 /* ================= AUTO / MANUAL GAME MODE (v36) =================
    Automatic: the game plays itself — the timer reveals each answer,
-   the revealed answer stays up for a few seconds, then the game moves
+   the revealed answer stays up for 15 seconds (v62), then the game moves
    to the next question by itself, and after the last question it shows
    the winner by itself. Pause, Stop, Start and Restart still work at
    any moment and override the automatic flow.
@@ -3287,7 +3385,7 @@ function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
    is no auto-start; switching to Automatic afterwards starts from
    there (setGameMode calls maybeAutoStart), the same way switching
    to Automatic during a reveal already resumed the automatic flow. */
-var AUTO_REVEAL_DWELL_MS=4000;
+var AUTO_REVEAL_DWELL_MS=15000; /* v62: the Automatic-mode break between questions is 15 seconds (was 4) — the answer and its Why stay on screen for the whole break; Manual mode never uses this, Admin taps Next when ready */
 var autoAdvanceTimer=null;
 var autoStartFiredKey=null; /* v52: “code|sessionId” the automatic start already fired for — the fire-once latch */
 var autoStartTimer=null; /* v52: the one scheduled automatic start, while it is in its short beat */
@@ -3616,6 +3714,7 @@ function renderLiveMonitor(){
     h+='<span>Answered: '+((state.answers[0]!==null?1:0)+(state.answers[1]!==null?1:0))+' / 2</span>';
     if(state.phase==="reveal")h+='<span>Revealed</span>';
     h+='</div>';
+    if(state.phase==="reveal"&&qWhy(q))h+='<p style="font-size:14px"><b>Why:</b> '+esc(qWhy(q))+'</p>'; /* v62: the explanation, on the reveal in Admin's monitor too */
   }
   h+='</div>';
   /* player cards */
@@ -3696,7 +3795,7 @@ function renderAdmin(){
   var flEl=$("falseLabelInput"); if(flEl&&document.activeElement!==flEl)flEl.value=state.falseLabel;
   if($("view-admin").hidden)return;
   var active=document.activeElement;
-  var typing=active&&(active.getAttribute&&(active.getAttribute("data-qi")!==null)||active.id==="name1"||active.id==="name2"||active.id==="newQ"||active.id==="bgImage");
+  var typing=active&&(active.getAttribute&&(active.getAttribute("data-qi")!==null||active.getAttribute("data-qwhy")!==null)||active.id==="name1"||active.id==="name2"||active.id==="newQ"||active.id==="newWhy"||active.id==="bgImage");
   $("qCount").textContent="— "+state.questions.length+" statements in the bank · "+(state.roundSize||10)+" per round";
   updateQSaveUI();
   if(!typing){
@@ -3705,11 +3804,13 @@ function renderAdmin(){
     state.questions.forEach(function(q,i){
       html+='<div class="qitem"><div class="qnum-badge">'+(i+1)+'</div><textarea data-qi="'+i+'" aria-label="Question '+(i+1)+'">'+esc(q.text)+'</textarea>'
         +'<div class="seg"><button data-set="true" data-i="'+i+'" class="'+(q.answer?"on-true":"")+'">✓ FACT</button><button data-set="false" data-i="'+i+'" class="'+(!q.answer?"on-false":"")+'">✕ MYTH</button></div>'
-        +'<button class="del" data-del="'+i+'" aria-label="Delete question '+(i+1)+'">×</button></div>';
+        +'<button class="del" data-del="'+i+'" aria-label="Delete question '+(i+1)+'">×</button>'
+        +'<div class="q-why-wrap"><label for="qwhy-'+i+'">Why / the answer — optional, shows on the reveal</label><textarea id="qwhy-'+i+'" data-qwhy="'+i+'" rows="2" placeholder="e.g. It\'s a myth because…" aria-label="Why for question '+(i+1)+'">'+esc(q.why||"")+'</textarea></div></div>';
     });
     if(!state.questions.length)html='<p style="color:var(--muted)">No questions yet — add one below.</p>';
     $("qList").innerHTML=html;
     document.querySelectorAll("[data-qi]").forEach(function(el){el.addEventListener("change",function(){state.questions[+el.getAttribute("data-qi")].text=el.value;qDirty=true;render();toast("Statement updated — tap 💾 Save Questions to keep it");});});
+    document.querySelectorAll("[data-qwhy]").forEach(function(el){el.addEventListener("change",function(){state.questions[+el.getAttribute("data-qwhy")].why=el.value;qDirty=true;render();toast("Why updated — tap 💾 Save Questions to keep it");});});
     document.querySelectorAll("[data-set]").forEach(function(el){el.addEventListener("click",function(){state.questions[+el.getAttribute("data-i")].answer=el.getAttribute("data-set")==="true";qDirty=true;render();});});
     document.querySelectorAll("[data-del]").forEach(function(el){el.addEventListener("click",function(){state.questions.splice(+el.getAttribute("data-del"),1);if(state.idx>=state.questions.length)state.idx=Math.max(0,state.questions.length-1);qDirty=true;render();toast("Statement deleted — tap 💾 Save Questions to keep the change");});});
   }
@@ -3848,6 +3949,7 @@ document.querySelectorAll("#adminMenu button").forEach(function(b){b.addEventLis
   document.querySelectorAll(".admin-sec").forEach(function(s){s.hidden=s.getAttribute("data-sec")!==sec;});
   if(sec==="screens")renderDesigner();
   if(sec==="sessions"){renderCurrentSession();renderSessionsList();loadSessionsFromFirebase();}
+  if(sec==="leaderboard"){loadLeaderboard();}
   window.scrollTo({top:0});
 });});
 $("bgMode").addEventListener("change",function(e){design[designTab].bgMode=e.target.value;designChanged();});
@@ -3871,7 +3973,7 @@ $("resetAllDesignBtn").addEventListener("click",function(){design=clone(DEFAULT_
 /* ================= NAV / ROUTING — PATH-ONLY LINKS (v34) =================
    v34: ONE way only — separate path links, no hash routing at all.
    Every screen has its OWN link:
-     /host · /player1 · /player2 · /join · /admin
+     /host · /player1 · /player2 · /join · /admin · /leaderboard
    Underneath it is still this one single app: the host's rewrites send
    every one of those paths to this file, and routeFromURL() reads the
    screen from the PATH only. A link can be copied from Admin → Live and
@@ -3880,7 +3982,7 @@ $("resetAllDesignBtn").addEventListener("click",function(){design=clone(DEFAULT_
    read: if a hash is present on load it is stripped and ignored, so
    /Admin#host can never open the wrong screen again. A room code may
    ride along as ?room=1234 on the player links and (v37) the Host link. */
-var VIEWS=["host","p1","p2","join","admin"];
+var VIEWS=["host","p1","p2","join","admin","leaderboard"];
 var currentView="host"; /* the screen actually on display — set by switchView, read by the Host auto-join gate */
 function refreshNavLinks(){
   /* Topbar tabs are real <a> links to separate paths. Player hrefs carry
@@ -3893,6 +3995,7 @@ function refreshNavLinks(){
     set("nav-p1","/player1?room="+code);
     set("nav-p2","/player2?room="+code);
     set("nav-join","/join");
+    set("nav-leaderboard","/leaderboard");
     set("nav-admin","/admin");
   }catch(e){}
 }
@@ -3913,9 +4016,10 @@ function switchView(v){
   currentView=v;
   /* One screen at a time — Host/Player screens are true full-screen: no top bar, no tabs. */
   VIEWS.forEach(function(k){var el=$("view-"+k);if(el)el.hidden=k!==v;});
-  var tb=$("topbar"); if(tb)tb.hidden=(v==="host"||v==="p1"||v==="p2");
+  var tb=$("topbar"); if(tb)tb.hidden=(v==="host"||v==="p1"||v==="p2"||v==="leaderboard");
   ["hostStage","p1Stage","p2Stage"].forEach(function(id){var s=$(id);if(s)s.classList.toggle("full",v==="host"||v==="p1"||v==="p2");});
-  var ft=document.querySelector("footer"); if(ft)ft.hidden=(v==="host"||v==="p1"||v==="p2");
+  var ft=document.querySelector("footer"); if(ft)ft.hidden=(v==="host"||v==="p1"||v==="p2"||v==="leaderboard");
+  if(v==="leaderboard")startLeaderboardTV(); /* v63: the TV podium follows /sessions with ONE listener, attached the first time this screen is shown */
   document.querySelectorAll("#viewTabs [data-view]").forEach(function(b){b.classList.toggle("active",b.getAttribute("data-view")===v);});
   /* v34 PATH-ONLY: switchView NEVER writes a hash and never rewrites the
      path. The URL in the address bar is the link the user opened — that
@@ -3936,7 +4040,7 @@ function switchView(v){
     else{updateHostConnectUI();if(!hostIsReallyConnected()&&!hostLoginDismissed&&live.mode!=="host"&&!earlyRoomCode)setTimeout(function(){if(currentView==="host"&&!hostIsReallyConnected())openHostLogin(false);},450);}
   }catch(e){}
 }
-var PATH_FOR_VIEW={host:"host",p1:"player1",p2:"player2",join:"join",admin:"admin"};
+var PATH_FOR_VIEW={host:"host",p1:"player1",p2:"player2",join:"join",admin:"admin",leaderboard:"leaderboard"};
 function pathScreen(){
   /* v34: the screen named by this page's PATH — the last path segment —
      or null when the path names no screen (the bare root address).
@@ -3947,6 +4051,7 @@ function pathScreen(){
     if(seg==="player1"||seg==="p1")return "p1";
     if(seg==="player2"||seg==="p2")return "p2";
     if(seg==="admin")return "admin";
+    if(seg==="leaderboard")return "leaderboard";
     if(seg==="join"||seg==="ipadjoin")return "join";
     if(seg==="host"||seg==="stage"||seg==="main")return "host";
     if(seg==="indexhtml"||seg==="index")return null;
@@ -4024,10 +4129,12 @@ $("resetGameBtn").addEventListener("click",function(){state.players.forEach(func
 $("restoreBtn").addEventListener("click",function(){state.questions=clone(DEFAULT_QS);state.idx=0;qDirty=true;render();saveQuestions();toast("40-statement Myth or Fact bank restored — saving it to Firebase");});
 $("newTrue").addEventListener("click",function(){state.newAnswer=true;$("newTrue").className="on-true";$("newFalse").className="";});
 $("newFalse").addEventListener("click",function(){state.newAnswer=false;$("newFalse").className="on-false";$("newTrue").className="";});
-$("addQBtn").addEventListener("click",function(){var v=$("newQ").value.trim();if(!v){toast("Type a statement first");return;}state.questions.push({text:v,answer:state.newAnswer});$("newQ").value="";qDirty=true;render();toast("Statement added — "+state.questions.length+" in the bank · tap 💾 Save Questions to keep it");});
+$("addQBtn").addEventListener("click",function(){var v=$("newQ").value.trim();if(!v){toast("Type a statement first");return;}var wEl=$("newWhy");var w=wEl?wEl.value.trim():"";var nq={text:v,answer:state.newAnswer};if(w)nq.why=w;state.questions.push(nq);$("newQ").value="";if(wEl)wEl.value="";qDirty=true;render();toast("Statement added — "+state.questions.length+" in the bank · tap 💾 Save Questions to keep it");});
 $("saveQBtn").addEventListener("click",function(){saveQuestions();});
 var refreshSessBtn=$("refreshSessBtn");
 if(refreshSessBtn)refreshSessBtn.addEventListener("click",function(){loadSessionsFromFirebase();});
+var refreshLbBtn=$("refreshLbBtn");
+if(refreshLbBtn)refreshLbBtn.addEventListener("click",function(){loadLeaderboard();});
 
 /* ================= V5 WIRING: control, timer/button options, branding, save ================= */
 $("ctlNewSession").addEventListener("click",function(){newSession();});
@@ -4082,9 +4189,17 @@ var BANK_KEY="tfq-question-bank-v1";
 var qDirty=false, qSavedAt=null;
 var qBankSource="checking"; /* checking | firebase | local | defaults | setup */
 var qBankRemoteAt=null, qBankBusy=false;
+function bankEntry(q){
+  /* v62: the stored form of one statement — {text, answer} plus its
+     optional why explanation, kept only when it has real text. */
+  var o={text:q.text,answer:!!q.answer};
+  var w=typeof q.why==="string"?q.why.trim():"";
+  if(w)o.why=w;
+  return o;
+}
 function cleanBank(qs){
   if(!Array.isArray(qs))return null;
-  var out=qs.filter(function(q){return q&&typeof q.text==="string"&&q.text.trim();}).map(function(q){return{text:q.text,answer:!!q.answer};});
+  var out=qs.filter(function(q){return q&&typeof q.text==="string"&&q.text.trim();}).map(bankEntry);
   return out.length?out:null;
 }
 function persistQuestionBank(){
@@ -4132,7 +4247,7 @@ function bankValToQuestions(val){
   var arr=[];
   if(Array.isArray(val))arr=val.slice();
   else if(typeof val==="object"){Object.keys(val).sort(function(a,b){return (+a)-(+b);}).forEach(function(k){arr.push(val[k]);});}
-  var qs=arr.filter(function(q){return q&&typeof q.text==="string";}).map(function(q){return{text:q.text,answer:!!q.answer};});
+  var qs=arr.filter(function(q){return q&&typeof q.text==="string";}).map(bankEntry);
   return qs.length?qs:null;
 }
 function loadBankFromFirebase(){
@@ -4151,7 +4266,7 @@ function loadBankFromFirebase(){
     /* /questions is empty — seed it once from the bank already showing
        (DEFAULT_QS on a fresh install). One write, only in this case. */
     qBankSource="firebase"; renderBankStatus(); updateQSaveUI();
-    var seed=state.questions.map(function(q){return{text:q.text,answer:!!q.answer};});
+    var seed=state.questions.map(bankEntry);
     return db.ref("questions").set(seed).then(function(){qBankRemoteAt=Date.now();renderBankStatus();updateQSaveUI();return true;}).catch(function(){return true;});
   }).catch(function(){qBankBusy=false;qBankSource="local";renderBankStatus();updateQSaveUI();return false;});
 }
@@ -4159,7 +4274,7 @@ function saveBankToFirebase(){
   var db=getDb();
   if(!db)return Promise.resolve(false);
   qBankBusy=true; renderBankStatus();
-  var arr=state.questions.map(function(q){return{text:q.text,answer:!!q.answer};});
+  var arr=state.questions.map(bankEntry);
   return db.ref("questions").set(arr).then(function(){
     qBankBusy=false;
     qBankSource="firebase"; qBankRemoteAt=Date.now();
@@ -4303,6 +4418,144 @@ function loadSessionsFromFirebase(){
     list.sort(function(a,b){return String(b.updated_at||"").localeCompare(String(a.updated_at||""));});
     sessList=list.slice(0,30); sessSource="firebase"; renderSessionsList(); return true;
   }).catch(function(){sessBusy=false;sessSource="error";renderSessionsList();return false;});
+}
+/* ================= LEADERBOARD TV (v63, /leaderboard) =================
+   A separate TV screen showing the same all-time ranking as the Admin
+   leaderboard — the same computeLeaderboard(), the same /sessions data —
+   cut down to the TOP 3 as a podium: 1st gold, 2nd silver, 3rd bronze.
+   The TV stays on, so unlike Admin (one read per open) this screen
+   follows /sessions with ONE value listener: it fires only when a
+   session is saved or removed, i.e. when a game finishes. No polling,
+   no writes, no new fields. The listener attaches once, the first
+   time the TV screen is shown (switchView calls startLeaderboardTV). */
+var lbTvStarted=false, lbTvLoaded=false, lbTvRows=[], lbTvTotal=0;
+function renderLeaderboardTV(){
+  var box=$("lbTvPodium"), st=$("lbTvStatus"); if(!box)return;
+  if(st)st.textContent=lbTvLoaded?("All-time · from "+lbTvTotal+" saved game"+(lbTvTotal===1?"":"s")+" · ranked by fastest average correct-answer time"):"Loading…";
+  var top=lbTvRows.slice(0,3);
+  if(!lbTvLoaded){box.innerHTML='<p class="lbtv-empty">Loading the leaderboard…</p>';return;}
+  if(!top.length){box.innerHTML='<p class="lbtv-empty">No timed correct answers recorded yet.<br>Play a game to the end and the three fastest players will stand here.</p>';return;}
+  var places=["1st place","2nd place","3rd place"], medals=["medal-gold","medal-silver","medal-bronze"];
+  box.innerHTML=top.map(function(e,i){
+    return '<div class="lbtv-card place-'+(i+1)+'">'
+      +'<div class="lbtv-medal '+medals[i]+'">'+(i+1)+'</div>'
+      +'<div class="lbtv-place">'+places[i]+'</div>'
+      +'<div class="lbtv-name">'+esc(e.name)+'</div>'
+      +'<div class="lbtv-avg">'+fmtSecs(e.avg)+'<small>Avg correct time</small></div>'
+      +'<div class="lbtv-stats">'
+      +'<div><b>'+fmtSecs(e.fastest)+'</b><small>Fastest</small></div>'
+      +'<div><b>'+e.games+'</b><small>Games</small></div>'
+      +'<div><b>'+e.wins+'</b><small>Wins</small></div>'
+      +'<div><b>'+e.totalCorrect+'</b><small>Correct</small></div>'
+      +'</div></div>';
+  }).join("");
+}
+function startLeaderboardTV(){
+  if(lbTvStarted)return; lbTvStarted=true;
+  renderLeaderboardTV();
+  var db=getDb();
+  if(!db){var st=$("lbTvStatus");if(st)st.textContent="Couldn't reach the game server — check this screen's internet connection.";return;}
+  db.ref("sessions").on("value",function(snap){
+    var val=snap.val();
+    var list=[];
+    if(val&&typeof val==="object"){Object.keys(val).forEach(function(k){if(val[k]&&typeof val[k]==="object")list.push(val[k]);});}
+    lbTvTotal=list.length;
+    lbTvRows=computeLeaderboard(list);
+    lbTvLoaded=true;
+    renderLeaderboardTV();
+  },function(){var st=$("lbTvStatus");if(st&&!lbTvLoaded)st.textContent="Couldn't reach the game server — check this screen's internet connection.";});
+}
+/* ================= ALL-TIME LEADERBOARD (v61, Admin only) =================
+   Computed from the recorded sessions at /sessions — read ONCE each time
+   this view opens (or Refresh is tapped). No listener, no polling, no
+   writes, no new fields anywhere. Timing comes only from the answer
+   times already saved in each session's answers (en.time on correct
+   answers); a player with no timed correct answer in any game is left
+   out of the speed ranking rather than guessed at. Names are per-game
+   and never carried over, so ranking is by recorded name as-is. */
+var lbBusy=false, lbRows=[], lbTotalSessions=0, lbLoaded=false;
+function computeLeaderboard(sessions){
+  var byName={};
+  function entryFor(name){
+    if(!byName[name])byName[name]={name:name,games:0,wins:0,totalCorrect:0,timedCorrect:0,timeSum:0,fastest:null};
+    return byName[name];
+  }
+  (sessions||[]).forEach(function(r){
+    if(!r||typeof r!=="object")return;
+    var names=[String(r.player1_name||"Player 1"),String(r.player2_name||"Player 2")];
+    var correctCounts=[(typeof r.player1_correct==="number"?r.player1_correct:null),(typeof r.player2_correct==="number"?r.player2_correct:null)];
+    /* fall back to counting the saved answers if the totals are missing */
+    if(correctCounts[0]===null||correctCounts[1]===null){
+      var counted=[0,0];
+      (r.answers||[]).forEach(function(en){if(en&&en.isCorrect&&(en.player===0||en.player===1))counted[en.player]++;});
+      if(correctCounts[0]===null)correctCounts[0]=counted[0];
+      if(correctCounts[1]===null)correctCounts[1]=counted[1];
+    }
+    for(var pi=0;pi<2;pi++){
+      var e=entryFor(names[pi]);
+      e.games++;
+      e.totalCorrect+=correctCounts[pi]||0;
+      if(r.winner&&r.winner===names[pi])e.wins++;
+    }
+    (r.answers||[]).forEach(function(en){
+      if(!en||!en.isCorrect)return;
+      if(en.player!==0&&en.player!==1)return;
+      var t=en.time;
+      if(typeof t!=="number"||!isFinite(t)||t<0)return;
+      var e2=entryFor(names[en.player]);
+      e2.timedCorrect++;
+      e2.timeSum+=t;
+      if(e2.fastest===null||t<e2.fastest)e2.fastest=t;
+    });
+  });
+  var rows=Object.keys(byName).map(function(k){return byName[k];}).filter(function(e){return e.timedCorrect>0;});
+  rows.forEach(function(e){e.avg=e.timeSum/e.timedCorrect;});
+  rows.sort(function(a,b){
+    if(a.avg!==b.avg)return a.avg-b.avg;
+    var fa=(a.fastest===null?Infinity:a.fastest), fb=(b.fastest===null?Infinity:b.fastest);
+    if(fa!==fb)return fa-fb;
+    if(b.totalCorrect!==a.totalCorrect)return b.totalCorrect-a.totalCorrect;
+    return String(a.name).localeCompare(String(b.name));
+  });
+  return rows;
+}
+function renderLeaderboard(){
+  var st=$("lbStatus"), box=$("lbList"); if(!box)return;
+  if(st){
+    if(lbBusy)st.innerHTML="☁️ <b>Loading…</b> — reading saved games once.";
+    else if(!lbLoaded)st.innerHTML="Tap Leaderboard to load.";
+    else st.innerHTML="☁️ <b style='color:#16A34A'>All-time</b> — from "+lbTotalSessions+" saved game"+(lbTotalSessions===1?"":"s")+" · "+lbRows.length+" player"+(lbRows.length===1?"":"s")+" with timed correct answers, fastest average first.";
+  }
+  if(lbBusy){box.innerHTML='<p style="font-size:13px;color:var(--muted)">Loading leaderboard…</p>';return;}
+  if(!lbLoaded){box.innerHTML="";return;}
+  if(!lbRows.length){box.innerHTML='<p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin:0">No timed correct answers recorded yet. Play a game to the end and the fastest players will appear here.</p>';return;}
+  var medals=["🥇","🥈","🥉"];
+  var h='<table class="lb-table"><thead><tr><th>#</th><th>Player</th><th class="num">Avg correct time</th><th class="num">Fastest single</th><th class="num">Games</th><th class="num">Wins</th><th class="num">Total correct</th></tr></thead><tbody>';
+  lbRows.forEach(function(e,i){
+    h+='<tr><td class="lb-rank-cell" data-label="Rank"><span class="lb-rank'+(i<3?" top":"")+'">'+(medals[i]||(i+1))+'</span></td>'
+      +'<td data-label="Player"><span class="lb-name">'+esc(e.name)+'<small>'+e.timedCorrect+' timed correct answer'+(e.timedCorrect===1?"":"s")+'</small></span></td>'
+      +'<td class="num" data-label="Avg correct time"><span class="lb-avg">'+fmtSecs(e.avg)+'</span></td>'
+      +'<td class="num" data-label="Fastest single">'+fmtSecs(e.fastest)+'</td>'
+      +'<td class="num" data-label="Games">'+e.games+'</td>'
+      +'<td class="num" data-label="Wins">'+e.wins+'</td>'
+      +'<td class="num" data-label="Total correct">'+e.totalCorrect+'</td></tr>';
+  });
+  h+='</tbody></table>';
+  box.innerHTML=h;
+}
+function loadLeaderboard(){
+  var db=getDb();
+  if(!db){lbLoaded=true;lbRows=[];lbTotalSessions=0;renderLeaderboard();var st=$("lbStatus");if(st)st.innerHTML="⚠️ Couldn't reach Firebase — tap Refresh.";return Promise.resolve(false);}
+  lbBusy=true; renderLeaderboard();
+  return db.ref("sessions").once("value").then(function(snap){
+    lbBusy=false; lbLoaded=true;
+    var val=snap.val();
+    var list=[];
+    if(val&&typeof val==="object"){Object.keys(val).forEach(function(k){if(val[k]&&typeof val[k]==="object")list.push(val[k]);});}
+    lbTotalSessions=list.length;
+    lbRows=computeLeaderboard(list);
+    renderLeaderboard(); return true;
+  }).catch(function(){lbBusy=false;lbLoaded=true;renderLeaderboard();var st=$("lbStatus");if(st)st.innerHTML="⚠️ Couldn't reach Firebase — tap Refresh.";return false;});
 }
 function deleteSession(id){
   var db=getDb(); if(!db)return;
