@@ -931,7 +931,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v75";
+var BUILD_VERSION="Build v76";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1072,7 +1072,7 @@ var TERMS_HTML='<div class="terms-cols"><div class="terms-col"><h3>GAME PLAY</h3
  +'<li>Pre-registered teams only.</li>'
  +'<li>3–5 members per team.</li>'
  +'<li>Any team member can operate the tablet.</li></ul></div></div>';
-var PLAYER_ELS={logo:{label:"Logo image",x:50,y:6,s:70,show:false},headline:{label:"Headline text",x:50,y:24,s:80,show:false},header:{label:"Name & score header",x:50,y:13,s:100,show:true},buttons:{label:"MYTH / FACT buttons",x:50,y:52,s:100,show:true},subtext:{label:"Sub-text / tagline",x:50,y:74,s:90,show:false},status:{label:"Status message",x:50,y:88,s:100,show:true}};
+var PLAYER_ELS={logo:{label:"Logo image",x:50,y:6,s:70,show:false},headline:{label:"Headline text",x:50,y:24,s:80,show:false},header:{label:"Name & score header",x:50,y:13,s:100,show:true},timer:{label:"Timer",x:50,y:33,s:80,show:true},buttons:{label:"MYTH / FACT buttons",x:50,y:52,s:100,show:true},subtext:{label:"Sub-text / tagline",x:50,y:74,s:90,show:false},status:{label:"Status message",x:50,y:88,s:100,show:true}}; /* v76: the player screens get a Timer layer too — the same designed timer element the Host has, rendered on the live player stages with timerHTML() and previewed in the designer with the sample countdown, so the designer shows everything the player screen shows */
 /* v67: every element carries rotation (r, degrees), a text-size
    multiplier (fs, %) and an optional text colour (c, "" = inherit the
    screen's text colour). Older saved designs have none of these —
@@ -1097,7 +1097,7 @@ var HOST_ELS_GAME=clone(HOST_ELS); if(HOST_ELS_GAME.terms)HOST_ELS_GAME.terms.sh
    screen's design as plain lines — one bullet per line — with its own
    text size (%) and colour. The terms box is fit-content, so it
    grows/shrinks with the text and the chosen size by itself. */
-var SAMPLE_STATEMENT="Octopuses have three hearts."; /* v75: a real statement from the built-in bank, shown as a labelled sample in the designer previews and on the Host screen while no game is running — so the layout, sizes and wrapping can be judged with real text. A running game always shows its real statement instead. */
+var SAMPLE_STATEMENT="Octopuses have three hearts."; /* v76: a real statement from the built-in bank, shown as a labelled sample in the DESIGNER previews ONLY — never on a live screen. Live Host/player screens show only the game's real statements; the samples exist so the designer shows every element exactly how it looks (layout, sizes, wrapping) before a game runs. */
 var SAMPLE_STATEMENT_MYTH="The Great Wall of China is visible from space with the naked eye.";
 var DEFAULT_TERMS_PLAY="Two teams. 10 statements.\nEnter your team name to begin.\n10 seconds to answer each statement.\nDiscuss and tap MYTH or FACT.\nFastest correct answer earns 10 points.\nIncorrect or missed answers earn 0 points.\nBe the fastest team to answer correctly and win a gift!";
 var DEFAULT_TERMS_RULES="Pre-registered teams only.\n3–5 members per team.\nAny team member can operate the tablet.";
@@ -3265,16 +3265,12 @@ function hostStageHTML(){
   h+='<div class="stage-el" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>';
   /* centre element: lobby panel / question / winner */
   var centre="";
-  if(state.phase==="lobby"&&live.mode==="offline"){
-    /* v75: no game is running on this screen — show a labelled SAMPLE
-       (a real bank statement + its FACT banner) in the question area,
-       so how the screen looks with real content can be judged here
-       exactly as in the designer. The moment a room is created or
-       joined, the real lobby takes this element back, and a running
-       game always shows its real statement. */
-    centre='<div><div class="q-kicker">Sample statement — shown only while no game is running</div><div class="q-text">'+esc(SAMPLE_STATEMENT)+'</div><div><span class="answer-banner true">It\'s a ✓ FACT</span></div><div style="margin-top:.6em;font-size:.85em;font-weight:700;opacity:.9">Sample myth: “'+esc(SAMPLE_STATEMENT_MYTH)+'” — that one is a ✕ MYTH</div></div>';
-  }
-  else if(state.phase==="lobby"){
+  if(state.phase==="lobby"){
+    /* v76: NO sample text on the live Host screen — samples live only in
+       the designer previews, where they exist so sizes and wrapping can
+       be judged. The live screen shows the real lobby here, and during a
+       game the question element below shows the game's REAL statement
+       (FACT and MYTH statements alike, from the round's own pick). */
     var liveBit="";
     var autoStartNote=state.gameMode==="auto"?'<div style="margin-top:8px;font-size:13px;font-weight:700;opacity:.9">▶▶ Automatic — the first question starts by itself when both players are Ready</div>':"";
     if(live.mode==="host"){
@@ -3505,6 +3501,7 @@ function playerStageHTML(i){
   var cornerTxt=cornerTimerHTML();
   if(cornerTxt)h+='<div class="corner-timer">'+cornerTxt+'</div>';
   h+='<div class="stage-el'+(d.els.header.w?" boxed":"")+'" style="'+elStyle(d.els.header)+'"><div class="p-head"><b>'+esc(p.name)+'</b><span>vs '+esc(other.name)+' ('+other.score+' pts)</span><div><strong>'+p.score+'</strong> <span>points · '+p.correct+' correct · streak '+p.streak+'</span></div></div></div>';
+  if(d.els.timer)h+='<div class="stage-el'+(d.els.timer.w?" boxed":"")+'" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>'; /* v76: the designed Timer layer on the live player screens — the same timerHTML() the Host renders, in the chosen timer style, positioned/sized/hidden from the designer like every other layer */
   var body="";
   if(isLiveOther){
     body='<div class="p-wait">This device is playing as <b>'+esc(state.players[live.mySlot].name)+'</b>.<br>Your controller is on your own screen — this screen belongs to '+esc(p.name)+'.</div>';
@@ -3534,7 +3531,7 @@ function playerStageHTML(i){
     var win=state.players[0].score===state.players[1].score?"It's a tie! 🤝":(p.score>other.score?"🏆 You win!":esc(other.name)+" wins — good game!");
     body='<div class="p-wait"><b style="font-size:1.19em">Game over — '+win+'</b><br>You scored <b>'+p.score+' points</b> · '+p.correct+' correct.</div>';
   } else if(state.phase==="playing"){
-    var qh=q&&q.text?'<div style="text-align:center;margin-bottom:12px"><span class="timer-min">⏱ '+(state.timerDur===0?"No countdown":(safeTimeLeft()===null?"—":(safeTimeLeft()+"s left")))+(state.paused?" · ⏸ Paused":"")+'</span></div><div class="p-q">Statement '+(state.idx+1)+' of '+(state.active.length||state.roundSize||10)+' — Myth or Fact?<br>'+esc(q.text)+'</div>':"";
+    var qh=q&&q.text?'<div class="p-q">Statement '+(state.idx+1)+' of '+(state.active.length||state.roundSize||10)+' — Myth or Fact?<br>'+esc(q.text)+'</div>':""; /* v76: the countdown that used to sit as a fixed pill above the question now lives in the designed Timer layer above — one timer on the player screen, placed and sized in the designer */
     var tfCls="tf style-"+state.buttonStyle, tfScale=' style="transform:scale('+(state.buttonScale/100)+')"';
     var tStyle=state.buttonStyle==="outline"?"":' style="background:'+state.trueColor+'"';
     var fStyle=state.buttonStyle==="outline"?"":' style="background:'+state.falseColor+'"';
@@ -3551,7 +3548,7 @@ function playerStageHTML(i){
       body=qh+'<div class="'+tfCls+'"'+tfScale+'><button class="tbtn '+(myAnswer===true?"selected":"")+'"'+tStyle+' disabled>✓ '+esc(state.trueLabel)+(myAnswer===true?sendBit:"")+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'"'+fStyle+' disabled>✕ '+esc(state.falseLabel)+(myAnswer===false?sendBit:"")+'</button></div>';
     }
   } else if(state.phase==="reveal"){
-    body=(q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':"")+'<div class="tf style-'+state.buttonStyle+'"><button class="tbtn '+(myAnswer===true?"selected":"")+'" disabled>✓ '+esc(state.trueLabel)+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'" disabled>✕ '+esc(state.falseLabel)+'</button></div>'+(qWhy(q)?'<div class="p-why"><b>Why:</b> '+esc(qWhy(q))+'</div>':""); /* v62: the explanation under the revealed answer, only when the statement has one */
+    body=(q&&q.text?'<div class="p-q">'+esc(q.text)+'</div><div style="text-align:center;margin-bottom:.6em"><span class="answer-banner '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>':"")+'<div class="tf style-'+state.buttonStyle+'"><button class="tbtn '+(myAnswer===true?"selected":"")+'" disabled>✓ '+esc(state.trueLabel)+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'" disabled>✕ '+esc(state.falseLabel)+'</button></div>'+(qWhy(q)?'<div class="p-why"><b>Why:</b> '+esc(qWhy(q))+'</div>':""); /* v76: the reveal on the player screens carries the same FACT/MYTH banner the Host shows — for FACT statements exactly as for MYTH ones — with the statement's explanation under it when it has one (v62) */
   }
   h+='<div class="stage-el" style="'+elStyle(d.els.buttons)+'"><div>'+body+'</div></div>';
   var status="",sCls="";
@@ -4110,29 +4107,41 @@ function miniBase(){var cv=$("designCanvas");var w=cv?cv.clientWidth:0;return w>
 function miniElHTML(screen,key,e){
   var sample="", d=design[screen];
   var isHost=screen==="host"||screen==="hostIdle"||screen==="hostGame";
+  /* v76: the sample countdown is the game's own per-question seconds
+     (10 by default) — the designer timer previews show the value the
+     real timer starts from, in whichever timer style is chosen. */
+  var tSecs=(typeof state.timerDur==="number"&&state.timerDur>0)?state.timerDur:10;
+  var timerSample=function(){
+    if(state.timerStyle==="bar")return '<div class="mini-timerbar"><div class="t"><div class="f"></div></div><div class="n">'+tSecs+'<small> SECONDS LEFT</small></div></div>';
+    if(state.timerStyle==="big")return '<div class="mini-timerbig">'+tSecs+'<small>Seconds left</small></div>';
+    if(state.timerStyle==="minimal")return '<span class="mini-timermin">⏱ '+tSecs+'s</span>';
+    return '<div class="mini-timer">'+tSecs+'</div>';
+  };
   if(key==="logo")sample=d.logoUrl?'<img class="mini-logo" src="'+esc(d.logoUrl)+'" alt="Logo preview">':'<span class="mini-badge">🖼 LOGO — select this layer to add one</span>';
-  else if(key==="headline")sample='<div class="mini-headline">'+esc(d.headline||(screen==="leaderboard"?"Fastest Players — All Time":"Headline text"))+'</div>';
+  else if(key==="headline")sample=screen==="leaderboard"?'<div><div class="lbtv-kicker">🏆 Leaderboard</div><h1 class="lbtv-title">'+esc(d.headline||"Fastest Players — All Time")+'</h1></div>':'<div class="mini-headline">'+esc(d.headline||"Headline text")+'</div>'; /* v76: the leaderboard headline preview is the real headline markup (kicker + title), as leaderboardStageHTML renders it */
   else if(key==="subtext")sample='<div class="mini-subtext">'+esc(d.subtext||"Sub-text / tagline")+'</div>';
   else if(isHost){
-    if(key==="badge")sample='<span class="mini-badge">● LIVE · Q1</span>';
-    else if(key==="timer"){
-      if(state.timerStyle==="bar")sample='<div class="mini-timerbar"><div class="t"><div class="f"></div></div><div class="n">15<small> SECONDS LEFT</small></div></div>';
-      else if(state.timerStyle==="big")sample='<div class="mini-timerbig">15<small>Seconds left</small></div>';
-      else if(state.timerStyle==="minimal")sample='<span class="mini-timermin">⏱ 15s</span>';
-      else sample='<div class="mini-timer">15</div>';
-    }
-    else if(key==="question")sample=(getQ()&&state.phase!=="lobby")?'<div class="mini-q">'+esc(getQ().text)+'</div>':'<div class="mini-q">'+esc(SAMPLE_STATEMENT)+'</div><div style="margin-top:.4em"><span class="answer-banner true" style="font-size:.79em;padding:.45em .8em">It\'s a ✓ FACT</span></div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.4em">Sample — a real statement shows here during a game</div>'; /* v75: sample statement + FACT banner in the preview, so sizes and wrapping are judged with real text */
+    if(key==="badge")sample='<span class="stage-badge live">● Live — question open · Statement 1 / 10</span>'; /* v76: the badge preview is the real badge markup with sample live text */
+    else if(key==="timer")sample=timerSample();
+    else if(key==="question")sample=(getQ()&&state.phase!=="lobby")?'<div class="mini-q">'+esc(getQ().text)+'</div>'+(state.phase==="reveal"?'<div style="margin-top:.4em"><span class="answer-banner '+(getQ().answer?"true":"false")+'" style="font-size:.79em;padding:.45em .8em">It\'s a '+(getQ().answer?"✓ FACT":"✕ MYTH")+'</span></div>':""):'<div class="q-kicker">Statement 1 of 10 — Myth or Fact?</div><div class="mini-q">'+esc(SAMPLE_STATEMENT)+'</div><div style="margin-top:.4em"><span class="answer-banner true" style="font-size:.79em;padding:.45em .8em">It\'s a ✓ FACT</span></div><div class="mini-q" style="margin-top:.65em">'+esc(SAMPLE_STATEMENT_MYTH)+'</div><div style="margin-top:.4em"><span class="answer-banner false" style="font-size:.79em;padding:.45em .8em">It\'s a ✕ MYTH</span></div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.45em">Sample statements — the real ones show here during a game</div>'; /* v76: BOTH sample statements in the preview — the FACT one with its FACT banner and the MYTH one with its MYTH banner — so both reveal looks can be judged; during a real game this element mirrors the game's own statement instead */
     else if(key==="terms"){sample='<div class="mini-terms" style="'+(d.termsColor?('color:'+d.termsColor+';'):'')+'">'+termsHTMLFor(d)+'</div>';} /* v75: no private font-size — the terms preview inherits the element font-size (scale x terms text size), the same rule the Host screen uses */ /* v72: the FULL terms panel, both columns, every line — the old preview showed only the first line of each, so the box never showed how the terms really look */
-    else sample='<div class="mini-score"><small>'+esc(state.players[key==="score1"?0:1].name)+'</small><b>'+state.players[key==="score1"?0:1].score+'</b></div>';
+    else {var si=key==="score1"?0:1;sample='<div class="score-tile"><small>'+esc(state.players[si].name)+'</small><strong>'+(si===0?30:20)+'</strong><span>points · '+(si===0?3:2)+' correct</span>'+(si===0?'<span class="lock done">⚡ Correct &amp; fastest +10</span>':'<span class="lock">Thinking…</span>')+'</div>';} /* v76: the score preview is the REAL score tile (same markup as scoreTile()) filled with sample scores, so the designer shows the tile exactly as the Host screen renders it */
   } else if(screen==="join"){
-    sample='<div class="mini-score"><small>JOIN FORM</small><b style="font-size:1.5em">📱 Join the game</b></div>';
+    sample='<div style="background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);border-radius:1.1em;padding:1.1em 1.3em;text-align:left;min-width:17em;white-space:normal"><div style="font-family:Montserrat;font-weight:900;font-size:1.35em">Join the game 📱</div><div style="opacity:.88;font-size:.9em;margin:.35em 0 .7em">Room code + your name.</div><div style="font-size:.72em;font-weight:800;letter-spacing:.08em;opacity:.8">ROOM CODE</div><div style="border:1px solid rgba(255,255,255,.35);border-radius:.6em;padding:.45em .6em;font-weight:800;margin:.25em 0 .6em">4821</div><div style="font-size:.72em;font-weight:800;letter-spacing:.08em;opacity:.8">YOUR NAME</div><div style="border:1px solid rgba(255,255,255,.35);border-radius:.6em;padding:.45em .6em;font-weight:800;margin:.25em 0 .7em">Sample Player</div><div style="background:var(--amber);color:#111;border-radius:999px;text-align:center;font-weight:800;padding:.55em .8em">Join Game →</div></div>'; /* v76: the join preview mirrors the real join card — sample room code and sample name in the fields */
   } else if(screen==="leaderboard"){
-    if(key==="status")sample='<span class="mini-badge">All-time · ranked by fastest average correct-answer time</span>';
-    else sample='<div class="mini-podium"><span class="mp">🥈 2nd</span><span class="mp mp1">🥇 1st</span><span class="mp">🥉 3rd</span></div>';
+    if(key==="status")sample='<p class="lbtv-sub" style="margin:0">All-time · from 12 saved games · ranked by fastest average correct-answer time</p>'; /* v76: the real status line's format (lbStatusText) with a sample game count */
+    else if(key==="headline")sample='<div><div class="lbtv-kicker">🏆 Leaderboard</div><h1 class="lbtv-title">'+esc(d.headline||"Fastest Players — All Time")+'</h1></div>';
+    else { /* v76: the SAMPLE LEADERBOARD — built with the exact markup and classes lbPodiumHTML() renders on the real Leaderboard TV (medal, place, name, average, stats grid), filled with sample players, so the designer podium IS the real podium */
+      var lbSample=[{name:"Amaya Perera",avg:2.4,fastest:1.8,games:5,wins:3,totalCorrect:24},{name:"Kasun Fernando",avg:3.1,fastest:2.2,games:5,wins:1,totalCorrect:21},{name:"Nethmi Silva",avg:3.6,fastest:2.5,games:4,wins:1,totalCorrect:18}];
+      var lbPlaces=["1st place","2nd place","3rd place"], lbMedals=["medal-gold","medal-silver","medal-bronze"];
+      sample='<div class="lbtv-podium" style="white-space:normal;margin-top:0">'+lbSample.map(function(en,li){return '<div class="lbtv-card place-'+(li+1)+'"><div class="lbtv-medal '+lbMedals[li]+'">'+(li+1)+'</div><div class="lbtv-place">'+lbPlaces[li]+'</div><div class="lbtv-name">'+esc(en.name)+'</div><div class="lbtv-avg">'+fmtSecs(en.avg)+'<small>Avg correct time</small></div><div class="lbtv-stats"><div><b>'+fmtSecs(en.fastest)+'</b><small>Fastest</small></div><div><b>'+en.games+'</b><small>Games</small></div><div><b>'+en.wins+'</b><small>Wins</small></div><div><b>'+en.totalCorrect+'</b><small>Correct</small></div></div></div>';}).join("")+'</div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.5em">Sample leaderboard — the real players show here</div>';
+    }
   } else {
     var idx=screen==="player1"?0:1;
-    if(key==="header")sample='<div class="mini-score"><small>'+esc(state.players[idx].name)+' · Team '+(idx+1)+'</small><b>'+state.players[idx].score+' pts</b></div>';
-    else if(key==="buttons"){var bc=state.buttonStyle;var bgT=bc==="outline"?"":' style="background:'+state.trueColor+'"';var bgF=bc==="outline"?"":' style="background:'+state.falseColor+'"';sample='<div class="mini-q" style="margin-bottom:.5em">'+esc(SAMPLE_STATEMENT)+'</div><div style="transform:scale('+(state.buttonScale/100)+')"><div class="mini-tf"><span class="'+bc+' t"'+bgT+'>✓ '+esc(state.trueLabel)+'</span><span class="'+bc+' f"'+bgF+'>✕ '+esc(state.falseLabel)+'</span></div></div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.4em">Sample statement — the real one shows during a game</div>';} /* v75: sample statement above the sample buttons */
+    if(key==="header")sample='<div class="p-head"><b>'+esc(state.players[idx].name)+'</b><span>vs '+esc(state.players[1-idx].name)+' ('+(idx===0?20:30)+' pts)</span><div><strong>'+(idx===0?30:20)+'</strong> <span>points · '+(idx===0?3:2)+' correct · streak '+(idx===0?2:1)+'</span></div></div>'; /* v76: the real p-head markup with sample scores — the header exactly as the player screen renders it */
+    else if(key==="timer")sample=timerSample(); /* v76: the player Timer layer preview — the sample countdown in the chosen timer style, same as the Host's */
+    else if(key==="buttons"){var bc=state.buttonStyle;var bgT=bc==="outline"?"":' style="background:'+state.trueColor+'"';var bgF=bc==="outline"?"":' style="background:'+state.falseColor+'"';sample='<div class="mini-q" style="margin-bottom:.5em">'+esc(SAMPLE_STATEMENT)+'</div><div style="transform:scale('+(state.buttonScale/100)+')"><div class="mini-tf"><span class="'+bc+' t"'+bgT+'>✓ '+esc(state.trueLabel)+'</span><span class="'+bc+' f"'+bgF+'>✕ '+esc(state.falseLabel)+'</span></div></div><div style="margin-top:.55em"><span class="answer-banner true" style="font-size:.79em;padding:.45em .8em">It\'s a ✓ FACT</span></div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.4em">Sample statement &amp; reveal — the real ones show during a game</div>';} /* v76: sample statement above the sample buttons, with the sample FACT reveal banner the player screen shows when the answer lands */
+    else if(key==="status")sample='<div class="p-status good">🎉 Correct — and you were fastest! +10 points</div>'; /* v76: a real-shaped sample status pill, as the player screen shows it on a reveal */
     else sample='<span class="mini-badge">Status message</span>';
   }
   var gs=(d.globalScale||100)/100;
