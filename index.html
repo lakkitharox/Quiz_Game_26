@@ -154,8 +154,16 @@ a{color:inherit}
 .p-head b{font-family:Montserrat;font-size:1.1em;display:block}
 .p-head span{opacity:.85;font-size:.85em}
 .p-head strong{font-family:Montserrat;font-size:1.7em}
-.tf{display:grid;grid-template-columns:1fr 1fr;gap:.7em;width:31em;max-width:90vw}
-.tf button{height:9em;border-radius:1.1em;border:0;color:#fff;font-family:Montserrat;font-weight:900;font-size:1.7em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.12em}
+/* v84: the live MYTH / FACT buttons use the EXACT geometry of the designer's
+   .mini-tf preview — a flex row of padding-sized pills (font-size 1.7em,
+   padding .55em 1.06em, radius .65em, gap .8em). The old live rule was a
+   31em-wide grid with height:9em buttons (9em of the button's own 1.7em
+   font = 15.3 layer-ems tall, ~4x the preview's pills), so buttons the
+   designer showed as small pills rendered as giant blocks in the game,
+   covering the answer layer above and the score card below. One geometry,
+   both places — the designer view IS the final view. */
+.tf{display:flex;gap:.8em;justify-content:center}
+.tf button{padding:.55em 1.06em;border-radius:.65em;border:0;color:#fff;font-family:Montserrat;font-weight:900;font-size:1.7em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.12em;cursor:pointer}
 .tf button small{font-family:Montserrat;font-weight:600;font-size:.4em;opacity:.92}
 .tf .tbtn{background:var(--green)} .tf .fbtn{background:var(--red)}
 .tf button:disabled{opacity:.35}
@@ -244,11 +252,12 @@ a{color:inherit}
 .d-el.sel{outline-color:#FF9E1B;outline-style:dashed;outline-offset:4px;z-index:60}
 .d-el .mini-badge{font-size:.9em;font-weight:800;letter-spacing:.12em;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35)}
 .d-el .mini-q{font-family:Montserrat;font-weight:900;font-size:1.5em;line-height:1.1;max-width:30em;white-space:normal}
+.d-el .mini-q.pq{font-size:1.6em;line-height:1.15;max-width:31em} /* v84: the PLAYER question preview carries the live .p-q metrics (1.6em / 1.15 / 31em, the v83 bigger statement) — .mini-q alone stays at the Host .q-text metrics it also previews */
 .d-el .mini-score{padding:.8em 1.4em;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);font-family:Montserrat}
 .d-el .mini-score b{font-size:2em;display:block;line-height:1}
 .d-el .mini-score small{font-size:.85em;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
 .d-el .mini-timer{width:4.6em;height:4.6em;border-radius:50%;background:rgba(0,0,0,.5);border:.15em solid var(--amber);display:grid;place-items:center;font-family:Montserrat;font-weight:900;font-size:1.5em;margin:0 auto}
-.d-el .mini-tf{display:flex;gap:8px}
+.d-el .mini-tf{display:flex;gap:.8em}
 .d-el .mini-tf span{padding:.55em 1.06em;border-radius:.65em;color:#fff;font-family:Montserrat;font-weight:900;font-size:1.7em}
 .preset-row{display:flex;gap:7px;flex-wrap:wrap}
 .preset{width:52px;height:36px;border-radius:9px;border:2px solid var(--line);cursor:pointer;padding:0;min-height:36px}
@@ -325,7 +334,7 @@ a{color:inherit}
 .mini-podium .mp{padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);font-family:Montserrat;font-weight:800;font-size:1.1em}
 .mini-podium .mp1{padding-top:16px}
 .stage-el.join-form-el{width:min(560px,94vw)}
-.stage-el.lb-podium-el{width:min(1180px,94vw)}
+/* v84: no fixed-pixel width on the live podium layer — it used to force width:min(1180px,94vw) whatever the layer's scale, so the podium the designer placed and scaled was re-laid-out at a different width on the TV. The layer now takes the standard .stage-el sizing (max-content, max-width 92%) and the podium's own 59em width follows the layer font-size, exactly as in the designer. */
 .d-el img{object-fit:contain}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:12px 16px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -346,11 +355,11 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .timer-big{font-family:Montserrat;font-weight:900;font-size:3.2em;line-height:1;text-shadow:0 4px 24px rgba(0,0,0,.5)}
 .timer-big small{display:block;font-family:Montserrat;font-size:.35em;font-weight:800;letter-spacing:.16em;text-transform:uppercase;opacity:.85;margin-top:.2em}
 .timer-min{font-weight:800;font-size:1.05em;padding:.5em 1em;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3)}
-.tf.style-pill button{border-radius:999px;height:7.5em}
-.tf.style-sharp button{border-radius:8px}
-.tf.style-outline button{background:transparent !important;border:3px solid currentColor;backdrop-filter:blur(6px)}
+.tf.style-pill button{border-radius:999px}
+.tf.style-sharp button{border-radius:.2em}
+.tf.style-outline button{background:transparent !important;border:.15em solid currentColor;backdrop-filter:blur(6px)}
 .tf.style-outline button.tbtn{color:var(--green)} .tf.style-outline button.fbtn{color:var(--red)}
-.tf.style-soft button{box-shadow:inset 0 -6px 0 rgba(0,0,0,.22),0 10px 28px rgba(0,0,0,.3)}
+.tf.style-soft button{box-shadow:inset 0 -.3em 0 rgba(0,0,0,.22),0 .55em 1.5em rgba(0,0,0,.3)}
 .savebar{position:sticky;bottom:14px;z-index:30;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--text);color:var(--bg);border-radius:16px;padding:14px;margin-top:16px;margin-bottom:0;box-shadow:0 12px 34px rgba(0,0,0,.30)}
 .savebar b{font-family:Montserrat;font-size:15px;margin-right:auto}
 .savebar .btn{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 35%,transparent)}
@@ -371,10 +380,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .mini-timerbig{font-family:Montserrat;font-weight:900;font-size:3.2em;line-height:1}
 .mini-timerbig small{display:block;font-family:Montserrat;font-size:.35em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-top:.2em}
 .mini-timermin{font-size:1.05em;font-weight:800;padding:.5em 1em;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);display:inline-block}
-.d-el .mini-tf span.pill{border-radius:999px;padding:12px 20px}
-.d-el .mini-tf span.sharp{border-radius:3px}
-.d-el .mini-tf span.soft{box-shadow:inset 0 -4px 0 rgba(0,0,0,.25),0 6px 14px rgba(0,0,0,.3)}
-.d-el .mini-tf span.outline{background:transparent !important;border:2.5px solid}
+.d-el .mini-tf span.pill{border-radius:999px}
+.d-el .mini-tf span.sharp{border-radius:.2em}
+.d-el .mini-tf span.soft{box-shadow:inset 0 -.3em 0 rgba(0,0,0,.22),0 .55em 1.5em rgba(0,0,0,.3)}
+.d-el .mini-tf span.outline{background:transparent !important;border:.15em solid}
 .d-el .mini-tf span.outline.t{color:#22C55E}.d-el .mini-tf span.outline.f{color:#EF4444}
 /* --- Live monitor (Admin → Live) --- */
 .live-top{display:grid;grid-template-columns:1fr 1fr 1.4fr;gap:10px;margin-bottom:12px}
@@ -481,14 +490,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .lbtv-head{max-width:900px}
 .lbtv-kicker{font-size:.85em;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--amber)}
 .lbtv-title{font-size:2.6em;font-weight:900;line-height:1.02;margin-top:.38em}
-.lbtv-sub{color:var(--muted);font-size:.95em;line-height:1.5;margin:.6em 0 0}
-.lbtv-podium{display:flex;align-items:flex-end;justify-content:center;gap:1.5em;width:59em;max-width:100%;margin-top:2.4em}
-.lbtv-card{flex:1 1 0;min-width:0;background:var(--card);border:1px solid var(--line);border-radius:1.2em;padding:1.7em 1.3em 1.4em;display:flex;flex-direction:column;align-items:center}
+.lbtv-sub{opacity:.85;font-size:.95em;line-height:1.5;margin:0} /* v84: no top margin — the status line is its own designed layer, positioned by its centre like in the designer (whose preview zeroes the margin); the old .6em top margin pushed the live line below its designed spot. Its colour is the design's text colour at 85% (like .q-sub), not the admin theme's var(--muted), which is chosen for the admin page's background, not the screen's */
+.lbtv-podium{display:flex;align-items:flex-end;justify-content:center;gap:1.5em;width:59em;max-width:100%;margin-top:0} /* v84: margin-top 0, as the designer preview draws it — the podium is its own designed layer; the old 2.4em top margin (a leftover of the pre-stage flow layout) shifted the live podium down inside its layer, away from its designed position */
+.lbtv-card{flex:1 1 0;min-width:0;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.25);border-radius:1.2em;padding:1.7em 1.3em 1.4em;display:flex;flex-direction:column;align-items:center} /* v84: a stage panel, like .score-tile and .p-head — translucent dark with a light border, coloured by the screen design. It used the ADMIN theme's var(--card)/var(--line): on a light-scheme device the cards turned solid white while the name and average kept the design's white text colour, so the TV showed three big empty white slabs with the players' names and times invisible. */
 .lbtv-card.place-1{order:2;padding-top:2.3em;padding-bottom:2em}
 .lbtv-card.place-2{order:1}
 .lbtv-card.place-3{order:3}
-.lbtv-medal{width:4.8em;height:4.8em;border-radius:50%;display:grid;place-items:center;font-family:Montserrat;font-weight:900;font-size:2.3em;color:#231a04;box-shadow:0 10px 26px rgba(0,0,0,.28),inset 0 -6px 0 rgba(0,0,0,.18)}
-.lbtv-card.place-1 .lbtv-medal{width:6em;height:6em;font-size:2.9em}
+.lbtv-medal{width:2.09em;height:2.09em;border-radius:50%;display:grid;place-items:center;font-family:Montserrat;font-weight:900;font-size:2.3em;color:#231a04;box-shadow:0 10px 26px rgba(0,0,0,.28),inset 0 -6px 0 rgba(0,0,0,.18)} /* v84: the disc's width/height are in the medal's OWN font-size (2.3em), so 2.09em of that = a 4.8 layer-em disc. The old width:4.8em compounded with font-size:2.3em into an 11 layer-em disc (17.4em for 1st place), which made the whole podium ~42 layer-ems tall — taller than the 36em design frame — so it spilled off the designer canvas and overlapped the headline and status layers on the TV. */
+.lbtv-card.place-1 .lbtv-medal{width:2.07em;height:2.07em;font-size:2.9em} /* v84: 2.07em of the 2.9em digit = the intended 6 layer-em disc */
 .medal-gold{background:linear-gradient(145deg,#FFE27A,#F5B921 55%,#D9940D)}
 .medal-silver{background:linear-gradient(145deg,#F4F6F9,#C3CAD4 55%,#9AA3B2);color:#23272e}
 .medal-bronze{background:linear-gradient(145deg,#F2B183,#D0813C 55%,#A85B21);color:#2b1807}
@@ -500,12 +509,12 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .place-1 .lbtv-name{font-size:2.7em}
 .lbtv-avg{font-family:Montserrat;font-weight:900;font-size:2.9em;line-height:1;margin-top:.55em}
 .place-1 .lbtv-avg{font-size:3.7em}
-.lbtv-avg small{display:block;font-family:Montserrat;font-size:.28em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:.3em}
-.lbtv-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
+.lbtv-avg small{display:block;font-family:Montserrat;font-size:.28em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.75;margin-top:.3em}
+.lbtv-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:.5em;width:100%;margin-top:1.25em;border-top:1px solid rgba(255,255,255,.25);padding-top:1em} /* v84: em, not px — the gap and spacing now scale with the layer like everything else on the stage (the px values were leftovers of the pre-stage flow layout, so the stats row changed size relative to the cards between the designer and the TV); the divider is the stage panels' light border, not the admin theme's var(--line) */
 .lbtv-stats div{min-width:0}
 .lbtv-stats b{font-family:Montserrat;font-size:1.2em;display:block;line-height:1.1}
-.lbtv-stats small{font-size:.6em;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
-.lbtv-empty{font-size:1.3em;color:var(--muted);line-height:1.6;max-width:32em;margin:1.7em auto 0}
+.lbtv-stats small{font-size:.6em;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.75}
+.lbtv-empty{font-size:1.3em;opacity:.8;line-height:1.6;max-width:32em;margin:1.7em auto 0}
 @media(max-width:700px){
   .lbtv{justify-content:flex-start}
   .lbtv-podium{flex-direction:column;align-items:stretch}
@@ -921,7 +930,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v83";
+var BUILD_VERSION="Build v84";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1196,7 +1205,8 @@ function stageBgStyle(d){
   else bg="background:linear-gradient(135deg,"+d.bg1+","+d.bg2+")";
   return bg;
 }
-function fitStageBase(st){if(!st)return;var w=st.clientWidth||0;st.style.fontSize=(w>0?Math.max(10,Math.round(w/6.4)/10):16)+"px";} /* v75: ONE sizing base for every screen — the stage's font-size is its width / 64, the exact formula the designer's miniBase() uses for the canvas (width / 64, min 10). elStyle's em (element scale x text size) multiplies this base on the screens, and the designer's px font-size multiplies the same base on the canvas — so a size set in the designer is the size on the screen, proportionally, always. */
+function fitStageBase(st,fw,fh){if(!st)return;fw=fw||64;fh=fh||36;var w=st.clientWidth||0,h=st.clientHeight||0,b=0;if(w>0)b=w/fw;if(h>0)b=b>0?Math.min(b,h/fh):h/fh;st.style.fontSize=(b>0?Math.max(10,Math.round(b*10)/10):16)+"px";} /* v75: ONE sizing base for every screen — the stage's font-size is its width / 64, the exact formula the designer's miniBase() uses for the canvas (width / 64, min 10). elStyle's em (element scale x text size) multiplies this base on the screens, and the designer's px font-size multiplies the same base on the canvas — so a size set in the designer is the size on the screen, proportionally, always.
+   v84: the base now FITS the screen's design frame on BOTH axes — base = min(width / frameW, height / frameH), floored at 10px like the designer. The 16:9 screens (Host, Join, Leaderboard) keep the 64 x 36 frame, so on a 16:9 or taller screen the value is exactly the old width / 64; only a wider-or-shorter screen shrinks the base instead of letting width-sized elements overflow the height and pile onto each other. The player screens are designed on the portrait 4/5 canvas (max-width 380px, miniBase floored at 10px), whose true frame is 38 x 47.5 em — the player stages pass that frame, so a design laid out on the portrait canvas fits whole on ANY live aspect (iPad portrait, iPad landscape, TV) with the same proportions and no overlaps. */
 function elStyle(e){var fs=((e.s||100)/100)*((e.fs||100)/100);var st="left:"+e.x+"%;top:"+e.y+"%;font-size:"+fs+"em;transform:translate(-50%,-50%) rotate("+(e.r||0)+"deg);";if(e.w)st+="width:"+e.w+"%;max-width:100%;";if(e.h)st+="height:"+e.h+"%;display:flex;flex-direction:column;align-items:center;justify-content:center;";if(e.c)st+="color:"+e.c+";";if(!e.show)st+="display:none";return st;}
 /* v67: the Host screen has two designs — the idle screen (lobby, while
    the teams get ready, terms shown) and the game screens (during play).
@@ -3655,7 +3665,7 @@ function playerStageHTML(i){
   } else if(state.phase==="reveal"){
     qHTML=q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':"";
     ansHTML=q&&q.text?'<div style="text-align:center"><span class="answer-banner p-big '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+(qWhy(q)?'<div class="p-why"><b>Why:</b> '+esc(qWhy(q))+'</div>':""):""; /* v83: the reveal answer — the bigger FACT / MYTH banner plus the statement's explanation — renders in its OWN layer now, apart from the buttons; the banner itself is unchanged (v76: the same FACT/MYTH banner the Host shows, for FACT statements exactly as for MYTH ones, with the explanation under it when it has one, v62) */
-    body='<div class="tf style-'+state.buttonStyle+'"><button class="tbtn '+(myAnswer===true?"selected":"")+'" disabled>✓ '+esc(state.trueLabel)+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'" disabled>✕ '+esc(state.falseLabel)+'</button></div>';
+    body='<div class="tf style-'+state.buttonStyle+'" style="transform:scale('+(state.buttonScale/100)+')"><button class="tbtn '+(myAnswer===true?"selected":"")+'" disabled>✓ '+esc(state.trueLabel)+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'" disabled>✕ '+esc(state.falseLabel)+'</button></div>'; /* v84: the reveal buttons carry the same buttonScale transform as the playing buttons and the designer preview — it was missing here, so the reveal drew the buttons at a different size than the designer showed */
   }
   if(qHTML)h+='<div class="stage-el'+(d.els.question.w?" boxed":"")+'" style="'+elStyle(d.els.question)+'"><div>'+qHTML+'</div></div>'; /* v83: the Question layer — its own position and scale from the designer */
   h+='<div class="stage-el" style="'+elStyle(d.els.buttons)+'"><div>'+body+'</div></div>';
@@ -3699,8 +3709,8 @@ function render(){
   var focusId=null, focusPos=null, ae=document.activeElement;
   if(ae&&ae.id&&/^(pJoinCode|pJoinName|pNameEdit)[01]$/.test(ae.id)){focusId=ae.id;try{focusPos=ae.selectionStart;}catch(e){}}
   var hs=$("hostStage"); hs.innerHTML=hostStageHTML(); applyAccent(hs,hostDesign()); hs.style.zoom=((hostDesign().globalScale||100)/100); fitStageBase(hs);
-  var s1=$("p1Stage"); s1.innerHTML=playerStageHTML(0); applyAccent(s1,liveDesign.player1); s1.style.zoom=((liveDesign.player1.globalScale||100)/100); fitStageBase(s1);
-  var s2=$("p2Stage"); s2.innerHTML=playerStageHTML(1); applyAccent(s2,liveDesign.player2); s2.style.zoom=((liveDesign.player2.globalScale||100)/100); fitStageBase(s2);
+  var s1=$("p1Stage"); s1.innerHTML=playerStageHTML(0); applyAccent(s1,liveDesign.player1); s1.style.zoom=((liveDesign.player1.globalScale||100)/100); fitStageBase(s1,38,47.5); /* v84: player stages fit the portrait 4/5 designer frame (38 x 47.5 em) on both axes */
+  var s2=$("p2Stage"); s2.innerHTML=playerStageHTML(1); applyAccent(s2,liveDesign.player2); s2.style.zoom=((liveDesign.player2.globalScale||100)/100); fitStageBase(s2,38,47.5);
   renderJoinStage(); /* sig-guarded: rebuilds only when the Join design changed, and never recreates the form inputs */
   if(!$("view-leaderboard").hidden)renderLeaderboardTV();
   if(focusId){var nf=$(focusId);if(nf){nf.focus();try{if(focusPos!==null&&focusPos!==undefined)nf.setSelectionRange(focusPos,focusPos);}catch(e){}}}
@@ -4367,9 +4377,9 @@ function miniElHTML(screen,key,e){
     var idx=screen==="player1"?0:1;
     if(key==="header"){var inGameP=state.phase!=="lobby";var myPts=inGameP?state.players[idx].score:(idx===0?30:20);var opPts=inGameP?state.players[1-idx].score:(idx===0?20:30);var myCorr=inGameP?state.players[idx].correct:(idx===0?3:2);var myStreak=inGameP?state.players[idx].streak:(idx===0?2:1);sample='<div class="p-head"><b>'+esc(state.players[idx].name)+'</b><span>vs '+esc(state.players[1-idx].name)+' ('+opPts+' pts)</span><div><strong>'+myPts+'</strong> <span>points · '+myCorr+' correct · streak '+myStreak+'</span></div></div>';} /* v77: during a real game the header preview carries the game's REAL points, correct count and streak for both teams — the values the player screen itself shows; sample numbers only in the lobby */
     else if(key==="timer")sample=timerSample(); /* v76: the player Timer layer preview — the sample countdown in the chosen timer style, same as the Host's */
-    else if(key==="question"){var qq=(getQ()&&state.phase!=="lobby")?getQ():null;sample='<div class="mini-q">'+esc(qq?qq.text:SAMPLE_STATEMENT)+'</div>'+(qq?"":'<div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.4em">Sample statement — the real one shows here during a game</div>');} /* v83: the Question layer preview is the statement ALONE — during a real game the game's own statement, in the lobby the one labelled sample */
+    else if(key==="question"){var qq=(getQ()&&state.phase!=="lobby")?getQ():null;sample='<div class="mini-q pq">'+esc(qq?qq.text:SAMPLE_STATEMENT)+'</div>'+(qq?"":'<div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.4em">Sample statement — the real one shows here during a game</div>');} /* v83: the Question layer preview is the statement ALONE — during a real game the game's own statement, in the lobby the one labelled sample · v84: previewed with the .pq variant so it is drawn at the live .p-q size */
     else if(key==="buttons"){var bc=state.buttonStyle;var bgT=bc==="outline"?"":' style="background:'+state.trueColor+'"';var bgF=bc==="outline"?"":' style="background:'+state.falseColor+'"';sample='<div style="transform:scale('+(state.buttonScale/100)+')"><div class="mini-tf"><span class="'+bc+' t"'+bgT+'>✓ '+esc(state.trueLabel)+'</span><span class="'+bc+' f"'+bgF+'>✕ '+esc(state.falseLabel)+'</span></div></div>';} /* v83: the Buttons layer preview is the two buttons ALONE — the statement and the reveal that used to be grouped in here are their own layers now (Question and Answer), each scaled on its own */
-    else if(key==="answer"){var aq=(getQ()&&state.phase!=="lobby")?getQ():null;if(aq&&state.phase==="reveal"){sample='<div><span class="answer-banner p-big '+(aq.answer?"true":"false")+'" style="font-size:1.27em;padding:.45em .8em">It\'s a '+(aq.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+(qWhy(aq)?'<div class="p-why" style="white-space:normal"><b>Why:</b> '+esc(qWhy(aq))+'</div>':"");}else{sample='<div><span class="answer-banner p-big true" style="font-size:1.27em;padding:.45em .8em">It\'s a ✓ FACT</span></div><div class="p-why" style="white-space:normal"><b>Fact:</b> '+esc(SAMPLE_WHY)+'</div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.4em">Sample answer — the real one shows here on the reveal</div>';}} /* v83: the Answer layer preview — the FACT / MYTH banner and the reason, exactly as the player screen's reveal renders them (the real ones during a reveal, the labelled sample otherwise) */
+    else if(key==="answer"){var aq=(getQ()&&state.phase!=="lobby")?getQ():null;if(aq&&state.phase==="reveal"){sample='<div><span class="answer-banner p-big '+(aq.answer?"true":"false")+'">It\'s a '+(aq.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+(qWhy(aq)?'<div class="p-why" style="white-space:normal"><b>Why:</b> '+esc(qWhy(aq))+'</div>':"");}else{sample='<div><span class="answer-banner p-big true">It\'s a ✓ FACT</span></div><div class="p-why" style="white-space:normal"><b>Fact:</b> '+esc(SAMPLE_WHY)+'</div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.4em">Sample answer — the real one shows here on the reveal</div>';}} /* v83: the Answer layer preview — the FACT / MYTH banner and the reason, exactly as the player screen's reveal renders them (the real ones during a reveal, the labelled sample otherwise) */
     else if(key==="status")sample='<div class="p-status good">🎉 Correct — and you were fastest! +10 points</div>'; /* v76: a real-shaped sample status pill, as the player screen shows it on a reveal */
     else sample='<span class="mini-badge">Status message</span>';
   }
