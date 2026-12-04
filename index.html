@@ -930,7 +930,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v88";
+var BUILD_VERSION="Build v89";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1237,6 +1237,10 @@ function elapsedNow(){ if(state.questionStartedAt) return Math.max(0,(Date.now()
 function fmtSecs(v){ return v===null||v===undefined?"—":(Math.round(v*10)/10)+"s"; }
 var timerId=null;
 var revealStartedAt=0; /* v51: when the current reveal began ON THIS SCREEN (local clock) — drives the player screens' corner countdown through the dwell; display only, the advance itself still arrives as a room-row change */
+var localRevealIdx=-1; /* v89 FALLBACK REVEAL: the question idx this follower screen (Host TV viewer / player iPad) has revealed on its OWN local countdown because the host's reveal row had not arrived by the time the countdown reached 0 — display only, never written to Firebase; the authoritative reveal (scores, winner, the 15-second break) still arrives as a room-row change and simply takes over, since the reveal rendering is identical either way */
+var localAnswerIdx=-1; /* v89: the question idx whose REAL answer + Why this follower already holds locally — the host publishes them with the question itself (see hostOwnedState), so the fallback never has to guess an answer; -1 while no answer is held for the current question */
+function localRevealActive(){return state.phase==="playing"&&localRevealIdx===state.idx&&localAnswerIdx===state.idx;}
+function showingReveal(){return state.phase==="reveal"||localRevealActive();}
 function getTotal(){return state.active.length||state.questions.length}
 function getQ(){return state.active[state.idx]||state.questions[state.idx]||null}
 function qWhy(q){return q&&typeof q.why==="string"?q.why.trim():""} /* v62: a statement's optional explanation — "" when it has none, and nothing is ever invented for it */
@@ -2068,8 +2072,8 @@ function hostOwnedState(){
   m.round=state.round; m.inSession=state.inSession; /* v82: the round rides with the game fields, so every screen shows the same round */
   m.winnerName=state.phase==="finished"?(displayWinnerName()||null):null; /* v85: the winner's SET name rides with the finished phase — followers show it verbatim on the winner screen instead of trusting their own players copy */
   m.questionText=(state.phase==="playing"||state.phase==="reveal")&&q?q.text:null;
-  m.correctAnswer=(state.phase==="reveal"||state.phase==="finished")&&q?q.answer:null;
-  m.questionWhy=(state.phase==="reveal"||state.phase==="finished")&&q?(qWhy(q)||null):null; /* v62: the explanation rides with the reveal only — one small field in the host's existing reveal write, never a write of its own */
+  m.correctAnswer=(state.phase==="playing"||state.phase==="reveal"||state.phase==="finished")&&q?q.answer:null;
+  m.questionWhy=(state.phase==="playing"||state.phase==="reveal"||state.phase==="finished")&&q?(qWhy(q)||null):null; /* v62: the explanation rode with the reveal only · v89: the answer and its Why now ride with the QUESTION from the moment it starts (same fields, same existing question-start write — no extra write, no extra call), so every follower screen already holds them locally and can reveal on its own countdown when the reveal row is delayed (see localRevealIdx); follower screens still render them ONLY at a reveal — their own local fallback or the host's row, whichever comes first */
   for(var i=0;i<2;i++){
     m["players/"+i+"/score"]=state.players[i].score;
     m["players/"+i+"/correct"]=state.players[i].correct;
@@ -3106,7 +3110,7 @@ function applyRemoteState(pl){
      the room row — chime the moment it enters the reveal, fanfare the
      moment the winner lands. Transition-only: a re-delivered row for
      the phase this screen is already in stays silent. */
-  if(pl.phase==="reveal"&&state.phase!=="reveal")sfxReveal();
+  if(pl.phase==="reveal"&&state.phase!=="reveal"&&localRevealIdx!==validIdx)sfxReveal(); /* v89: no second chime when this screen already chimed for its own local fallback reveal of this same question */
   if(pl.phase==="finished"&&state.phase!=="finished")sfxWinner();
   /* v51: stamp the moment THIS screen enters the reveal — the player
      screens' corner countdown (“Next question in 3… 2… 1…”) runs off
@@ -3164,6 +3168,13 @@ function applyRemoteState(pl){
   var qs=[]; for(var i=0;i<totalN;i++)qs.push({text:"",answer:false});
   if(pl.questionText!=null&&validIdx!==null&&qs[validIdx])qs[validIdx]={text:pl.questionText,answer:pl.correctAnswer===null?false:pl.correctAnswer,why:typeof pl.questionWhy==="string"?pl.questionWhy:""};
   if(qs.length)state.active=qs;
+  /* v89: fallback-reveal bookkeeping for THIS screen — a playing row
+     that carries the real answer (the host publishes it with the
+     question, see hostOwnedState) arms the local fallback for that
+     question; any row that is not a playing row retires a fallback
+     (the authoritative reveal row takes over the identical display). */
+  if(pl.phase==="playing"&&validIdx!==null)localAnswerIdx=(pl.correctAnswer===null||pl.correctAnswer===undefined)?-1:validIdx;
+  if(pl.phase!=="playing")localRevealIdx=-1;
   if(pl.phase==="reveal"&&live.mySlot!==null&&pl.playerAnswers){var mine=pl.playerAnswers[live.mySlot];if(mine!==null&&mine!==undefined)liveMyAnswer=mine;}
   if(pl.phase==="lobby"){liveMyAnswer=null;live.answerPending=false;}
   state.answers=[(pl.answersLocked&&pl.answersLocked[0])?true:null,(pl.answersLocked&&pl.answersLocked[1])?true:null];
@@ -3396,6 +3407,7 @@ function cornerTimerHTML(){
      the last statement) so moving between questions never feels dead.
      Purely local display: it reads this screen's own clock and the
      shared dwell length, and never touches Firebase. */
+  if(localRevealActive())return ""; /* v89: while this screen is showing its own fallback reveal there is no countdown left to show — the corner stays clear until the host's reveal row lands and the normal dwell countdown takes over */
   if(state.phase==="playing"){
     if(state.timerDur===0)return "";
     var left=safeTimeLeft(); if(left===null)return "";
@@ -3412,12 +3424,12 @@ function hostStageHTML(){
   ensureDesign();
   var d=hostDesign(), total=getTotal(), q=getQ();
   var roundTotal=state.active.length||Math.min(state.roundSize||10,total);
-  var badgeTxt=state.phase==="lobby"?"● Lobby":state.phase==="playing"?"● Live — question open":state.phase==="reveal"?"Answer revealed":"Final result";
+  var badgeTxt=state.phase==="lobby"?"● Lobby":state.phase==="playing"?(showingReveal()?"Answer revealed":"● Live — question open"):state.phase==="reveal"?"Answer revealed":"Final result"; /* v89: a follower showing its own fallback reveal reads "Answer revealed" too */
   badgeTxt+=" · "+(state.gameMode==="manual"?"✋ Manual":"▶▶ Auto");
   var h='<div class="stage-bg" style="'+stageBgStyle(d)+'"></div><div class="stage-shade" style="opacity:'+(d.overlay/100)+'"></div>';
   h+=brandingHTML(d);
-  h+='<div class="stage-el" style="'+elStyle(d.els.badge)+'"><span class="stage-badge '+(state.phase==="playing"?"live":"")+'">'+badgeTxt+" · Statement "+(state.phase==="lobby"?0:Math.min(state.idx+1,roundTotal))+" / "+roundTotal+" · Round "+state.round+" of 3"+'</span></div>'; /* v82: rounds run in bank order — the badge names the round, not a random pick */
-  if(state.phase!=="reveal")h+='<div class="stage-el" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>'; /* v87: NO timer on the Host screen while the answer is revealing — the countdown belongs to the question; on reveal the layer is not rendered at all. It shows in the lobby, while playing and on the final result exactly as before. (Player screens are unchanged: their timer already renders only while playing.) */
+  h+='<div class="stage-el" style="'+elStyle(d.els.badge)+'"><span class="stage-badge '+(state.phase==="playing"&&!showingReveal()?"live":"")+'">'+badgeTxt+" · Statement "+(state.phase==="lobby"?0:Math.min(state.idx+1,roundTotal))+" / "+roundTotal+" · Round "+state.round+" of 3"+'</span></div>'; /* v82: rounds run in bank order — the badge names the round, not a random pick */
+  if(!showingReveal())h+='<div class="stage-el" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>'; /* v87: NO timer on the Host screen while the answer is revealing — the countdown belongs to the question; on reveal the layer is not rendered at all. It shows in the lobby, while playing and on the final result exactly as before. (Player screens are unchanged: their timer already renders only while playing.) */
   /* centre element: lobby panel / question / winner */
   var centre="";
   if(state.phase==="lobby"){
@@ -3458,8 +3470,8 @@ function hostStageHTML(){
     centre='<div class="winner-box"><div class="trophy">'+(a.score===b.score?"🤝":"🏆")+'</div><h2>'+esc(title)+'</h2><p>'+esc(a.name)+': <b>'+a.score+' pts</b> ('+a.correct+' correct) &nbsp;·&nbsp; '+esc(b.name)+': <b>'+b.score+' pts</b> ('+b.correct+' correct)<br>Out of '+roundTotal+' statements.</p></div>';
   } else if(q){
     var autoNote=(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused)?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.idx<roundTotal-1?"Next statement coming up…":(state.round<3?("Round "+(state.round+1)+" coming up — new players, get ready…"):"Winner coming up…"))+'</div>' /* v82: a round's last reveal leads into the next round, not the winner — the winner only follows Round 3 */:(state.phase==="reveal"&&state.paused?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">⏸ Paused</div>':"");
-    var whyBit=(state.phase==="reveal"&&qWhy(q))?'<div class="answer-why" style="font-size:'+whyEm(d.els.question,1)+'"><b>Why:</b> '+esc(qWhy(q))+'</div>':""; /* v62: the statement's explanation, only when it has one · v87: sized by the Question element's own Why text size (whyFs, default 140% — bigger than before) */
-    var banner=state.phase==="reveal"?'<div><span class="answer-banner '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+whyBit+autoNote:"";
+    var whyBit=(showingReveal()&&qWhy(q))?'<div class="answer-why" style="font-size:'+whyEm(d.els.question,1)+'"><b>Why:</b> '+esc(qWhy(q))+'</div>':""; /* v62: the statement's explanation, only when it has one · v87: sized by the Question element's own Why text size (whyFs, default 140% — bigger than before) */
+    var banner=showingReveal()?'<div><span class="answer-banner '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+whyBit+autoNote:"";
     centre='<div><div class="q-kicker">Statement '+(state.idx+1)+' of '+roundTotal+' — Myth or Fact?</div><div class="q-text">'+esc(q.text)+'</div>'+banner+'</div>';
   }
   h+='<div class="stage-el'+(d.els.question.w?" boxed":"")+'" style="'+elStyle(d.els.question)+'"><div>'+centre+'</div></div>';
@@ -3651,12 +3663,13 @@ function playerStageHTML(i){
   var isLiveOther=live.mode==="player"&&live.mySlot!==null&&live.mySlot!==i;
   var myAnswer=isLiveMine?liveMyAnswer:state.answers[i];
   var q=getQ();
+  var rev=showingReveal(); /* v89: true during the real reveal AND during this screen's own fallback reveal — the reveal body (banner + Why in the Answer layer, buttons locked) renders for both, identically */
   var h='<div class="stage-bg" style="'+stageBgStyle(d)+'"></div><div class="stage-shade" style="opacity:'+(d.overlay/100)+'"></div>';
   h+=brandingHTML(d);
   var cornerTxt=cornerTimerHTML();
   if(cornerTxt)h+='<div class="corner-timer">'+cornerTxt+'</div>';
   h+='<div class="stage-el'+(d.els.header.w?" boxed":"")+'" style="'+elStyle(d.els.header)+'"><div class="p-head"><b>'+esc(p.name)+'</b><span>vs '+esc(other.name)+' ('+other.score+' pts)</span><div><strong>'+p.score+'</strong> <span>points</span></div></div></div>'; /* v88: the player score display shows JUST the points — team name, the other team's points and this team's points, nothing else. The designer preview of this header (miniElHTML) renders the identical markup, so the designer view IS the final view. Host score tiles and Admin keep their counts, unchanged. */
-  if(d.els.timer&&state.phase==="playing"&&state.timerDur>0)h+='<div class="stage-el'+(d.els.timer.w?" boxed":"")+'" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>'; /* v76: the designed Timer layer on the live player screens — the same timerHTML() the Host renders, in the chosen timer style, positioned/sized/hidden from the designer like every other layer · v79: ONLY while a question countdown is actually running (phase "playing" with a timer set). In the lobby — "Waiting for Start…", connected or not — and on the reveal/finished screens there is no countdown, so the layer is not rendered at all: a static full "10 SECONDS LEFT" circle sat in the lobby looking like an odd blob. The designer's sample timer is unaffected — it renders from timerSample() in the designer, not from here, so the layer can still be seen and styled there. */
+  if(d.els.timer&&state.phase==="playing"&&!rev&&state.timerDur>0)h+='<div class="stage-el'+(d.els.timer.w?" boxed":"")+'" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>'; /* v76: the designed Timer layer on the live player screens — the same timerHTML() the Host renders, in the chosen timer style, positioned/sized/hidden from the designer like every other layer · v79: ONLY while a question countdown is actually running (phase "playing" with a timer set). In the lobby — "Waiting for Start…", connected or not — and on the reveal/finished screens there is no countdown, so the layer is not rendered at all: a static full "10 SECONDS LEFT" circle sat in the lobby looking like an odd blob. The designer's sample timer is unaffected — it renders from timerSample() in the designer, not from here, so the layer can still be seen and styled there. */
   var body="", qHTML="", ansHTML=""; /* v83: the statement and the reveal answer are built apart from the buttons body — each renders in its OWN designed layer below, so each can be moved and scaled on its own */
   if(isLiveOther){
     body='<div class="p-wait">This device is playing as <b>'+esc(state.players[live.mySlot].name)+'</b>.<br>Your controller is on your own screen — this screen belongs to '+esc(p.name)+'.</div>';
@@ -3685,7 +3698,7 @@ function playerStageHTML(i){
   } else if(state.phase==="finished"){
     var win=state.players[0].score===state.players[1].score?"It's a tie! 🤝":(p.score>other.score?"🏆 You win!":esc(displayWinnerName()||other.name)+" wins — good game!"); /* v85: the other team's win is announced by their SET name, as published by the host */
     body='<div class="p-wait"><b style="font-size:1.19em">Game over — '+win+'</b><br>You scored <b>'+p.score+' points</b>.</div>'; /* v88: points only on the player screens — the game-over line no longer adds a count of right answers after the points */
-  } else if(state.phase==="playing"){
+  } else if(state.phase==="playing"&&!rev){
     qHTML=q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':""; /* v83: the statement ALONE in its own layer — the "Round · Statement N of M — Myth or Fact?" progress line that used to sit above it on the player screens is gone entirely (the Host screen and Admin still show the progress; the players just read the statement) */ /* v76: the countdown that used to sit as a fixed pill above the question now lives in the designed Timer layer above — one timer on the player screen, placed and sized in the designer */
     var tfCls="tf style-"+state.buttonStyle, tfScale=' style="transform:scale('+(state.buttonScale/100)+')"';
     var tStyle=state.buttonStyle==="outline"?"":' style="background:'+state.trueColor+'"';
@@ -3702,7 +3715,7 @@ function playerStageHTML(i){
       var sendBit=(isLiveMine&&live.answerPending)?'<small>⏳ Sending…</small>':'<small>🔒 Locked in</small>';
       body='<div class="'+tfCls+'"'+tfScale+'><button class="tbtn '+(myAnswer===true?"selected":"")+'"'+tStyle+' disabled>✓ '+esc(state.trueLabel)+(myAnswer===true?sendBit:"")+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'"'+fStyle+' disabled>✕ '+esc(state.falseLabel)+(myAnswer===false?sendBit:"")+'</button></div>';
     }
-  } else if(state.phase==="reveal"){
+  } else if(state.phase==="reveal"||rev){
     qHTML=q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':"";
     ansHTML=q&&q.text?'<div style="text-align:center"><span class="answer-banner p-big '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+(qWhy(q)?'<div class="p-why" style="font-size:'+whyEm(d.els.answer,0.9)+'"><b>Why:</b> '+esc(qWhy(q))+'</div>':""):""; /* v83: the reveal answer — the bigger FACT / MYTH banner plus the statement's explanation — renders in its OWN layer now, apart from the buttons; the banner itself is unchanged (v76: the same FACT/MYTH banner the Host shows, for FACT statements exactly as for MYTH ones, with the explanation under it when it has one, v62) · v87: the Why is sized by the Answer element's own Why text size (whyFs, default 140% — bigger than before) */
     body='<div class="tf style-'+state.buttonStyle+'" style="transform:scale('+(state.buttonScale/100)+')"><button class="tbtn '+(myAnswer===true?"selected":"")+'" disabled>✓ '+esc(state.trueLabel)+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'" disabled>✕ '+esc(state.falseLabel)+'</button></div>'; /* v84: the reveal buttons carry the same buttonScale transform as the playing buttons and the designer preview — it was missing here, so the reveal drew the buttons at a different size than the designer showed */
@@ -5637,7 +5650,12 @@ maybeHostViewer();
 /* v47 FOLLOW TICK (local only — zero server calls): followers count
    the question down on their own clock, exactly like the host's own
    timer display. The host stays authoritative: the reveal, the scores
-   and the next question all arrive as room-row changes. */
+   and the next question all arrive as room-row changes. v89: the one
+   exception is DISPLAY only — when the local countdown reaches 0 the
+   screen shows the answer it already holds (see the fallback in the
+   tick below) instead of sitting on a dead countdown while the reveal
+   row is delayed; scores and everything else still arrive as room-row
+   changes. */
 setInterval(function(){
   try{
     if(state.phase!=="reveal")lastDwellN=null; /* v53: re-arm the dwell tick for the next reveal */
@@ -5662,6 +5680,7 @@ setInterval(function(){
     if(state.phase!=="playing"||state.paused||state.timerDur===0)return;
     if(state.timeLeft>0)state.timeLeft--;
     if(state.timeLeft>0)sfxTick(state.timeLeft); /* v53: follower countdown tick — same rule as the host's timer (firm last 3s, soft before) */
+    else if(localRevealIdx!==state.idx&&localAnswerIdx===state.idx){localRevealIdx=state.idx;sfxReveal();} /* v89 FALLBACK REVEAL: this screen's own countdown just reached 0 and the host's reveal row has NOT arrived (it can sit queued behind a big design download on the same single Firebase connection) — reveal HERE, now, from the answer this screen already holds locally: the stage repaints below show the FACT/MYTH banner + Why at once. Display only — nothing is written to Firebase, answers stay locked by tap time, and scores/winner still arrive with the host's row; when that row lands it takes over the identical reveal display (applyRemoteState retires localRevealIdx), so there is no double reveal and no conflict. Armed only when the real answer is already on this screen (localAnswerIdx), so a screen that somehow never received it keeps waiting for the host's row exactly as before. */
     var hs=$("hostStage"); if(hs&&currentView==="host"){hs.innerHTML=hostStageHTML();applyAccent(hs,hostDesign());}
     var s1=$("p1Stage"); if(s1&&currentView==="p1"){s1.innerHTML=playerStageHTML(0);applyAccent(s1,liveDesign.player1);}
     var s2=$("p2Stage"); if(s2&&currentView==="p2"){s2.innerHTML=playerStageHTML(1);applyAccent(s2,liveDesign.player2);}
