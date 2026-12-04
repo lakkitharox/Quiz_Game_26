@@ -920,7 +920,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v81";
+var BUILD_VERSION="Build v82";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1212,7 +1212,7 @@ var state={
   phase:"lobby", idx:0, answers:[null,null], pAns:[null,null], lastGain:[0,0],
   answerTimes:[null,null], answerSeq:[null,null], seqCounter:0, questionStartedAt:0, answerLog:[],
   timerDur:10, timeLeft:10, points:10, orderMode:"random", roundSize:10, newAnswer:true,
-  timerStyle:"ring", timeoutMode:"reveal", paused:false, sessionId:0, strict2p:true, gameMode:"auto",
+  timerStyle:"ring", timeoutMode:"reveal", paused:false, sessionId:0, round:1, inSession:false, strict2p:true, gameMode:"auto", /* v82: round = the session's current round (1–3, bank-order slices of 10); inSession = a session is under way (between rounds it stays true, so scores and the session record carry over) */
   buttonStyle:"classic", buttonScale:100, trueColor:"#22C55E", falseColor:"#EF4444", trueLabel:"FACT", falseLabel:"MYTH"
 };
 function elapsedNow(){ if(state.questionStartedAt) return Math.max(0,(Date.now()-state.questionStartedAt)/1000); if(state.timerDur>0) return Math.max(0,state.timerDur-state.timeLeft); return 0; }
@@ -1297,52 +1297,126 @@ function expandDesignFromStore(stored){
   return out;
 }
 function currentDesignCode(){return live.code||todayRoomCache||getDailyRoomCode();}
+function applyOneScreenDesign(k,raw,incTs){
+  /* The publish-stamp rule for ONE screen: adopted only when its stamp
+     is at least as new as the one this screen already has, so a stale
+     tab can never roll a screen back. A payload identical to what this
+     screen already shows is a no-op. Returns true when it merged. */
+  if(!raw||incTs===null||incTs===undefined)return false;
+  var inc=expandScreenFromStore(raw);
+  if(JSON.stringify(inc)===JSON.stringify(liveDesign[k])){if(incTs>designScreenTs[k])designScreenTs[k]=incTs;return false;}
+  if(incTs>=designScreenTs[k]){liveDesign[k]=inc;designScreenTs[k]=incTs;return true;}
+  return false;
+}
+function designMergedRender(){
+  ensureDesign(); /* v70: design IS liveDesign (same object) — a design adopted here is already the designer's design too */
+  persistPublishedDesign();
+  render();
+  if(!$("view-admin").hidden)renderDesigner();
+}
 function applyRemoteDesign(val){
   /* A designs/<code> value arrived (the once-on-attach delivery, or a
-     real Admin publish). Same publish-stamp rule as always: a screen
-     is adopted only when its stamp is at least as new as the one this
-     screen already has, so a stale tab can never roll a screen back.
-     A payload identical to what this screen already shows is a no-op. */
+     real Admin publish). Same publish-stamp rule as always, per screen
+     (see applyOneScreenDesign). */
   if(!val||typeof val!=="object")return;
   var merged=false;
   DESIGN_KEYS.forEach(function(k){
     var raw=val[k]; if(!raw)return;
-    var inc=expandScreenFromStore(raw);
     var incTs=(val.screenTs&&typeof val.screenTs[k]==="number")?val.screenTs[k]:(typeof val.updatedAt==="number"?val.updatedAt:null);
     if(incTs===null)return;
-    if(JSON.stringify(inc)===JSON.stringify(liveDesign[k])){if(incTs>designScreenTs[k])designScreenTs[k]=incTs;return;}
-    if(incTs>=designScreenTs[k]){liveDesign[k]=inc;designScreenTs[k]=incTs;merged=true;}
+    if(applyOneScreenDesign(k,raw,incTs))merged=true;
   });
-  if(merged){
-    ensureDesign(); /* v70: design IS liveDesign (same object) — a design adopted here is already the designer's design too */
-    persistPublishedDesign();
-    render();
-    if(!$("view-admin").hidden)renderDesigner();
-  }
+  if(merged)designMergedRender();
+}
+/* ================= v82: EACH SCREEN DOWNLOADS ONLY ITS OWN DESIGN =================
+   THE JOIN FIX. Up to v81 every screen — both player iPads included —
+   held ONE listener on the WHOLE designs/<code> node, so opening a
+   player screen downloaded the ENTIRE published design before anything
+   else could flow: with the Host screens' background images published,
+   that node is ~5.7 MB (two ~2.2 MB images + logos), while a player
+   screen's own design is ~1 KB of plain colour. Firebase delivers
+   everything over the ONE socket a screen has, so on the iPads the
+   join's room listener, its one-time reads and its seat transaction
+   all queued behind those megabytes: the 15-second join watchdog
+   fired, the join died, and the server never saw the seat (the room
+   row kept occupied empty and the default names — exactly what the
+   live probe showed). At v57 the design was still the small default,
+   which is why joining worked then and broke as the designs grew.
+   Now a screen follows ONLY the design keys it actually renders —
+   designs/<code>/<key> plus its tiny designs/<code>/screenTs/<key>
+   stamp — so a player iPad downloads ~1 KB, not 5.7 MB, and its join
+   traffic flows at once. The Admin/designer tab still follows the
+   whole node (it edits every screen). One listener set per screen,
+   attached on view/code change only — no polling, no retries. */
+var designListeners=[]; /* v82: every live design listener {r,h} — detached together, never stacked */
+var designFbMode=""; /* v82: what this tab follows — "all" (Admin) or the comma-joined screen keys */
+var designPending={}; /* v82: per screen key, the latest {val,ts,hasTs} seen on its child nodes, waiting for its stamp */
+function designKeysForView(){
+  var v=null;
+  try{v=pathScreen();}catch(e){}
+  if(!v)v=(typeof currentView!=="undefined"&&currentView)?currentView:"host";
+  if(v==="admin")return "all";
+  if(v==="p1")return ["player1"];
+  if(v==="p2")return ["player2"];
+  if(v==="join")return ["join"];
+  if(v==="leaderboard")return ["leaderboard"];
+  return ["host","hostIdle","hostGame"]; /* the Host TV renders the idle + game designs (and the legacy single Host design) */
 }
 function detachDesignListener(){
+  designListeners.forEach(function(L){try{L.r.off("value",L.h);}catch(e){}});
+  designListeners=[];
   if(designFbRefObj&&designFbHandler){try{designFbRefObj.off("value",designFbHandler);}catch(e){}}
   else if(designFbRefObj){try{designFbRefObj.off("value");}catch(e){}}
-  designFbRefObj=null; designFbHandler=null; designFbCode=null;
+  designFbRefObj=null; designFbHandler=null; designFbCode=null; designFbMode=""; designPending={};
 }
 function followDesign(code){
-  /* This screen's ONE listener on designs/<code> — attached when the
-     screen points at a room, re-pointed when today's code changes,
-     never stacked, never polled. */
+  /* This screen's design listeners — attached when the screen points
+     at a room, re-pointed when today's code or the visible screen
+     changes, never stacked, never polled. Admin follows the whole
+     designs/<code> node; every other screen follows ONLY its own
+     screen keys under it (v82 — see the note above). */
   if(!code)return;
   code=normalizeCode(code); if(code.length<3)return;
-  if(designFbCode===code&&designFbRefObj)return;
-  var r=designRef(code); if(!r)return;
+  var keys=designKeysForView();
+  var mode=(keys==="all")?"all":keys.join(",");
+  if(designFbCode===code&&designFbMode===mode&&designListeners.length)return;
+  var base=designRef(code); if(!base)return;
   detachDesignListener();
-  designFbRefObj=r; designFbCode=code;
-  var handler=function(snap){
-    if(designFbRefObj!==r)return;
-    var val=snap.val();
-    if(val===null||val===undefined)return; /* no design published for this room yet — the local copy stands; a legacy in-room design, if any, is migrated by migrateLegacyDesign */
-    applyRemoteDesign(val);
-  };
-  designFbHandler=handler;
-  r.on("value",handler,function(){});
+  designFbCode=code; designFbMode=mode;
+  if(keys==="all"){
+    var r=base;
+    var handler=function(snap){
+      if(designFbRefObj!==r)return;
+      var val=snap.val();
+      if(val===null||val===undefined)return; /* no design published for this room yet — the local copy stands; a legacy in-room design, if any, is migrated by migrateLegacyDesign */
+      applyRemoteDesign(val);
+    };
+    designFbRefObj=r; designFbHandler=handler;
+    designListeners.push({r:r,h:handler});
+    r.on("value",handler,function(){});
+    return;
+  }
+  keys.forEach(function(k){
+    var pend={val:null,ts:null,hasTs:false};
+    designPending[k]=pend;
+    function tryApply(){
+      if(pend.val===null||pend.val===undefined)return;
+      /* No stamp node (a design stored before stamps) — accept the
+         value once without advancing the stamp; real publishes always
+         carry screenTs, so they still win by the stamp rule. */
+      var ts=pend.hasTs?pend.ts:designScreenTs[k];
+      if(applyOneScreenDesign(k,pend.val,ts))designMergedRender();
+    }
+    var kr=base.child(k);
+    var kh=function(snap){if(designPending[k]!==pend)return;pend.val=snap.val();tryApply();};
+    designListeners.push({r:kr,h:kh});
+    kr.on("value",kh,function(){});
+    var tr=base.child("screenTs").child(k);
+    var th=function(snap){if(designPending[k]!==pend)return;var v=snap.val();if(typeof v==="number"){pend.ts=v;pend.hasTs=true;tryApply();}};
+    designListeners.push({r:tr,h:th});
+    tr.on("value",th,function(){});
+  });
+  if(designListeners.length)designFbRefObj=designListeners[0].r;
 }
 function writeDesignToFirebase(screenKey){
   /* Admin's publish path (Go Live): ONE update of designs/<code> —
@@ -1954,6 +2028,7 @@ function hostOwnedState(){
   var q=getQ();
   var m={};
   m.phase=state.phase; m.idx=state.idx; m.total=getTotal(); m.sessionId=state.sessionId;
+  m.round=state.round; m.inSession=state.inSession; /* v82: the round rides with the game fields, so every screen shows the same round */
   m.questionText=(state.phase==="playing"||state.phase==="reveal")&&q?q.text:null;
   m.correctAnswer=(state.phase==="reveal"||state.phase==="finished")&&q?q.answer:null;
   m.questionWhy=(state.phase==="reveal"||state.phase==="finished")&&q?(qWhy(q)||null):null; /* v62: the explanation rides with the reveal only — one small field in the host's existing reveal write, never a write of its own */
@@ -2042,6 +2117,7 @@ function hostRowChanged(row){
   if(pl.design){try{migrateLegacyDesign(live.code,pl.design,pl.screenTs);}catch(e){}} /* v60: a legacy row still carrying its design — move it to designs/<code> once and shrink this row (before the own-write return below: a same-tab legacy write must migrate too) */
   if(pl.lastWriter===tabId)return; /* this tab's own write echoing back */
   live.lastStateAt=Date.now();
+  live.lastRowAt=live.lastStateAt; live.lastRowHost={tab:(pl.hostClaim&&pl.hostClaim.tab)||pl.hostTab||null,at:(pl.hostClaim&&+pl.hostClaim.at)||0,ts:(typeof pl.ts==="number"?pl.ts:0),hostSeq:(typeof pl.hostSeq==="number"?pl.hostSeq:null)}; /* v82: the Live monitor's server evidence — updated only by rows that actually arrive from the server */
   var changed=false;
   var occ=pl.occupied||[null,null];
   var pAns=pl.pAns||[null,null];
@@ -2617,6 +2693,7 @@ function onRoomRow(row){
     if(rowTs>0)live.lastRowTs=rowTs;
   }
   live.lastStateAt=Date.now();
+  live.lastRowAt=live.lastStateAt; if(pl.hostClaim)live.lastRowHost={tab:pl.hostClaim.tab||null,at:+pl.hostClaim.at||0,ts:(typeof pl.ts==="number"?pl.ts:0),hostSeq:(typeof pl.hostSeq==="number"?pl.hostSeq:null)}; /* v82: the Live monitor's server evidence — the host claim as the SERVER's row holds it, refreshed only by rows that actually arrive */
   var merged={}; for(var k in pl)merged[k]=pl[k];
   if(typeof row.time_left==="number"&&isFinite(row.time_left)&&pl.phase==="playing"&&merged.timeLeft===undefined)merged.timeLeft=row.time_left;
   /* A row with an empty or missing game state — caught in the moment
@@ -2936,6 +3013,8 @@ var sessionNameDraft=[null,null]; /* per-session name being typed on a player iP
 function applyRemoteState(pl){
   lastHostState=pl;
   if(typeof pl.sessionId==="number"&&pl.sessionId!==state.sessionId){state.sessionId=pl.sessionId;sessionNameDraft=[null,null];joinDraft.n0="";joinDraft.n1=""; /* v21: a new session started — old names (and half-typed ones) never carry over */}
+  if(typeof pl.round==="number"&&pl.round>=1&&pl.round<=3)state.round=pl.round; /* v82: the session's round, from the host's row */
+  if(pl.inSession!==undefined)state.inSession=!!pl.inSession;
  
 
   
@@ -3274,7 +3353,7 @@ function cornerTimerHTML(){
   if(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused&&revealStartedAt){
     var remain=AUTO_REVEAL_DWELL_MS-(Date.now()-revealStartedAt);
     var n=Math.ceil(remain/1000); var nMax=Math.ceil(AUTO_REVEAL_DWELL_MS/1000); if(n>nMax)n=nMax; if(n<1)n=1; /* v62: counts the full 15-second break down, not just the last 3 seconds */
-    return (state.idx>=getTotal()-1?"🏆 Winner in ":"Next question in ")+n+"…";
+    return ((state.round>=3&&state.idx>=getTotal()-1)?"🏆 Winner in ":state.idx>=getTotal()-1?("Round "+(state.round+1)+" in "):"Next question in ")+n+"…"; /* v82: at a round's last statement the wait leads into the NEXT round — the winner only follows Round 3 */
   }
   return "";
 }
@@ -3286,7 +3365,7 @@ function hostStageHTML(){
   badgeTxt+=" · "+(state.gameMode==="manual"?"✋ Manual":"▶▶ Auto");
   var h='<div class="stage-bg" style="'+stageBgStyle(d)+'"></div><div class="stage-shade" style="opacity:'+(d.overlay/100)+'"></div>';
   h+=brandingHTML(d);
-  h+='<div class="stage-el" style="'+elStyle(d.els.badge)+'"><span class="stage-badge '+(state.phase==="playing"?"live":"")+'">'+badgeTxt+" · Statement "+(state.phase==="lobby"?0:Math.min(state.idx+1,roundTotal))+" / "+roundTotal+" · 🔀 Random pick"+'</span></div>';
+  h+='<div class="stage-el" style="'+elStyle(d.els.badge)+'"><span class="stage-badge '+(state.phase==="playing"?"live":"")+'">'+badgeTxt+" · Statement "+(state.phase==="lobby"?0:Math.min(state.idx+1,roundTotal))+" / "+roundTotal+" · Round "+state.round+" of 3"+'</span></div>'; /* v82: rounds run in bank order — the badge names the round, not a random pick */
   h+='<div class="stage-el" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>';
   /* centre element: lobby panel / question / winner */
   var centre="";
@@ -3321,13 +3400,13 @@ function hostStageHTML(){
     } else {
       liveBit='<p style="margin-top:14px">○ Not connected to a room yet.<br><span style="font-size:13.5px;opacity:.9">Use the 🔑 Connect to room pop-up to type the room code and log in.</span></p>';
     }
-    centre='<div class="lobby-panel"><h2>'+esc(state.players[0].name)+' vs '+esc(state.players[1].name)+'</h2><p>'+roundTotal+' statements · '+state.points+' pts — fastest correct only</p>'+liveBit+'</div>';
+    centre='<div class="lobby-panel"><h2>'+esc(state.players[0].name)+' vs '+esc(state.players[1].name)+'</h2><p>Round '+state.round+' of 3 · '+roundTotal+' statements · '+state.points+' pts — fastest correct only</p>'+liveBit+'</div>'; /* v82: the lobby names the round */
   } else if(state.phase==="finished"){
     var a=state.players[0],b=state.players[1];
     var title=a.score===b.score?"It's a tie!":((a.score>b.score?a.name:b.name)+" wins!");
     centre='<div class="winner-box"><div class="trophy">'+(a.score===b.score?"🤝":"🏆")+'</div><h2>'+esc(title)+'</h2><p>'+esc(a.name)+': <b>'+a.score+' pts</b> ('+a.correct+' correct) &nbsp;·&nbsp; '+esc(b.name)+': <b>'+b.score+' pts</b> ('+b.correct+' correct)<br>Out of '+roundTotal+' statements.</p></div>';
   } else if(q){
-    var autoNote=(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused)?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.idx<roundTotal-1?"Next statement coming up…":"Winner coming up…")+'</div>':(state.phase==="reveal"&&state.paused?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">⏸ Paused</div>':"");
+    var autoNote=(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused)?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.idx<roundTotal-1?"Next statement coming up…":(state.round<3?("Round "+(state.round+1)+" coming up — new players, get ready…"):"Winner coming up…"))+'</div>' /* v82: a round's last reveal leads into the next round, not the winner — the winner only follows Round 3 */:(state.phase==="reveal"&&state.paused?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">⏸ Paused</div>':"");
     var whyBit=(state.phase==="reveal"&&qWhy(q))?'<div class="answer-why"><b>Why:</b> '+esc(qWhy(q))+'</div>':""; /* v62: the statement's explanation, only when it has one */
     var banner=state.phase==="reveal"?'<div><span class="answer-banner '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+whyBit+autoNote:"";
     centre='<div><div class="q-kicker">Statement '+(state.idx+1)+' of '+roundTotal+' — Myth or Fact?</div><div class="q-text">'+esc(q.text)+'</div>'+banner+'</div>';
@@ -3556,7 +3635,7 @@ function playerStageHTML(i){
     var win=state.players[0].score===state.players[1].score?"It's a tie! 🤝":(p.score>other.score?"🏆 You win!":esc(other.name)+" wins — good game!");
     body='<div class="p-wait"><b style="font-size:1.19em">Game over — '+win+'</b><br>You scored <b>'+p.score+' points</b> · '+p.correct+' correct.</div>';
   } else if(state.phase==="playing"){
-    var qh=q&&q.text?'<div class="p-q">Statement '+(state.idx+1)+' of '+(state.active.length||state.roundSize||10)+' — Myth or Fact?<br>'+esc(q.text)+'</div>':""; /* v76: the countdown that used to sit as a fixed pill above the question now lives in the designed Timer layer above — one timer on the player screen, placed and sized in the designer */
+    var qh=q&&q.text?'<div class="p-q">Round '+state.round+' · Statement '+(state.idx+1)+' of '+(state.active.length||state.roundSize||10)+' — Myth or Fact?<br>'+esc(q.text)+'</div>':""; /* v82: the player screen names the round too */ /* v76: the countdown that used to sit as a fixed pill above the question now lives in the designed Timer layer above — one timer on the player screen, placed and sized in the designer */
     var tfCls="tf style-"+state.buttonStyle, tfScale=' style="transform:scale('+(state.buttonScale/100)+')"';
     var tStyle=state.buttonStyle==="outline"?"":' style="background:'+state.trueColor+'"';
     var fStyle=state.buttonStyle==="outline"?"":' style="background:'+state.falseColor+'"';
@@ -3737,6 +3816,20 @@ function startTimer(){
   },1000);
 }
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a}
+/* ================= v82: THREE ROUNDS PER SESSION =================
+   A session is THREE rounds, played in BANK ORDER — never shuffled:
+   Round 1 = statements 1–10, Round 2 = 11–20, Round 3 = 21–30, exactly
+   as they sit in the bank. The players CHANGE every round, so each
+   round starts with FRESH name entry: when a round ends, the host
+   advances to the next round's lobby and bumps sessionId — the signal
+   every seated iPad already obeys (playerReconcile) to clear its OWN
+   name and Ready — so the new round's players add their names on the
+   iPads (Join if a seat is free, then the one Set name button) while
+   the devices stay in today's room and nobody re-enters the code.
+   Scores and the session record carry across the rounds of a session;
+   after Round 3 the game finishes with the winner, and the next Start
+   begins a NEW session back at Round 1. */
+function roundQuestions(r){var s=(r-1)*10;return clone(state.questions.slice(s,s+10));}
 /* ================= v54: START GATE =================
    The game cannot start — Manual Start or Automatic auto-start —
    until both seats hold REAL joined players: a seat taken in the room
@@ -3799,16 +3892,27 @@ function startGame(){
   }
   disarmStartPendingTimeout();
   clearAutoAdvance();
-  /* v20 game rule: each round is ROUND_SIZE statements picked at random from the whole bank. */
-  state.active=shuffle(clone(state.questions)).slice(0,Math.min(state.roundSize||10,state.questions.length));
-  state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0});
-  state.sessionId++; /* a new game = a new session (names were entered fresh in the lobby for it) */
-  state.idx=0;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.seqCounter=0;state.answerLog=[];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();
+  /* v82: start the CURRENT round, with that round's bank slice in bank
+     order (see the rounds note above). A fresh session (no session
+     under way, or the last one finished) starts at Round 1 with scores
+     reset and a new session record; a between-rounds start keeps the
+     session's scores and record and plays the round the lobby is on. */
+  var freshSession=!state.inSession||state.phase==="finished";
+  if(freshSession)state.round=1;
+  state.active=roundQuestions(state.round);
+  if(!state.active.length){toast("Round "+state.round+" has no statements — the bank needs statements "+((state.round-1)*10+1)+"–"+(state.round*10)+" for this round. Add them in Admin → Statements.");return;}
+  if(freshSession){
+    state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0});
+    state.sessionId++; /* a new session = a new sessionId (names were entered fresh in the lobby for it) */
+    state.seqCounter=0; state.answerLog=[];
+  }
+  state.idx=0;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();
+  state.inSession=true;
   live.extraDelta={"pAns/0":null,"pAns/1":null}; /* v57: last game's answers sit in the players' own fields — they are cleared exactly once, here at game start, as part of this start publish; the host's normal publish never carries them */
-  beginSessionRecord(); /* v28: open the Firebase session record for this game */
+  if(freshSession)beginSessionRecord(); /* v28: open the Firebase session record for this session (rounds 2–3 keep writing into the same record) */
   render(); startTimer();
   writeRoomState().then(function(delivered){
-    if(delivered){clearLiveError();toast("Game started — "+state.active.length+" statements picked at random 🔀 Statement 1 is live!");}
+    if(delivered){clearLiveError();toast("Round "+state.round+" of 3 started — statements "+((state.round-1)*10+1)+"–"+((state.round-1)*10+state.active.length)+" from the bank, in order. Statement 1 is live!");}
     else{
       setLiveError("⚠ The game started on this tab but the start message was NOT delivered to the room — the Host screen and the iPads have not seen it. Reconnecting and re-sending…");
       toast("⚠ Start not delivered — reconnecting…");
@@ -3859,7 +3963,7 @@ function revealAnswer(){
     var isC=(a!==null&&a===q.answer);
     if(isC){state.players[i].correct++;state.players[i].streak++;if(i===winner){state.lastGain[i]=state.points;state.players[i].score+=state.points;}}
     else state.players[i].streak=0;
-    state.answerLog.push({player:i,qNum:state.idx+1,text:q.text,answer:a,correctAnswer:q.answer,isCorrect:isC,time:state.answerTimes[i],gain:state.lastGain[i]});
+    state.answerLog.push({player:i,qNum:(state.round-1)*10+state.idx+1,text:q.text,answer:a,correctAnswer:q.answer,isCorrect:isC,time:state.answerTimes[i],gain:state.lastGain[i]}); /* v82: qNum is the statement's number in the whole session (1–30 across the three rounds), matching its bank position */
   });
   if(state.answerLog.length>40)state.answerLog=state.answerLog.slice(-40);
   revealStartedAt=Date.now(); /* v51: this screen's reveal dwell starts now — the player screens' corner countdown runs off it */
@@ -3868,10 +3972,40 @@ function revealAnswer(){
   scheduleAutoAdvance(); /* v36: Automatic only — moves on by itself after the dwell; in Manual this does nothing and Admin taps Next */
 }
 function nextQuestion(){if(live.mode==="player")return;clearAutoAdvance();state.idx++;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();render();startTimer();}
-function finishGame(){if(live.mode==="player")return;clearAutoAdvance();state.phase="finished";stopTimer();sfxWinner();render();saveSessionRecord("finished");} /* v53: winner fanfare */
-function endGame(){if(live.mode==="player"){toast("Only Admin / host can end the game");return;}clearAutoAdvance();stopTimer();state.paused=false;state.phase="finished";sfxWinner();render();saveSessionRecord("finished");toast("Game stopped by Admin — winner is on the Host screen 🏆");} /* v53: winner fanfare */
+function finishGame(){
+  if(live.mode==="player")return;
+  clearAutoAdvance();
+  /* v82: the last statement of rounds 1–2 ends the ROUND, not the
+     session — the game advances to the next round's lobby (below).
+     Only Round 3 finishes the session, with the winner. */
+  if(state.inSession&&state.round<3){advanceToNextRound();return;}
+  state.phase="finished"; state.inSession=false; stopTimer(); sfxWinner(); render(); saveSessionRecord("finished");
+} /* v53: winner fanfare */
+function advanceToNextRound(){
+  /* v82: round over — the next round belongs to NEW players. The host
+     moves to the next round's lobby and bumps sessionId: every seated
+     iPad sees the new session in a lobby row and clears its OWN name
+     and Ready (playerReconcile), so this round's players add their
+     names fresh on the iPads — the devices stay in today's room, the
+     code is never re-entered, and the seats stay with the devices.
+     The host also drops its local Ready flags now, so Automatic mode
+     cannot auto-start the new round on the OLD players' Ready states
+     before their clears land; the new players' Set name taps set them
+     again from the room rows, and only then can the round auto-start.
+     Scores and the session record carry over. */
+  stopTimer();
+  var doneRound=state.round;
+  state.round=doneRound+1;
+  state.sessionId++;
+  state.idx=0; state.active=[]; state.answers=[null,null]; state.pAns=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0]; state.phase="lobby"; state.timeLeft=state.timerDur; state.paused=false;
+  live.ready=[false,false];
+  autoStartFiredKey=null; /* re-arm the automatic start for the new round's lobby */
+  render();
+  toast("🏁 Round "+doneRound+" complete — Round "+state.round+" of 3 is next. New players: add your names on the iPads to join this round. Scores carry over.");
+}
+function endGame(){if(live.mode==="player"){toast("Only Admin / host can end the game");return;}clearAutoAdvance();stopTimer();state.paused=false;state.phase="finished";state.inSession=false;sfxWinner();render();saveSessionRecord("finished");toast("Game stopped by Admin — winner is on the Host screen 🏆");} /* v53: winner fanfare */
 function stopToLobby(){if(live.mode==="player"){toast("Only Admin / host can stop the game");return;}clearAutoAdvance();stopTimer();state.paused=false;state.phase="lobby";state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;render();toast("■ Game stopped — back to lobby. Scores kept; press Start to play again.");}
-function restartGame(){if(live.mode==="player"){toast("Only Admin / host can restart");return;}clearAutoAdvance();state.paused=false;startGame();} /* v30: startGame reports the outcome — no unconditional “restarted” toast */
+function restartGame(){if(live.mode==="player"){toast("Only Admin / host can restart");return;}clearAutoAdvance();state.paused=false;state.inSession=false;startGame();} /* v30: startGame reports the outcome — no unconditional “restarted” toast · v82: a restart is a fresh session — back to Round 1 with scores reset, as a restart always was */
 function togglePause(){
   if(live.mode==="player")return;
   if(state.phase!=="playing"&&state.phase!=="reveal"){toast("Pause works while a game is playing");return;}
@@ -3883,7 +4017,7 @@ function togglePause(){
   }
   render();
 }
-function resetGame(){if(live.mode==="player")return;clearAutoAdvance();stopTimer();state.sessionId++;state.phase="lobby";state.idx=0;state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;state.paused=false;render();toast("Back to lobby for a new session — each iPad clears its own name & Ready, so the name bar shows on both iPads again. Scores kept; Start Game resets scores.");}
+function resetGame(){if(live.mode==="player")return;clearAutoAdvance();stopTimer();state.sessionId++;state.round=1;state.inSession=false;state.phase="lobby";state.idx=0;state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;state.paused=false;render();toast("Back to lobby for a new session — each iPad clears its own name & Ready, so the name bar shows on both iPads again. Scores kept; Start Game resets scores.");}
 function newSession(){
   /* Activation flow: between groups of guests, Admin taps New Session.
      Scores, answers and NAMES all clear and every iPad shows its name bar
@@ -3894,6 +4028,7 @@ function newSession(){
   clearAutoAdvance(); stopTimer(); state.paused=false; state.sessionId++; /* v57: Ready and the names are the iPads' own seat fields — they clear them themselves when this new session reaches them in the lobby (playerReconcile); the host clears only the scores it owns */
   state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0;});
   state.answers=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0]; state.answerLog=[]; state.active=[]; state.phase="lobby"; state.idx=0; state.timeLeft=state.timerDur;
+  state.round=1; state.inSession=false; /* v82: a new session starts again at Round 1 */
   render(); toast("New session — scores cleared; each iPad clears its own name & Ready, so the name bars show for the next players. Room code unchanged: QUIZ-"+(live.code||getDailyRoomCode()));
 }
 function resetPlayer(i){
@@ -3962,6 +4097,60 @@ function connFor(i){
   return{label:"Demo mode",cls:"demo",detail:""};
 }
 
+/* ================= v82: LIVE MONITOR — REAL CONNECTION STATUS =================
+   Host + both players, in one place, and every word of it is read from
+   what the SERVER actually holds — never from a local guess:
+   • Host: when THIS tab hosts, “Connected” shows only while its room
+     saves are confirmed landing (hostWriteFresh — Firebase confirmed
+     the writes). Otherwise the host status comes from the host claim
+     in the last room row that actually ARRIVED from the server
+     (live.lastRowHost, stamped in onRoomRow / hostRowChanged): a claim
+     younger than CLAIM_STALE_MS — the app's own rule for a live claim —
+     is a live host; anything older, or no row ever received, is
+     plainly “Not connected”.
+   • Players: “Connected” shows only when the last server row received
+     holds that seat in occupied[] — the seat the server itself stores —
+     with the time of that player's last server-seen action. A free
+     seat, or no row ever received, is plainly “Not connected”.
+   No row, no claim: this section says so instead of inventing a status. */
+function connAgoStr(t){
+  if(!t)return "—";
+  var s=Math.max(0,Math.round((Date.now()-t)/1000));
+  if(s<5)return "just now";
+  if(s<60)return s+"s ago";
+  var m=Math.floor(s/60);
+  return m+"m "+(s%60)+"s ago";
+}
+function screenConnHTML(){
+  function card(title,label,cls,detail){
+    return '<div class="live-stat"><small>'+title+'</small><b style="font-size:16px;color:'+(cls==="on"?"#16A34A":cls==="err"?"#DC2626":"inherit")+'">'+esc(label)+'</b><span>'+esc(detail)+'</span></div>';
+  }
+  var h='<div style="font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:2px 0 8px">Screens — connection, as confirmed by the server</div><div class="live-top">';
+  /* --- Host --- */
+  if(live.mode==="host"){
+    if(hostWriteFresh())h+=card("🖥 Host screen","● Connected","on","This screen is the host — its room saves are landing on the server (last save confirmed "+connAgoStr(live.lastWriteOkAt)+").");
+    else if(live.lastWriteOkAt)h+=card("🖥 Host screen","✕ Not connected","err","This screen hosts, but its last room save FAILED — the server is not answering, so nothing here is live.");
+    else h+=card("🖥 Host screen","◌ Not confirmed yet","wait","This screen is hosting QUIZ-"+(live.code||"")+", but the server has not confirmed a room save yet — not live until it does.");
+  } else {
+    var hr=live.lastRowHost;
+    if(hr&&hr.at&&(Date.now()-hr.at)<CLAIM_STALE_MS)h+=card("🖥 Host screen","● Connected","on","The server holds a live host claim for this room — last host write "+connAgoStr(hr.ts||hr.at)+(hr.hostSeq!==null&&hr.hostSeq!==undefined?(" · host write #"+hr.hostSeq):"")+".");
+    else if(live.lastRowAt)h+=card("🖥 Host screen","✕ Not connected","err","The room on the server has no live host claim (last room update received "+connAgoStr(live.lastRowAt)+").");
+    else h+=card("🖥 Host screen","✕ Not connected","err","No room data has been received from the server yet, so no host can be confirmed.");
+  }
+  /* --- Players --- */
+  var seenRow=!!(live.lastRowAt||live.lastWriteOkAt);
+  for(var i=0;i<2;i++){
+    var nm=dispName(i);
+    if(live.occupied[i]&&seenRow){
+      h+=card("📱 Team "+(i+1)+(nm!=="Team "+(i+1)?(" — "+nm):""),"● Connected","on","Seat held on the server"+(live.lastSeen[i]?(" · last action "+connAgoStr(live.lastSeen[i])):"")+(live.ready[i]?" · ✅ Ready (name set)":" · name not set yet — not ready"));
+    } else {
+      h+=card("📱 Team "+(i+1),"✕ Not connected","err",seenRow?"The seat is free on the server — no player has joined this seat.":"No room data has been received from the server yet, so no player can be confirmed.");
+    }
+  }
+  h+='</div>';
+  return h;
+}
+
 function renderLiveMonitor(){
   var box=$("liveMonitor"); if(!box)return;
   var total=getTotal(), q=getQ();
@@ -3970,9 +4159,10 @@ function renderLiveMonitor(){
   var phaseTxt=state.phase.charAt(0).toUpperCase()+state.phase.slice(1)+(state.paused?" · Paused":"")+" · "+(state.gameMode==="manual"?"Manual":"Automatic");
   var roomTxt=live.mode==="host"?((hostWriteFresh()?"Live room QUIZ-":"Room QUIZ-")+live.code+" · "+countJoined()+" of 2 joined · "+countReady()+" of 2 ready"):(live.mode==="player"?("Joined as "+dispName(live.mySlot)):(live.mode==="viewer"?"Following live game":"No live room — demo mode"));
   var h="";
+  h+=screenConnHTML(); /* v82: host + both players' REAL connection status, server-confirmed only */
   h+='<div class="live-top">';
   h+='<div class="live-stat"><small>Timer</small><b id="liveTimerNum">'+timerTxt+'</b><span>'+(state.timerDur===0?"Off":(state.timerDur+"s · "+state.timeoutMode))+(state.paused?" · ⏸ Paused":"")+'</span><div class="live-timerbar"><i style="width:'+pct+'%"></i></div></div>';
-  h+='<div class="live-stat"><small>Statement</small><b>'+(state.phase==="lobby"?"—":(Math.min(state.idx+1,total)+" / "+total))+'</b><span>'+state.points+' pts · fastest correct only</span></div>';
+  h+='<div class="live-stat"><small>Statement</small><b>'+(state.phase==="lobby"?"—":(Math.min(state.idx+1,total)+" / "+total))+'</b><span>Round '+state.round+' of 3 · '+state.points+' pts · fastest correct only</span></div>'; /* v82: the monitor names the round */
   h+='<div class="live-stat"><small>Game &amp; room</small><b style="font-size:17px">'+esc(phaseTxt)+'</b><span>'+esc(roomTxt)+'</span></div>';
   h+='</div>';
   /* current question */
@@ -4045,7 +4235,7 @@ function renderAdmin(){
   document.querySelectorAll("[data-points-preset]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-points-preset")===state.points);});
   document.querySelectorAll("[data-adj]").forEach(function(b){var parts=b.getAttribute("data-adj").split(",");var pi=+parts[0];var dir=(+parts[1])<0?-1:1;var step=state.points===0?10:state.points;b.setAttribute("data-adj",pi+","+(dir*step));b.setAttribute("aria-label","Team "+(pi+1)+(dir<0?" minus ":" plus ")+step+" points");b.title=(dir<0?"−":"+")+step+" points";});
   var sshEl=$("scoreStepHint"); if(sshEl)sshEl.textContent="− / + step: "+(state.points===0?10:state.points)+" pts";
-  var plEl=$("phaseLabel"); if(plEl)plEl.textContent="Phase: "+state.phase.charAt(0).toUpperCase()+state.phase.slice(1)+(state.paused?" · ⏸ Paused":"")+" · "+(state.gameMode==="manual"?"✋ Manual":"▶▶ Automatic")+" · Q "+(state.phase==="lobby"?0:Math.min(state.idx+1,getTotal()))+" / "+getTotal();
+  var plEl=$("phaseLabel"); if(plEl)plEl.textContent="Phase: "+state.phase.charAt(0).toUpperCase()+state.phase.slice(1)+(state.paused?" · ⏸ Paused":"")+" · "+(state.gameMode==="manual"?"✋ Manual":"▶▶ Automatic")+" · Round "+state.round+" of 3 · Q "+(state.phase==="lobby"?0:Math.min(state.idx+1,getTotal()))+" / "+getTotal();
   var cpEl=$("ctlPause"); if(cpEl)cpEl.textContent=state.paused?"▶ Resume Game":"⏸ Pause Game";
   var csEl=$("ctlStart"); if(csEl){csEl.textContent=(live.mode==="host"&&state.phase==="lobby"&&!bothRealPlayersSeated().ok)?("▶ Start Game — waiting for both players ("+countJoined()+" of 2 joined)"):"▶ Start Game";} /* v54: the gate is visible on the button itself — it stays tappable so the waiting message can show */
   document.querySelectorAll("#gameModeSeg button").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-gamemode")===state.gameMode);});
@@ -4146,7 +4336,7 @@ function miniElHTML(screen,key,e){
   else if(key==="headline")sample=screen==="leaderboard"?'<div><div class="lbtv-kicker">🏆 Leaderboard</div><h1 class="lbtv-title">'+esc(d.headline||"Fastest Players — All Time")+'</h1></div>':'<div class="mini-headline">'+esc(d.headline||"Headline text")+'</div>'; /* v76: the leaderboard headline preview is the real headline markup (kicker + title), as leaderboardStageHTML renders it */
   else if(key==="subtext")sample='<div class="mini-subtext">'+esc(d.subtext||"Sub-text / tagline")+'</div>';
   else if(isHost){
-    if(key==="badge"){var bTxt=state.phase==="lobby"?"● Lobby":state.phase==="playing"?"● Live — question open":state.phase==="reveal"?"Answer revealed":"Final result";bTxt+=" · "+(state.gameMode==="manual"?"✋ Manual":"▶▶ Auto");var bRound=state.active.length||Math.min(state.roundSize||10,getTotal());sample='<span class="stage-badge '+(state.phase==="playing"?"live":"")+'">'+bTxt+" · Statement "+(state.phase==="lobby"?0:Math.min(state.idx+1,bRound))+" / "+bRound+" · 🔀 Random pick</span>";} /* v77: the badge preview is built from the REAL game state — the same text hostStageHTML() puts on the Host screen (phase, mode, statement count) — so it matches the screen in the lobby and during a game alike */
+    if(key==="badge"){var bTxt=state.phase==="lobby"?"● Lobby":state.phase==="playing"?"● Live — question open":state.phase==="reveal"?"Answer revealed":"Final result";bTxt+=" · "+(state.gameMode==="manual"?"✋ Manual":"▶▶ Auto");var bRound=state.active.length||Math.min(state.roundSize||10,getTotal());sample='<span class="stage-badge '+(state.phase==="playing"?"live":"")+'">'+bTxt+" · Statement "+(state.phase==="lobby"?0:Math.min(state.idx+1,bRound))+" / "+bRound+" · Round "+state.round+" of 3</span>";} /* v77: the badge preview is built from the REAL game state — the same text hostStageHTML() puts on the Host screen (phase, mode, statement count) — so it matches the screen in the lobby and during a game alike */
     else if(key==="timer")sample=timerSample();
     else if(key==="question")sample=(getQ()&&state.phase!=="lobby")?'<div class="mini-q">'+esc(getQ().text)+'</div>'+(state.phase==="reveal"?'<div style="margin-top:.4em"><span class="answer-banner '+(getQ().answer?"true":"false")+'" style="font-size:.79em;padding:.45em .8em">It\'s a '+(getQ().answer?"✓ FACT":"✕ MYTH")+'</span></div>'+(qWhy(getQ())?'<div class="answer-why" style="white-space:normal"><b>Why:</b> '+esc(qWhy(getQ()))+'</div>':""):""):'<div class="q-kicker">Statement 1 of 10 — Myth or Fact?</div><div class="mini-q">'+esc(SAMPLE_STATEMENT)+'</div><div style="margin-top:.4em"><span class="answer-banner true" style="font-size:.79em;padding:.45em .8em">It\'s a ✓ FACT</span></div><div class="answer-why" style="white-space:normal"><b>Fact:</b> '+esc(SAMPLE_WHY)+'</div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.45em">Sample statement — the real one shows here during a game</div>'; /* v77: ONE sample statement only — the statement, its FACT banner and its actual reason, the reason labelled "Fact" — the same shape the real Host reveal takes (statement, banner, reason). During a real game this element mirrors the game's own statement, its banner and its Why, exactly as hostStageHTML() renders them */
     else if(key==="terms"){sample='<div class="mini-terms" style="'+(d.termsColor?('color:'+d.termsColor+';'):'')+'">'+termsHTMLFor(d)+'</div>';} /* v75: no private font-size — the terms preview inherits the element font-size (scale x terms text size), the same rule the Host screen uses */ /* v72: the FULL terms panel, both columns, every line — the old preview showed only the first line of each, so the box never showed how the terms really look */
@@ -4646,6 +4836,7 @@ function switchView(v){
     }
   }
   currentView=v;
+  try{followDesign(currentDesignCode());}catch(e){} /* v82: design following matches the screen now shown — a player screen downloads only its own ~1 KB design, never the whole node */
   /* One screen at a time — Host/Player screens are true full-screen: no top bar, no tabs. */
   VIEWS.forEach(function(k){var el=$("view-"+k);if(el)el.hidden=k!==v;});
   var tb=$("topbar"); if(tb)tb.hidden=(v==="host"||v==="p1"||v==="p2"||v==="leaderboard");
@@ -4778,7 +4969,7 @@ $("ctlPause").addEventListener("click",function(){togglePause();});
 document.querySelectorAll("#gameModeSeg button").forEach(function(b){b.addEventListener("click",function(){setGameMode(b.getAttribute("data-gamemode"),true);});});
 $("ctlReveal").addEventListener("click",function(){if(state.phase==="playing")revealAnswer();else toast("Reveal works while a question is live");});
 $("ctlNext").addEventListener("click",function(){clearAutoAdvance();if(state.phase==="reveal"){if(state.idx<getTotal()-1)nextQuestion();else finishGame();}else if(state.phase==="finished"){toast("Game finished — Start or Restart to play again");}else toast("Next works after Reveal");});
-$("ctlHardReset").addEventListener("click",function(){if(curSess&&state.answerLog.length){saveSessionRecord(state.phase==="finished"?"finished":"ended");}curSess=null;clearAutoAdvance();stopTimer();state.paused=false;state.sessionId++;live.ready=[false,false];state.players=[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}];state.answers=[null,null];state.answerTimes=[null,null];state.answerLog=[];state.active=[];state.phase="lobby";state.idx=0;render();toast("Everything reset — scores, players and game back to lobby");});
+$("ctlHardReset").addEventListener("click",function(){if(curSess&&state.answerLog.length){saveSessionRecord(state.phase==="finished"?"finished":"ended");}curSess=null;clearAutoAdvance();stopTimer();state.paused=false;state.sessionId++;live.ready=[false,false];state.players=[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}];state.answers=[null,null];state.answerTimes=[null,null];state.answerLog=[];state.active=[];state.phase="lobby";state.idx=0;state.round=1;state.inSession=false;render();toast("Everything reset — scores, players and game back to lobby");});
 /* v78: the Timer style listener moved into renderInspector() — the
    control now lives in the Timer layer's own properties. */
 document.querySelectorAll("#timeoutSeg button").forEach(function(b){b.addEventListener("click",function(){state.timeoutMode=b.getAttribute("data-timeout");render();toast(state.timeoutMode==="reveal"?"Time-up will auto-reveal the answer":"Time-up will wait for Admin to reveal");});});
