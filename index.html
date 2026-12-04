@@ -922,7 +922,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v72";
+var BUILD_VERSION="Build v73";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -4073,7 +4073,7 @@ function miniElHTML(screen,key,e){
      its corner handles scale the whole element (e.s) instead. */
   boxCss+="font-size:"+(10*((e.fs||100)/100))+"px;";
   if(e.c)boxCss+="color:"+e.c+";";
-  return '<div class="d-el '+(selectedEl===key?"sel ":"")+(e.w?"boxed":"")+'" data-el="'+key+'" data-s="'+e.s+'" style="left:'+e.x+'%;top:'+e.y+'%;--gzi:'+(gs>0?(Math.round(1000/gs)/1000):1)+';'+boxCss+'transform:translate(-50%,-50%) scale('+gs+') rotate('+(e.r||0)+'deg)">'+sample+'<div style="font-size:9px;font-weight:800;letter-spacing:.08em;margin-top:4px;color:#FFB020;text-transform:uppercase">'+esc(e.label)+'</div>'+gizmo+'</div>';
+  return '<div class="d-el '+(selectedEl===key?"sel ":"")+(e.w?"boxed":"")+'" data-el="'+key+'" data-s="'+e.s+'" style="left:'+e.x+'%;top:'+e.y+'%;--gzi:'+(gs>0?(Math.round(1000/gs)/1000):1)+';'+boxCss+'transform:translate(-50%,-50%) scale('+gs+') rotate('+(e.r||0)+'deg)">'+sample+gizmo+'</div>';
 }
 function paintCanvasEl(el,e){
   var gs=((design[designTab].globalScale||100)/100)*(e.s/100);
