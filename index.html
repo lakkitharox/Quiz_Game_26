@@ -920,7 +920,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v80";
+var BUILD_VERSION="Build v81";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -2402,34 +2402,17 @@ function playerJoinFrom(prefix){
   if(code.length<3){setStatus("Enter the room code from Admin first.");return;}
   if(!name){setStatus("Enter your name so the host knows who you are.");$("joinName2").focus();return;}
   var s=getDb(); if(!s){live.joinError="Live connection unavailable in this browser — the game library did not load. Reload this screen, then tap Join again.";setStatus("⚠ "+live.joinError);renderJoinDocks();updateLiveUI();return;} /* v80: the reason is ALSO put in the player dock itself (live.joinError). setStatus writes only to the Join screen's status line, which a player sitting on a Player screen never sees — so when the Firebase library had not loaded on that device, the Join tap used to change nothing anywhere the player could see and the button looked dead. */
-  /* v54: before anything else, ONE read of the shared /todayRoom node.
-     If Admin has set (or changed) today's code there and this screen
-     is about to join a DIFFERENT code, that code is simply wrong —
-     say so plainly (a code problem, not a connection problem), put
-     the shared code into the form, and stop. The next tap joins the
-     real room. When the node is absent, the typed code stands. */
-  if(playerJoinFrom._tc!==code){
-    playerJoinFrom._tc=code;
-    /* v80: the check is raced against ONE 6-second local timer. fetchTodayRoomCode is a single .once() read with no timeout of its own: on a device whose Firebase socket is stalled (the library loaded but the connection never came up — the screen sits on “Not connected”), that read simply never resolves, so the tap died right here with no status, no error and no state change — the Join button looked broken and every further tap stacked another hanging read. On timeout the read counts as “no shared code” (shared=null), exactly like the node being absent: the join proceeds with the typed code, and the room read that follows still verifies the room really exists before any seat is claimed. The timer is local only — it makes no server calls and retries nothing. */
-    var tcGate=fetchTodayRoomCode();
-    var tcSlow=new Promise(function(res){setTimeout(function(){res(null);},6000);});
-    Promise.race([tcGate,tcSlow]).then(function(shared){
-      if(shared&&shared!==code){
-        playerJoinFrom._tc=null;
-        live.joinError="Wrong code — today's room is QUIZ-"+shared+", not QUIZ-"+code+". Admin changed today's code, so the old code has no room. This screen now has the new code — tap Join again to join QUIZ-"+shared+".";
-        var elx=$("joinStatus2"); if(elx){elx.textContent="✕ "+live.joinError;elx.className="statusline wait";}
-        if($("joinCode2"))$("joinCode2").value=shared;
-        joinDraft.c0=shared; joinDraft.c1=shared; dockSig=[null,null];
-        try{savePlayerDaySession(shared,pendingWantSlot);}catch(e){}
-        renderJoinDocks(); updateLiveUI();
-        return;
-      }
-      playerJoinFrom._tc=code; /* checked — the re-entry below sees this and proceeds straight to the join */
-      playerJoinFrom(prefix);
-    });
-    return;
-  }
-  playerJoinFrom._tc=null;
+  /* v81: the v54 todayRoom check no longer runs BEFORE the join state is
+     entered. Up to v80 the tap's first act was that gated read, and until
+     it answered (or the 6-second race timer fired) the tap changed
+     NOTHING on screen — no “Joining…”, no disabled button, no error —
+     so on any screen whose Firebase socket was slow or stalled the Join
+     button looked completely dead, which is exactly what the user kept
+     reporting (“when i try to join nothing happend”). The join now
+     enters its connecting state on the tap itself (below), and the
+     shared-code check runs inside that state, in claimSeat's gate —
+     same one read, same 6-second race, same wrong-code refusal, but
+     the player sees “Joining…” from the first moment. */
   /* v38 NO FAKE JOINS, kept: the shortcut to a player screen applies
      only to a CONFIRMED seat; a tap during a pending join just says it
      is still connecting. */
@@ -2457,6 +2440,8 @@ function playerJoinFrom(prefix){
   savePlayerDaySession(code,live.wantSlot); /* v21: remember the CODE (and slot) for the whole day — the name is per-session and is never stored */
   setStatus("Connecting to the room…");
   syncJoinBusyUI();
+  updateLiveUI(); /* v81: the dock flips to “Joining…” on THIS tap, before any network read answers — the tap is never silent again */
+  function claimSeat(){
   /* Follow the room row live (changes arrive over the socket), then
      read it once and claim the seat in it. */
   subscribeRoomRow(code,function(status){
@@ -2524,6 +2509,38 @@ function playerJoinFrom(prefix){
     });
   });
   updateLiveUI();
+  }
+  /* v81: the v54 shared-code check, now run INSIDE the connecting state
+     the tap already entered. ONE read of /todayRoom, raced against the
+     same 6-second local timer as v80 (a stalled socket counts as “no
+     shared code”, exactly like the node being absent). A shared code
+     that differs from the typed one is a CODE problem: the join ends
+     through failJoin with the plain reason in the form and the correct
+     code already in the box — the next tap joins the real room. When
+     the typed code stands, the watchdog is re-armed (so the claim phase
+     keeps the full 15 seconds v80 gave it) and claimSeat runs the
+     unchanged subscribe → read → claim → read-back. No polling, no
+     retries, no extra reads or writes — the only change from v80 is
+     WHEN the player sees the join start: immediately. */
+  var tcGate=fetchTodayRoomCode();
+  var tcSlow=new Promise(function(res){setTimeout(function(){res(null);},6000);});
+  Promise.race([tcGate,tcSlow]).then(function(shared){
+    if(live.mode!=="player"||live.code!==code||!live.joinPending)return; /* the join was cancelled or already ended while the check ran */
+    if(shared&&shared!==code){
+      if($("joinCode2"))$("joinCode2").value=shared;
+      joinDraft.c0=shared; joinDraft.c1=shared;
+      try{savePlayerDaySession(shared,live.wantSlot);}catch(e){}
+      failJoin("Wrong code — today's room is QUIZ-"+shared+", not QUIZ-"+code+". Admin changed today's code, so the old code has no room. This screen now has the new code — tap Join again to join QUIZ-"+shared+".");
+      dockSig=[null,null]; renderJoinDocks();
+      return;
+    }
+    if(live.joinWaitTimer){clearTimeout(live.joinWaitTimer);live.joinWaitTimer=null;}
+    live.joinWaitTimer=setTimeout(function(){
+      live.joinWaitTimer=null;
+      if(live.mode==="player"&&live.code===code&&live.joinPending&&!live.assigned)failJoin("The game server did not answer — you are NOT in the game. Check this device's internet connection, then tap Join again.");
+    },15000);
+    try{claimSeat();}catch(e){failJoin("The join could not start on this screen — you are NOT in the game. Reload this screen, then tap Join again.");}
+  });
 }
 /* ================= FOLLOWING THE ROOM ROW (v40 shape, v47 rules) =================
    One subscription serves both followers (the Host TV viewer and the
