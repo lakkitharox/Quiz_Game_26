@@ -200,7 +200,7 @@ a{color:inherit}
 .canvas-shade{position:absolute;inset:0;background:#000}
 .d-el{position:absolute;transform:translate(-50%,-50%);cursor:grab;user-select:none;-webkit-user-select:none;text-align:center;padding:6px;border-radius:10px;outline:2px dashed transparent;outline-offset:3px;white-space:nowrap}
 .d-el:active{cursor:grabbing}
-.d-el.sel{outline-color:var(--amber);background:rgba(255,176,32,.12)}
+.d-el.sel{outline-color:var(--amber);outline-style:solid;background:rgba(255,176,32,.08)}
 .d-el .mini-badge{font-size:9px;font-weight:800;letter-spacing:.12em;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35)}
 .d-el .mini-q{font-family:Montserrat;font-weight:900;font-size:15px;line-height:1.1;max-width:230px;white-space:normal}
 .d-el .mini-score{padding:8px 14px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);font-family:Montserrat}
@@ -246,21 +246,33 @@ a{color:inherit}
 .eye-toggle svg{width:20px;height:20px;display:block}
 .el-select{flex:1;min-width:0;background:none;border:0;color:inherit;text-align:left;padding:2px 0;min-height:38px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:1px;font:inherit}
 .props-panel .canvas-hint{margin:0}
-/* --- v67: designer gizmo — move / proportional scale / rotate handles on the selected element --- */
+/* --- v68: properties panel shows ONLY when an object is selected --- */
+.props-panel.no-sel .props-only-sel{display:none}
+.props-hint-sec{display:none}
+.props-panel.no-sel .props-hint-sec{display:block}
+/* --- v67/v68: 2D gizmo on the canvas only — bounding box, corner scale handles, top rotate handle, drag body to move. No mode buttons. --- */
 .field textarea{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:10px 11px;resize:vertical;min-height:64px;line-height:1.5;font:inherit}
-.gz-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-.gz-bar button{border:1px solid var(--line);background:var(--card);color:var(--muted);font-weight:800;font-size:13px;padding:9px 14px;border-radius:999px;min-height:38px;cursor:pointer}
-.gz-bar button.on{background:var(--amber);color:#111;border-color:var(--amber)}
-.gz-bar .gz-readout{font-size:12.5px;font-weight:700;color:var(--muted);margin-left:auto}
 .d-el .gz{position:absolute;z-index:6;touch-action:none}
-.d-el .gz-scl{right:-11px;bottom:-11px;width:22px;height:22px;border-radius:6px;background:var(--amber);border:2px solid #111;cursor:nwse-resize;box-shadow:0 2px 8px rgba(0,0,0,.45)}
-.d-el .gz-scl::after{content:"⤡";position:absolute;inset:0;display:grid;place-items:center;font-size:12px;font-weight:900;color:#111}
+.d-el .gz-scl{width:20px;height:20px;border-radius:5px;background:var(--amber);border:2px solid #111;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.d-el .gz-tl{left:-10px;top:-10px;cursor:nwse-resize}
+.d-el .gz-tr{right:-10px;top:-10px;cursor:nesw-resize}
+.d-el .gz-bl{left:-10px;bottom:-10px;cursor:nesw-resize}
+.d-el .gz-br{right:-10px;bottom:-10px;cursor:nwse-resize}
+.d-el .gz-edge{width:20px;height:20px;border-radius:5px;background:#fff;border:2px solid #111;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.d-el .gz-l{left:-10px;top:50%;transform:translateY(-50%);cursor:ew-resize}
+.d-el .gz-r{right:-10px;top:50%;transform:translateY(-50%);cursor:ew-resize}
+.d-el .gz-t{top:-10px;left:50%;transform:translateX(-50%);cursor:ns-resize}
+.d-el .gz-b{bottom:-10px;left:50%;transform:translateX(-50%);cursor:ns-resize}
+.mini-podium{display:flex;gap:6px;align-items:flex-end}
+.mini-podium .mp{padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);font-family:Montserrat;font-weight:800;font-size:11px}
+.mini-podium .mp1{padding-top:16px}
+.stage-el.join-form-el{width:min(560px,94vw)}
+.stage-el.lb-podium-el{width:min(1180px,94vw)}
 .d-el .gz-rot{left:50%;top:-34px;transform:translateX(-50%);width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #111;cursor:grab;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .d-el .gz-rot::after{content:"↻";position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:900;color:#111}
 .d-el .gz-line{position:absolute;left:50%;top:-14px;width:2px;height:14px;background:var(--amber);transform:translateX(-50%);z-index:5}
 .d-el .gz-deg{position:absolute;left:50%;top:-58px;transform:translateX(-50%);background:#111;color:#FFB020;font-size:11px;font-weight:900;padding:3px 8px;border-radius:999px;white-space:nowrap;z-index:6}
 .d-el img{object-fit:contain}
-.canvas.gz-scale .d-el{cursor:nwse-resize}.canvas.gz-rotate .d-el{cursor:grab}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:12px 16px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);font-size:12.5px;line-height:1.6;text-align:center;color:var(--muted)}
@@ -536,6 +548,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 <!-- ================= IPAD JOIN (live) ================= -->
 <section id="view-join" hidden>
   <div class="build-version version-fixed version-fixed--right" data-version-label aria-label="Build version"></div>
+  <div class="stage" id="joinStage"></div>
   <div id="joinOfflineBox">
     <div class="bigjoin">
       <h2 style="font-size:26px;font-weight:900">Join the game 📱</h2>
@@ -556,14 +569,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 <!-- ================= LEADERBOARD TV — full screen, top 3 podium ================= -->
 <section id="view-leaderboard" hidden>
   <div class="build-version version-fixed version-fixed--left" data-version-label aria-label="Build version"></div>
-  <div class="lbtv">
-    <div class="lbtv-head">
-      <div class="lbtv-kicker">🏆 Leaderboard</div>
-      <h1 class="lbtv-title">Fastest Players — All Time</h1>
-      <p class="lbtv-sub" id="lbTvStatus">Loading…</p>
-    </div>
-    <div class="lbtv-podium" id="lbTvPodium"></div>
-  </div>
+  <div class="stage full" id="lbStage"></div>
 </section>
 
 <!-- ================= ADMIN ================= -->
@@ -619,29 +625,27 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
           <button data-dt="hostGame">🎮 Host — Game screens</button>
           <button data-dt="player1">Team 1 screen</button>
           <button data-dt="player2">Team 2 screen</button>
-          <button data-dt="terms">📝 Terms text</button>
+          <button data-dt="join">📱 Join screen</button>
+          <button data-dt="leaderboard">🏆 Leaderboard TV</button>
         </div>
         <div class="designer-layout">
           <div class="canvas-col">
-            <div class="gz-bar" id="gzBar" role="group" aria-label="Gizmo mode">
-              <button type="button" data-gzmode="move" class="on">✥ Move</button>
-              <button type="button" data-gzmode="scale">⤡ Scale</button>
-              <button type="button" data-gzmode="rotate">↻ Rotate</button>
-              <span class="gz-readout" id="gzReadout">Drag an element to move it · corner handle scales (proportional) · top handle rotates</span>
-            </div>
             <div class="canvas-shell"><div class="canvas" id="designCanvas"></div></div>
-            <p class="canvas-hint">Select an element on the canvas to get its gizmo: drag the body to move, drag the amber corner handle to scale — width and height always scale together, so text and images are never stretched — and drag the round top handle to rotate. The Move / Scale / Rotate buttons above switch what dragging the element body does. Hold Shift while rotating to snap to 15°.</p>
+            <p class="canvas-hint">Tap an element to select it — a gizmo box appears around it, and the gizmo is the only way to transform: drag the element to move it, drag a corner handle to scale width and height together, drag a side handle to change width or height only (text re-wraps inside the new width — it never stretches), and drag the round handle on top to rotate. Hold Shift while rotating to snap to 15°. Tap empty canvas to deselect.</p>
           </div>
-          <aside class="props-panel" aria-label="Layers and properties">
+          <aside class="props-panel no-sel" id="propsPanel" aria-label="Layers and properties">
             <div class="props-sec">
               <h4>Layers</h4>
               <div id="elList" class="el-list"></div>
             </div>
-            <div class="props-sec">
+            <div class="props-sec props-hint-sec">
+              <p class="inspector-empty">👆 Select an object on the canvas or in Layers to see its properties.</p>
+            </div>
+            <div class="props-sec props-only-sel">
               <h4>Properties</h4>
               <div id="elInspector"></div>
             </div>
-            <div class="props-sec">
+            <div class="props-sec props-only-sel">
               <h4>Background &amp; colours</h4>
         <div class="row3">
           <div class="field"><label>Type</label><select id="bgMode"><option value="gradient">Gradient</option><option value="color">Solid colour</option><option value="image">Image</option></select></div>
@@ -659,20 +663,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
         </div>
         <div class="field"><label>Presets</label><div class="preset-row" id="presetRow"></div></div>
             </div>
-            <div class="props-sec">
-              <h4>Logo &amp; text</h4>
-        <div class="row2">
-          <div class="field"><label>Logo URL</label><input id="logoUrl" placeholder="https://…"></div>
-          <div class="field"><label>…or upload logo</label><input type="file" id="logoFile" accept="image/*"></div>
-        </div>
-        <div class="field"><label>Headline</label><input id="headlineInput" placeholder="e.g. Grand Quiz Night" maxlength="60"></div>
-        <div class="field"><label>Sub-text</label><input id="subtextInput" placeholder="e.g. Myth or Fact — fastest finger takes the points!" maxlength="90"></div>
+            <div class="props-sec props-only-sel">
+              <h4>Screen scale &amp; layout</h4>
         <div class="row2">
           <div class="field"><label>Overall screen scale — <span id="globalScaleVal"></span></label><input type="range" id="globalScale" min="25" max="300" step="5"><div class="scale-presets" id="globalScalePresets"><button type="button" data-gs="25">25%</button><button type="button" data-gs="50">50%</button><button type="button" data-gs="75">75%</button><button type="button" data-gs="100">100%</button><button type="button" data-gs="150">150%</button><button type="button" data-gs="200">200%</button><button type="button" data-gs="250">250%</button><button type="button" data-gs="300">300%</button></div></div>
           <div class="field"><label>Layout</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="resetLayoutBtn">↺ Reset this screen</button><button class="btn small" id="resetAllDesignBtn">Reset all</button></div></div>
         </div>
             </div>
-            <div class="props-sec">
+            <div class="props-sec props-only-sel">
               <h4>Timer &amp; button styles</h4>
         <div class="field"><label>Timer style (on Host screen)</label>
           <div class="seg" id="timerStyleSeg"><button data-tstyle="ring">◉ Ring</button><button data-tstyle="bar">▬ Bar</button><button data-tstyle="big">Big numbers</button><button data-tstyle="minimal">Minimal pill</button></div>
@@ -886,7 +884,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v67";
+var BUILD_VERSION="Build v68";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1037,11 +1035,19 @@ var PLAYER_ELS={logo:{label:"Logo image",x:50,y:6,s:70,show:false},headline:{lab
    together and nothing is ever stretched. */
 function withElDefaults(els){Object.keys(els).forEach(function(k){var e=els[k];if(e.r===undefined)e.r=0;if(e.fs===undefined)e.fs=100;if(e.c===undefined)e.c="";});return els;}
 withElDefaults(HOST_ELS); withElDefaults(PLAYER_ELS);
+/* v68: EVERY screen has a design — the Join screen and the Leaderboard
+   TV get their own element sets too, with the same gizmo and the same
+   options as every other screen. Nothing is Host-only. */
+var JOIN_ELS={logo:{label:"Logo image",x:50,y:12,s:100,show:false},headline:{label:"Headline text",x:50,y:24,s:100,show:false},subtext:{label:"Sub-text / tagline",x:50,y:32,s:100,show:false},form:{label:"Join form",x:50,y:60,s:100,show:true}};
+var LB_ELS={logo:{label:"Logo image",x:50,y:9,s:100,show:false},headline:{label:"Headline — Leaderboard title",x:50,y:17,s:100,show:true},status:{label:"Status line",x:50,y:26,s:100,show:true},podium:{label:"Podium — top 3",x:50,y:60,s:100,show:true}};
+withElDefaults(JOIN_ELS); withElDefaults(LB_ELS);
 var HOST_ELS_GAME=clone(HOST_ELS); if(HOST_ELS_GAME.terms)HOST_ELS_GAME.terms.show=false; /* the game screens never show the terms block — it belongs to the idle screen */
-/* v67: the terms & conditions text is editable (Terms text tab). It is
-   stored on the Host idle screen as plain lines — one bullet per line —
-   with its own text size (%) and colour. The terms box is fit-content,
-   so it grows/shrinks with the text and the chosen size by itself. */
+/* v67/v68: the terms & conditions text is editable from the inspector
+   when the Terms & conditions layer is selected — like the Headline and
+   Sub-text layers, there is no separate tab for it. It is stored on the
+   screen's design as plain lines — one bullet per line — with its own
+   text size (%) and colour. The terms box is fit-content, so it
+   grows/shrinks with the text and the chosen size by itself. */
 var DEFAULT_TERMS_PLAY="Two teams. 10 statements.\nEnter your team name to begin.\n10 seconds to answer each statement.\nDiscuss and tap MYTH or FACT.\nFastest correct answer earns 10 points.\nIncorrect or missed answers earn 0 points.\nBe the fastest team to answer correctly and win a gift!";
 var DEFAULT_TERMS_RULES="Pre-registered teams only.\n3–5 members per team.\nAny team member can operate the tablet.";
 function termsHTMLFor(d){
@@ -1050,13 +1056,15 @@ function termsHTMLFor(d){
   function col(title,txt){var lis=txt.split("\n").map(function(s){return s.trim();}).filter(function(s){return s;}).map(function(s){return "<li>"+esc(s)+"</li>";}).join("");return '<div class="terms-col"><h3>'+title+"</h3><ul>"+lis+"</ul></div>";}
   return '<div class="terms-cols">'+col("GAME PLAY",play)+col("RULES",rules)+"</div>";
 }
-var DESIGN_KEYS=["host","hostIdle","hostGame","player1","player2"];
+var DESIGN_KEYS=["host","hostIdle","hostGame","player1","player2","join","leaderboard"];
 var DEFAULT_DESIGN={
  host:{bgMode:"gradient",bg1:"#0F172A",bg2:"#312E81",bgColor:"#0F172A",bgImage:"",overlay:55,accent:"#FFB020",text:"#FFFFFF",logoUrl:"",headline:"",subtext:"",globalScale:100,termsPlay:DEFAULT_TERMS_PLAY,termsRules:DEFAULT_TERMS_RULES,termsSize:100,termsColor:"",els:clone(HOST_ELS)},
  hostIdle:{bgMode:"gradient",bg1:"#0F172A",bg2:"#312E81",bgColor:"#0F172A",bgImage:"",overlay:55,accent:"#FFB020",text:"#FFFFFF",logoUrl:"",headline:"",subtext:"",globalScale:100,termsPlay:DEFAULT_TERMS_PLAY,termsRules:DEFAULT_TERMS_RULES,termsSize:100,termsColor:"",els:clone(HOST_ELS)},
  hostGame:{bgMode:"gradient",bg1:"#0F172A",bg2:"#312E81",bgColor:"#0F172A",bgImage:"",overlay:55,accent:"#FFB020",text:"#FFFFFF",logoUrl:"",headline:"",subtext:"",globalScale:100,termsPlay:DEFAULT_TERMS_PLAY,termsRules:DEFAULT_TERMS_RULES,termsSize:100,termsColor:"",els:clone(HOST_ELS_GAME)},
  player1:{bgMode:"gradient",bg1:"#082F49",bg2:"#0C4A6E",bgColor:"#082F49",bgImage:"",overlay:55,accent:"#38BDF8",text:"#FFFFFF",logoUrl:"",headline:"",subtext:"",globalScale:100,els:clone(PLAYER_ELS)},
- player2:{bgMode:"gradient",bg1:"#431407",bg2:"#7C2D12",bgColor:"#431407",bgImage:"",overlay:55,accent:"#FB923C",text:"#FFFFFF",logoUrl:"",headline:"",subtext:"",globalScale:100,els:clone(PLAYER_ELS)}
+ player2:{bgMode:"gradient",bg1:"#431407",bg2:"#7C2D12",bgColor:"#431407",bgImage:"",overlay:55,accent:"#FB923C",text:"#FFFFFF",logoUrl:"",headline:"",subtext:"",globalScale:100,els:clone(PLAYER_ELS)},
+ join:{bgMode:"gradient",bg1:"#0F172A",bg2:"#1E3A8A",bgColor:"#0F172A",bgImage:"",overlay:55,accent:"#FFB020",text:"#FFFFFF",logoUrl:"",headline:"",subtext:"",globalScale:100,els:clone(JOIN_ELS)},
+ leaderboard:{bgMode:"gradient",bg1:"#111827",bg2:"#1F2937",bgColor:"#111827",bgImage:"",overlay:40,accent:"#FFB020",text:"#FFFFFF",logoUrl:"",headline:"",subtext:"",globalScale:100,els:clone(LB_ELS)}
 };
 function ensureDesign(){
   [design,liveDesign].forEach(function(root){
@@ -1087,8 +1095,9 @@ var PRESETS=[
 var design=clone(DEFAULT_DESIGN);      /* draft — what the Admin editor is working on */
 var liveDesign=clone(DEFAULT_DESIGN);  /* published — what Host/Player screens actually show. Draft edits reach the screens only when Admin presses Save. */
 var designTab="hostIdle", selectedEl=null, designDirty=false;
-var designerPanel="screens"; /* v67: "screens" | "terms" — the Terms text tab edits design.hostIdle's terms text */
-var gizmoMode="move"; /* v67: what dragging an element's body does — move | scale | rotate (the gizmo handles always work) */
+/* v68: no separate Terms tab — the terms text is edited in the inspector
+   on the Terms & conditions layer itself, like every other layer. */
+/* v68: no gizmo modes — the 2D gizmo is direct manipulation only: drag body = move, corner handles = scale, top handle = rotate */
 function designIsDirty(){try{return JSON.stringify(design)!==JSON.stringify(liveDesign);}catch(e){return false;}}
 
 function stageBgStyle(d){
@@ -1098,7 +1107,7 @@ function stageBgStyle(d){
   else bg="background:linear-gradient(135deg,"+d.bg1+","+d.bg2+")";
   return bg;
 }
-function elStyle(e){var fs=((e.s||100)/100)*((e.fs||100)/100);var st="left:"+e.x+"%;top:"+e.y+"%;font-size:"+fs+"em;transform:translate(-50%,-50%) rotate("+(e.r||0)+"deg);";if(e.c)st+="color:"+e.c+";";if(!e.show)st+="display:none";return st;}
+function elStyle(e){var fs=((e.s||100)/100)*((e.fs||100)/100);var st="left:"+e.x+"%;top:"+e.y+"%;font-size:"+fs+"em;transform:translate(-50%,-50%) rotate("+(e.r||0)+"deg);";if(e.w)st+="width:"+e.w+"%;max-width:100%;";if(e.h)st+="height:"+e.h+"%;display:flex;flex-direction:column;align-items:center;justify-content:center;";if(e.c)st+="color:"+e.c+";";if(!e.show)st+="display:none";return st;}
 /* v67: the Host screen has two designs — the idle screen (lobby, while
    the teams get ready, terms shown) and the game screens (during play).
    hostDesign() is the one the current phase renders from; designs saved
@@ -1151,7 +1160,7 @@ var lastHostState=null, liveMyAnswer=null, liveMyIdx=-1, roomWriteQueued=false;
 /* Per-screen publish stamps — a screen only accepts a design whose
    stamp for that screen is at least as new as the one it already has,
    so publishing one screen can never roll another screen back. */
-var designScreenTs={host:0,hostIdle:0,hostGame:0,player1:0,player2:0};
+var designScreenTs={}; DESIGN_KEYS.forEach(function(k){designScreenTs[k]=0;});
 /* ================= v60: THE DESIGN LIVES IN ITS OWN NODE =================
    The screen designs no longer ride inside rooms/<code>. They live at
    designs/<code> in the same Realtime Database, keyed by room code:
@@ -3343,6 +3352,36 @@ function renderJoinDocks(){
   }
 }
 
+/* ================= JOIN STAGE (v68) =================
+   The Join screen is a designed stage like every other screen: its
+   background, logo, headline and sub-text come from liveDesign.join,
+   and the join form card sits in the “form” element. The form itself
+   (#joinOfflineBox, and the “You're in” note) is a PERSISTENT node —
+   renderJoinStage MOVES it into the form element's slot, never
+   recreates it, so typed room codes and names survive every rebuild
+   (the v22 dock rule). The stage rebuilds only when the published
+   Join design actually changes — the signature check sees to that. */
+var joinStageSig="";
+function renderJoinStage(){
+  var stage=$("joinStage"); if(!stage)return;
+  ensureDesign();
+  var d=liveDesign.join; if(!d||!d.els)return;
+  var sig=JSON.stringify(d);
+  if(sig===joinStageSig)return;
+  joinStageSig=sig;
+  var h='<div class="stage-bg" style="'+stageBgStyle(d)+'"></div><div class="stage-shade" style="opacity:'+(d.overlay/100)+'"></div>';
+  h+=brandingHTML(d);
+  if(d.els.form&&d.els.form.show)h+='<div class="stage-el join-form-el" style="'+elStyle(d.els.form)+'"><div id="joinFormWrap" style="transform:scale('+(d.els.form.s/100)+')"></div></div>';
+  stage.innerHTML=h;
+  applyAccent(stage,d); stage.style.zoom=((d.globalScale||100)/100);
+  var wrap=$("joinFormWrap");
+  var box=$("joinOfflineBox"), note=$("livePlayerNote");
+  if(wrap){ if(box)wrap.appendChild(box); if(note)wrap.appendChild(note); }
+  else{ /* the form layer is hidden in the design — keep the form reachable in the plain view, as before */
+    var sec=$("view-join"); if(sec){ if(box)sec.appendChild(box); if(note)sec.appendChild(note); }
+  }
+}
+
 /* ================= PLAYER STAGES ================= */
 function playerStageHTML(i){
   ensureDesign();
@@ -3446,6 +3485,8 @@ function render(){
   var hs=$("hostStage"); hs.innerHTML=hostStageHTML(); applyAccent(hs,hostDesign()); hs.style.zoom=((hostDesign().globalScale||100)/100);
   var s1=$("p1Stage"); s1.innerHTML=playerStageHTML(0); applyAccent(s1,liveDesign.player1); s1.style.zoom=((liveDesign.player1.globalScale||100)/100);
   var s2=$("p2Stage"); s2.innerHTML=playerStageHTML(1); applyAccent(s2,liveDesign.player2); s2.style.zoom=((liveDesign.player2.globalScale||100)/100);
+  renderJoinStage(); /* sig-guarded: rebuilds only when the Join design changed, and never recreates the form inputs */
+  if(!$("view-leaderboard").hidden)renderLeaderboardTV();
   if(focusId){var nf=$(focusId);if(nf){nf.focus();try{if(focusPos!==null&&focusPos!==undefined)nf.setSelectionRange(focusPos,focusPos);}catch(e){}}}
   renderJoinDocks(); /* rebuilds a dock only when its mode changed — typing is never disturbed */
   renderAdmin();
@@ -3929,8 +3970,8 @@ function renderAdmin(){
 function miniElHTML(screen,key,e){
   var sample="", d=design[screen];
   var isHost=screen==="host"||screen==="hostIdle"||screen==="hostGame";
-  if(key==="logo")sample=d.logoUrl?'<img class="mini-logo" src="'+esc(d.logoUrl)+'" alt="Logo preview">':'<span class="mini-badge">🖼 LOGO — add in Logo &amp; text →</span>';
-  else if(key==="headline")sample='<div class="mini-headline" style="'+(e.c?('color:'+e.c+';'):'')+'font-size:'+((e.fs||100)/100)+'em">'+esc(d.headline||"Headline text")+'</div>';
+  if(key==="logo")sample=d.logoUrl?'<img class="mini-logo" src="'+esc(d.logoUrl)+'" alt="Logo preview">':'<span class="mini-badge">🖼 LOGO — select this layer to add one</span>';
+  else if(key==="headline")sample='<div class="mini-headline" style="'+(e.c?('color:'+e.c+';'):'')+'font-size:'+((e.fs||100)/100)+'em">'+esc(d.headline||(screen==="leaderboard"?"Fastest Players — All Time":"Headline text"))+'</div>';
   else if(key==="subtext")sample='<div class="mini-subtext" style="'+(e.c?('color:'+e.c+';'):'')+'font-size:'+((e.fs||100)/100)+'em">'+esc(d.subtext||"Sub-text / tagline")+'</div>';
   else if(isHost){
     if(key==="badge")sample='<span class="mini-badge">● LIVE · Q1</span>';
@@ -3943,6 +3984,11 @@ function miniElHTML(screen,key,e){
     else if(key==="question")sample='<div class="mini-q">'+esc((getQ()&&state.phase!=="lobby"?getQ().text:"Your question appears here"))+'</div>';
     else if(key==="terms"){var tp=(d.termsPlay||DEFAULT_TERMS_PLAY).split("\n")[0];var tr=(d.termsRules||DEFAULT_TERMS_RULES).split("\n")[0];sample='<div class="mini-terms" style="font-size:'+(((d.termsSize||100)/100)*10.5)+'px;'+(d.termsColor?('color:'+d.termsColor+';'):'')+'"><b>GAME PLAY</b> — '+esc(tp)+'…<br><b>RULES</b> — '+esc(tr)+'…</div>';}
     else sample='<div class="mini-score"><small>'+esc(state.players[key==="score1"?0:1].name)+'</small><b>'+state.players[key==="score1"?0:1].score+'</b></div>';
+  } else if(screen==="join"){
+    sample='<div class="mini-score"><small>JOIN FORM</small><b style="font-size:15px">📱 Join the game</b></div>';
+  } else if(screen==="leaderboard"){
+    if(key==="status")sample='<span class="mini-badge">All-time · ranked by fastest average correct-answer time</span>';
+    else sample='<div class="mini-podium"><span class="mp">🥈 2nd</span><span class="mp mp1">🥇 1st</span><span class="mp">🥉 3rd</span></div>';
   } else {
     var idx=screen==="player1"?0:1;
     if(key==="header")sample='<div class="mini-score"><small>'+esc(state.players[idx].name)+' · Player '+(idx+1)+'</small><b>'+state.players[idx].score+' pts</b></div>';
@@ -3950,22 +3996,30 @@ function miniElHTML(screen,key,e){
     else sample='<span class="mini-badge">Status message</span>';
   }
   var gs=((d.globalScale||100)/100)*(e.s/100);
-  var gizmo=selectedEl===key?'<div class="gz-deg">'+Math.round(e.r||0)+'°</div><div class="gz-line"></div><div class="gz gz-rot" data-gz="rotate" title="Drag to rotate"></div><div class="gz gz-scl" data-gz="scale" title="Drag to scale — proportional, never stretched"></div>':"";
-  return '<div class="d-el '+(selectedEl===key?"sel":"")+'" data-el="'+key+'" data-s="'+e.s+'" style="left:'+e.x+'%;top:'+e.y+'%;transform:translate(-50%,-50%) scale('+gs+') rotate('+(e.r||0)+'deg)">'+sample+'<div style="font-size:9px;font-weight:800;letter-spacing:.08em;margin-top:4px;color:#FFB020;text-transform:uppercase">'+esc(e.label)+'</div>'+gizmo+'</div>';
+  var gizmo=selectedEl===key?'<div class="gz-deg">'+Math.round(e.r||0)+'°</div><div class="gz-line"></div><div class="gz gz-rot" data-gz="rotate" title="Drag to rotate"></div><div class="gz gz-scl gz-tl" data-gz="scale" title="Drag to scale — both axes together"></div><div class="gz gz-scl gz-tr" data-gz="scale" title="Drag to scale — both axes together"></div><div class="gz gz-scl gz-bl" data-gz="scale" title="Drag to scale — both axes together"></div><div class="gz gz-scl gz-br" data-gz="scale" title="Drag to scale — both axes together"></div><div class="gz gz-edge gz-l" data-gz="scaleX" title="Drag to change width only"></div><div class="gz gz-edge gz-r" data-gz="scaleX" title="Drag to change width only"></div><div class="gz gz-edge gz-t" data-gz="scaleY" title="Drag to change height only"></div><div class="gz gz-edge gz-b" data-gz="scaleY" title="Drag to change height only"></div>':"";
+  var boxCss="";
+  if(e.w)boxCss+="width:"+e.w+"%;white-space:normal;";
+  if(e.h)boxCss+="height:"+e.h+"%;display:flex;flex-direction:column;align-items:center;justify-content:center;";
+  return '<div class="d-el '+(selectedEl===key?"sel":"")+'" data-el="'+key+'" data-s="'+e.s+'" style="left:'+e.x+'%;top:'+e.y+'%;'+boxCss+'transform:translate(-50%,-50%) scale('+gs+') rotate('+(e.r||0)+'deg)">'+sample+'<div style="font-size:9px;font-weight:800;letter-spacing:.08em;margin-top:4px;color:#FFB020;text-transform:uppercase">'+esc(e.label)+'</div>'+gizmo+'</div>';
 }
 function paintCanvasEl(el,e){
   var gs=((design[designTab].globalScale||100)/100)*(e.s/100);
   el.style.left=e.x+"%"; el.style.top=e.y+"%";
   el.style.transform="translate(-50%,-50%) scale("+gs+") rotate("+(e.r||0)+"deg)";
+  el.style.width=e.w?e.w+"%":"";
+  el.style.whiteSpace=e.w?"normal":"";
+  el.style.height=e.h?e.h+"%":"";
+  el.style.display=e.h?"flex":"";
+  el.style.flexDirection=e.h?"column":"";
+  el.style.alignItems=e.h?"center":"";
+  el.style.justifyContent=e.h?"center":"";
   el.setAttribute("data-s",e.s);
   var deg=el.querySelector(".gz-deg"); if(deg)deg.textContent=Math.round(e.r||0)+"°";
-  var ro=$("gzReadout"); if(ro)ro.textContent=e.label+" — "+Math.round(e.x)+"% , "+Math.round(e.y)+"% · size "+e.s+"% · rotation "+Math.round(e.r||0)+"°";
 }
 var EYE_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>';
 var EYE_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.6 10.6 0 0 1 12 19c-6.5 0-10-7-10-7a17.6 17.6 0 0 1 4.06-4.94M9.9 4.24A9.5 9.5 0 0 1 12 5c6.5 0 10 7 10 7a17.7 17.7 0 0 1-2.16 3.19M14.12 14.12A3 3 0 1 1 9.88 9.88"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
 function selectEl(key){
   selectedEl=key;
-  if(designerPanel==="terms"&&key!=="terms"){designerPanel="screens";syncDesignTabs();}
   var cv=$("designCanvas");
   if(cv)cv.querySelectorAll(".d-el").forEach(function(x){x.classList.toggle("sel",x.getAttribute("data-el")===selectedEl);});
   renderElList(); renderInspector();
@@ -3984,7 +4038,7 @@ function renderElList(){
 }
 function renderDesigner(){
   var d=design[designTab], cv=$("designCanvas");
-  cv.className="canvas"+((designTab==="player1"||designTab==="player2")?" portrait":"")+(" gz-"+gizmoMode);
+  cv.className="canvas"+((designTab==="player1"||designTab==="player2")?" portrait":"");
   cv.style.color=d.text; cv.style.setProperty("--amber",d.accent);
   var h='<div class="canvas-bg" style="'+stageBgStyle(d)+'"></div><div class="canvas-shade" style="opacity:'+(d.overlay/100)+'"></div>';
   /* Hidden layers are NOT drawn on the designer canvas at all — like Figma/Photoshop with the eye off. They stay listed in the Layers panel on the right, where the eye brings them back. */
@@ -3998,100 +4052,67 @@ function renderDesigner(){
   $("bgOverlay").value=d.overlay; $("overlayVal").textContent=d.overlay+"%";
   $("accentCol").value=d.accent; $("textCol").value=d.text;
   ensureDesign();
-  if(document.activeElement!==$("logoUrl"))$("logoUrl").value=d.logoUrl&&d.logoUrl.indexOf("data:")===0?"(uploaded logo)":(d.logoUrl||"");
-  if(document.activeElement!==$("headlineInput"))$("headlineInput").value=d.headline||"";
-  if(document.activeElement!==$("subtextInput"))$("subtextInput").value=d.subtext||"";
   $("globalScale").value=d.globalScale||100; $("globalScaleVal").textContent=(d.globalScale||100)+"%"; document.querySelectorAll("#globalScalePresets [data-gs]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-gs")===(d.globalScale||100));});
   var ps=$("publishStatus"); if(ps){var dirty=designIsDirty();ps.textContent=dirty?"● Draft — tap Go Live to publish":"✓ Live";ps.style.color=dirty?"var(--amber)":"#4ADE80";}
   $("presetRow").innerHTML=PRESETS.map(function(p,i){return '<button class="preset" title="'+p.name+'" data-preset="'+i+'" style="background:linear-gradient(135deg,'+p.bg1+','+p.bg2+')"></button>';}).join("");
   document.querySelectorAll("[data-preset]").forEach(function(b){b.addEventListener("click",function(){var p=PRESETS[+b.getAttribute("data-preset")];var dd=design[designTab];dd.bg1=p.bg1;dd.bg2=p.bg2;dd.bgColor=p.bg1;if(dd.bgMode==="color")dd.bgMode="gradient";designChanged();toast(p.name+" background applied to "+designTabLabel());});});
   renderInspector();
 }
-function designTabLabel(){return designTab==="hostIdle"?"Host — Idle screen":designTab==="hostGame"?"Host — Game screens":designTab==="host"?"Host screen":designTab==="player1"?"Team 1 screen":"Team 2 screen"}
-function renderTermsEditor(box){
-  /* v67: the Terms text tab — edit the GAME PLAY / RULES text anytime.
-     Stored on the Host idle screen; the terms box is fit-content, so it
-     resizes to fit the text and the chosen text size automatically. */
-  var d=design.hostIdle; if(!d){box.innerHTML="";return;}
-  var ae=document.activeElement;
-  if(ae&&(ae.id==="termsPlayTa"||ae.id==="termsRulesTa"||ae.id==="termsColor")){ /* never rebuild the editor under the user's fingers — retry once they pause/leave the field */
-    clearTimeout(window.__termsRetry); window.__termsRetry=setTimeout(function(){try{renderDesigner();}catch(e){}},700); return;
-  }
-  if(d.termsSize===undefined)d.termsSize=100;
-  box.innerHTML='<div style="margin-bottom:10px"><b style="font-family:Montserrat;font-size:15px">Terms &amp; conditions — Host idle screen</b>'
-   +'<p style="font-size:12.5px;color:var(--muted);line-height:1.5;margin:6px 0 0">Shown on the Host screen while the teams are getting ready. One line = one bullet. The box on screen grows or shrinks to fit the text and the text size by itself — it is never stretched.</p></div>'
-   +'<div class="field"><label>GAME PLAY — one line per bullet</label><textarea id="termsPlayTa" rows="7">'+esc(d.termsPlay||DEFAULT_TERMS_PLAY)+'</textarea></div>'
-   +'<div class="field"><label>RULES — one line per bullet</label><textarea id="termsRulesTa" rows="4">'+esc(d.termsRules||DEFAULT_TERMS_RULES)+'</textarea></div>'
-   +'<div class="field"><label>Text size — <span id="termsSizeVal">'+(d.termsSize||100)+'%</span></label><input type="range" id="termsSize" min="50" max="250" step="5" value="'+(d.termsSize||100)+'"><div class="scale-presets" id="termsSizePresets"><button type="button" data-ts="50">50%</button><button type="button" data-ts="75">75%</button><button type="button" data-ts="100">100%</button><button type="button" data-ts="125">125%</button><button type="button" data-ts="150">150%</button><button type="button" data-ts="200">200%</button><button type="button" data-ts="250">250%</button></div></div>'
-   +'<div class="field"><label>Text colour</label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="termsColor" value="'+(d.termsColor||d.text||"#FFFFFF")+'" style="flex:1"><button type="button" class="btn small" id="termsColorClear">Use screen colour</button></div><p style="font-size:12px;color:var(--muted);margin:6px 0 0">'+(d.termsColor?("Custom colour "+esc(d.termsColor)):"Using the screen's text colour")+'</p></div>'
-   +'<div class="field"><label>Terms box on the idle screen</label><button type="button" class="btn small" id="termsBoxBtn" style="width:100%">Move / scale / rotate the terms box →</button><p style="font-size:12px;color:var(--muted);margin:6px 0 0">Position, proportional size and rotation live on the Terms &amp; conditions layer of the Host — Idle screen.</p></div>';
-  $("termsPlayTa").addEventListener("input",function(ev){d.termsPlay=ev.target.value;if(d.els.terms)d.els.terms.show=true;designChangedSoft();});
-  $("termsRulesTa").addEventListener("input",function(ev){d.termsRules=ev.target.value;if(d.els.terms)d.els.terms.show=true;designChangedSoft();});
-  $("termsSize").addEventListener("input",function(ev){d.termsSize=+ev.target.value;$("termsSizeVal").textContent=d.termsSize+"%";markTermsPresets();designChangedSoft();});
-  function markTermsPresets(){document.querySelectorAll("#termsSizePresets [data-ts]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-ts")===(d.termsSize||100));});}
-  document.querySelectorAll("#termsSizePresets [data-ts]").forEach(function(b){b.addEventListener("click",function(){d.termsSize=+b.getAttribute("data-ts");$("termsSize").value=d.termsSize;$("termsSizeVal").textContent=d.termsSize+"%";markTermsPresets();designChangedSoft();});});
-  markTermsPresets();
-  $("termsColor").addEventListener("input",function(ev){d.termsColor=ev.target.value;designChangedSoft();});
-  $("termsColorClear").addEventListener("click",function(){d.termsColor="";designChanged();toast("Terms text uses the screen's text colour");});
-  $("termsBoxBtn").addEventListener("click",function(){designerPanel="screens";designTab="hostIdle";selectedEl="terms";syncDesignTabs();designChanged();});
-}
+function designTabLabel(){return designTab==="hostIdle"?"Host — Idle screen":designTab==="hostGame"?"Host — Game screens":designTab==="host"?"Host screen":designTab==="player1"?"Team 1 screen":designTab==="player2"?"Team 2 screen":designTab==="join"?"Join screen":"Leaderboard TV"}
 function renderInspector(){
   var box=$("elInspector"), d=design[designTab];
-  if(designerPanel==="terms"){renderTermsEditor(box);return;}
-  if(!selectedEl||!d.els[selectedEl]){box.innerHTML='<p class="inspector-empty">No layer selected. Tap an element on the canvas or in Layers — it gets a gizmo with move, scale and rotate handles.</p>';return;}
+  /* v68: the properties panel is shown ONLY while an object is selected.
+     Nothing selected = clean designer: canvas + Layers + a short hint. */
+  var pp=$("propsPanel");
+  if(pp){var hasSel=!!(selectedEl&&d&&d.els&&d.els[selectedEl]);pp.classList.toggle("no-sel",!hasSel);}
+  if(!selectedEl||!d.els[selectedEl]){box.innerHTML='<p class="inspector-empty">Select an object to see its properties.</p>';return;}
+  /* Never rebuild the inspector under the user's fingers while they are
+     typing in the terms text boxes — the soft re-render retries once
+     they pause/leave the field. */
+  var ae=document.activeElement;
+  if(ae&&(ae.id==="elTermsPlay"||ae.id==="elTermsRules")){
+    clearTimeout(window.__termsInspRetry); window.__termsInspRetry=setTimeout(function(){try{renderInspector();}catch(err){}},700); return;
+  }
   var e=d.els[selectedEl];
   if(e.r===undefined)e.r=0; if(e.fs===undefined)e.fs=100; if(e.c===undefined)e.c="";
+  /* v68: the Terms & conditions layer is a normal layer — its GAME PLAY /
+     RULES text is edited here, on the selected layer itself, and the
+     Text size / Text colour controls below drive the terms box's own
+     size (d.termsSize) and colour (d.termsColor). No separate tab. */
+  var isTerms=selectedEl==="terms";
+  if(isTerms){if(d.termsSize===undefined)d.termsSize=100; if(d.termsColor===undefined)d.termsColor="";}
+  var fsVal=isTerms?(d.termsSize||100):(e.fs||100);
+  var cVal=isTerms?(d.termsColor||""):(e.c||"");
   box.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="font-family:Montserrat;font-size:15px;flex:1;min-width:0">'+esc(e.label)+'</b>'
    +'<button type="button" class="eye-toggle '+(e.show?"":"off")+'" id="elVisToggle" role="switch" aria-checked="'+(e.show?"true":"false")+'" aria-label="Toggle layer visibility" title="'+(e.show?"Hide layer":"Show layer")+'">'+(e.show?EYE_ON:EYE_OFF)+'</button>'
    +'<span style="font-size:12px;font-weight:800;color:var(--muted)">'+(e.show?"Visible":"Hidden")+'</span></div>'
    +(e.show?"":'<p style="font-size:12.5px;color:var(--muted);line-height:1.5;margin:0 0 10px">Hidden layer.</p>')
-   +'<div class="field"><label>Gizmo mode</label><div class="seg" id="inspGizmoSeg"><button type="button" data-gm="move">✥ Move</button><button type="button" data-gm="scale">⤡ Scale</button><button type="button" data-gm="rotate">↻ Rotate</button></div></div>'
-   +'<div class="field"><label>Position X — <span id="elXVal">'+Math.round(e.x)+'%</span></label><input type="range" id="elX" min="4" max="96" value="'+e.x+'"></div>'
-   +'<div class="field"><label>Position Y — <span id="elYVal">'+Math.round(e.y)+'%</span></label><input type="range" id="elY" min="5" max="95" value="'+e.y+'"></div>'
-   +'<div class="field"><label>Size — proportional, never stretched — <span id="elSVal">'+e.s+'%</span></label><input type="range" id="elS" min="10" max="400" step="5" value="'+e.s+'"><div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="number" id="elSNum" min="10" max="400" step="5" value="'+e.s+'" aria-label="Scale percent" style="width:92px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-weight:700"><span style="font-size:12.5px;color:var(--muted)">%</span></div><p style="font-size:12px;color:var(--muted);margin:6px 0 0">Width and height scale together with the aspect ratio locked — text and images keep their shape at every size.</p><div class="scale-presets" id="elSPresets"><button type="button" data-es="10">10%</button><button type="button" data-es="25">25%</button><button type="button" data-es="50">50%</button><button type="button" data-es="75">75%</button><button type="button" data-es="100">100%</button><button type="button" data-es="150">150%</button><button type="button" data-es="200">200%</button><button type="button" data-es="300">300%</button><button type="button" data-es="400">400%</button></div></div>'
-   +'<div class="field"><label>Rotation — <span id="elRVal">'+Math.round(e.r||0)+'°</span></label><input type="range" id="elR" min="-180" max="180" step="1" value="'+(e.r||0)+'"><div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="number" id="elRNum" min="-180" max="180" step="1" value="'+Math.round(e.r||0)+'" aria-label="Rotation degrees" style="width:92px;padding:9px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-weight:700"><span style="font-size:12.5px;color:var(--muted)">°</span><button type="button" class="btn small" id="elRReset">Reset 0°</button></div><div class="scale-presets" id="elRPresets"><button type="button" data-er="-90">−90°</button><button type="button" data-er="-45">−45°</button><button type="button" data-er="0">0°</button><button type="button" data-er="45">45°</button><button type="button" data-er="90">90°</button><button type="button" data-er="180">180°</button></div></div>'
-   +'<div class="field"><label>Text size — <span id="elFsVal">'+(e.fs||100)+'%</span></label><input type="range" id="elFs" min="40" max="250" step="5" value="'+(e.fs||100)+'"><div class="scale-presets" id="elFsPresets"><button type="button" data-efs="50">50%</button><button type="button" data-efs="75">75%</button><button type="button" data-efs="100">100%</button><button type="button" data-efs="150">150%</button><button type="button" data-efs="200">200%</button><button type="button" data-efs="250">250%</button></div></div>'
-   +'<div class="field"><label>Text colour</label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="elC" value="'+(e.c||d.text||"#FFFFFF")+'" style="flex:1"><button type="button" class="btn small" id="elCClear">Use screen colour</button></div><p style="font-size:12px;color:var(--muted);margin:6px 0 0">'+(e.c?("Custom colour "+esc(e.c)):"Using the screen's text colour")+'</p></div>'
-   +(selectedEl==="terms"&&(designTab==="hostIdle"||designTab==="host")?'<div class="field"><label>Terms text</label><button type="button" class="btn small" id="elTermsEdit" style="width:100%">📝 Edit the terms text (Terms text tab) →</button></div>':"");
-  function markGizmoSeg(){document.querySelectorAll("#inspGizmoSeg [data-gm]").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-gm")===gizmoMode);});document.querySelectorAll("#gzBar [data-gzmode]").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-gzmode")===gizmoMode);});}
-  document.querySelectorAll("#inspGizmoSeg [data-gm]").forEach(function(b){b.addEventListener("click",function(){setGizmoMode(b.getAttribute("data-gm"));});});
-  markGizmoSeg();
-  $("elX").addEventListener("input",function(ev){e.x=+ev.target.value;syncCanvasEl();});
-  $("elY").addEventListener("input",function(ev){e.y=+ev.target.value;syncCanvasEl();});
-  $("elS").addEventListener("input",function(ev){e.s=+ev.target.value;var n=$("elSNum");if(n)n.value=e.s;syncCanvasEl();markElSPresets();});
-  var elSNumEl=$("elSNum"); if(elSNumEl)elSNumEl.addEventListener("input",function(ev){var v=Math.max(10,Math.min(400,Math.round(Number(ev.target.value)||100)));e.s=v;var s=$("elS");if(s)s.value=v;syncCanvasEl();markElSPresets();});
-  function markElSPresets(){document.querySelectorAll("#elSPresets [data-es]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-es")===e.s);});}
-  document.querySelectorAll("#elSPresets [data-es]").forEach(function(b){b.addEventListener("click",function(){e.s=+b.getAttribute("data-es");var s=$("elS");if(s)s.value=e.s;var n=$("elSNum");if(n)n.value=e.s;syncCanvasEl();markElSPresets();});});
-  markElSPresets();
-  function setRot(v){v=Math.max(-180,Math.min(180,Math.round(v)));e.r=v;var s=$("elR");if(s)s.value=v;var n=$("elRNum");if(n)n.value=v;var lv=$("elRVal");if(lv)lv.textContent=v+"°";markRPresets();syncCanvasEl();}
-  $("elR").addEventListener("input",function(ev){setRot(+ev.target.value);});
-  var elRNumEl=$("elRNum"); if(elRNumEl)elRNumEl.addEventListener("input",function(ev){var v=Number(ev.target.value);if(!isNaN(v))setRot(v);});
-  $("elRReset").addEventListener("click",function(){setRot(0);});
-  function markRPresets(){document.querySelectorAll("#elRPresets [data-er]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-er")===(e.r||0));});}
-  document.querySelectorAll("#elRPresets [data-er]").forEach(function(b){b.addEventListener("click",function(){setRot(+b.getAttribute("data-er"));});});
-  markRPresets();
-  $("elFs").addEventListener("input",function(ev){e.fs=+ev.target.value;var lv=$("elFsVal");if(lv)lv.textContent=e.fs+"%";markFsPresets();designChangedSoft();});
-  function markFsPresets(){document.querySelectorAll("#elFsPresets [data-efs]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-efs")===(e.fs||100));});}
-  document.querySelectorAll("#elFsPresets [data-efs]").forEach(function(b){b.addEventListener("click",function(){e.fs=+b.getAttribute("data-efs");var s=$("elFs");if(s)s.value=e.fs;var lv=$("elFsVal");if(lv)lv.textContent=e.fs+"%";markFsPresets();designChangedSoft();});});
+   +'<p style="font-size:12.5px;color:var(--muted);line-height:1.55;margin:0 0 12px">Move, scale and rotate happen on the canvas only — drag the element, its side handles (width or height only), its corner handles (both together), or the round handle on top.</p>'
+   +(selectedEl==="logo"?'<div class="field"><label>Logo image — this layer</label><input id="elLogoUrl" placeholder="https://…" value="'+esc(d.logoUrl&&d.logoUrl.indexOf("data:")===0?"(uploaded logo)":(d.logoUrl||""))+'"><div style="margin-top:8px"><input type="file" id="elLogoFile" accept="image/*" aria-label="Upload logo"></div></div>':"")
+   +(selectedEl==="headline"?'<div class="field"><label>Headline text — this layer</label><input id="elHeadlineText" maxlength="60" placeholder="e.g. Grand Quiz Night" value="'+esc(d.headline||"")+'"></div>':"")
+   +(selectedEl==="subtext"?'<div class="field"><label>Sub-text — this layer</label><input id="elSubtextText" maxlength="90" placeholder="e.g. Myth or Fact — fastest finger takes the points!" value="'+esc(d.subtext||"")+'"></div>':"")
+   +(isTerms?'<div class="field"><label>GAME PLAY — one line per bullet</label><textarea id="elTermsPlay" rows="7">'+esc(d.termsPlay||DEFAULT_TERMS_PLAY)+'</textarea></div>'
+   +'<div class="field"><label>RULES — one line per bullet</label><textarea id="elTermsRules" rows="4">'+esc(d.termsRules||DEFAULT_TERMS_RULES)+'</textarea><p style="font-size:12px;color:var(--muted);margin:6px 0 0">Shown on the Host screen while the teams are getting ready. The box on screen grows or shrinks to fit the text and the text size by itself — it is never stretched.</p></div>':"")
+   +'<div class="field"><label>Text size — <span id="elFsVal">'+fsVal+'%</span></label><input type="range" id="elFs" min="40" max="250" step="5" value="'+fsVal+'"><div class="scale-presets" id="elFsPresets"><button type="button" data-efs="50">50%</button><button type="button" data-efs="75">75%</button><button type="button" data-efs="100">100%</button><button type="button" data-efs="150">150%</button><button type="button" data-efs="200">200%</button><button type="button" data-efs="250">250%</button></div></div>'
+   +'<div class="field"><label>Text colour</label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="elC" value="'+(cVal||d.text||"#FFFFFF")+'" style="flex:1"><button type="button" class="btn small" id="elCClear">Use screen colour</button></div><p style="font-size:12px;color:var(--muted);margin:6px 0 0">'+(cVal?("Custom colour "+esc(cVal)):"Using the screen's text colour")+'</p></div>';
+  /* v68: the Headline, Sub-text, Terms and Logo are normal layers — their
+     content is edited here, on the selected layer itself, exactly like
+     every other layer's properties. There is no separate section. */
+  var lu=$("elLogoUrl"); if(lu)lu.addEventListener("change",function(ev){var v=ev.target.value.trim();if(v&&v!=="(uploaded logo)"){d.logoUrl=v;e.show=true;designChanged();toast("Logo set on "+designTabLabel()+" — move & scale it on the canvas");}});
+  var lf=$("elLogoFile"); if(lf)lf.addEventListener("change",function(ev){var f=ev.target.files&&ev.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){d.logoUrl=String(r.result);e.show=true;designChanged();toast("Logo uploaded for "+designTabLabel());};r.readAsDataURL(f);});
+  var ht=$("elHeadlineText"); if(ht)ht.addEventListener("change",function(ev){d.headline=ev.target.value.trim();if(d.headline)e.show=true;designChanged();});
+  var stx=$("elSubtextText"); if(stx)stx.addEventListener("change",function(ev){d.subtext=ev.target.value.trim();if(d.subtext)e.show=true;designChanged();});
+  var tp=$("elTermsPlay"); if(tp)tp.addEventListener("input",function(ev){d.termsPlay=ev.target.value;e.show=true;designChangedSoft();});
+  var tr=$("elTermsRules"); if(tr)tr.addEventListener("input",function(ev){d.termsRules=ev.target.value;e.show=true;designChangedSoft();});
+  function getFs(){return isTerms?(d.termsSize||100):(e.fs||100);}
+  function setFs(v){if(isTerms)d.termsSize=v;else e.fs=v;}
+  $("elFs").addEventListener("input",function(ev){setFs(+ev.target.value);var lv=$("elFsVal");if(lv)lv.textContent=getFs()+"%";markFsPresets();designChangedSoft();});
+  function markFsPresets(){document.querySelectorAll("#elFsPresets [data-efs]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-efs")===getFs());});}
+  document.querySelectorAll("#elFsPresets [data-efs]").forEach(function(b){b.addEventListener("click",function(){setFs(+b.getAttribute("data-efs"));var s=$("elFs");if(s)s.value=getFs();var lv=$("elFsVal");if(lv)lv.textContent=getFs()+"%";markFsPresets();designChangedSoft();});});
   markFsPresets();
-  $("elC").addEventListener("input",function(ev){e.c=ev.target.value;designChangedSoft();});
-  $("elCClear").addEventListener("click",function(){e.c="";designChanged();toast(e.label+" uses the screen's text colour");});
-  var te=$("elTermsEdit"); if(te)te.addEventListener("click",function(){designerPanel="terms";designTab="hostIdle";selectedEl="terms";syncDesignTabs();renderDesigner();});
+  $("elC").addEventListener("input",function(ev){if(isTerms)d.termsColor=ev.target.value;else e.c=ev.target.value;designChangedSoft();});
+  $("elCClear").addEventListener("click",function(){if(isTerms)d.termsColor="";else e.c="";designChanged();toast(e.label+" uses the screen's text colour");});
   $("elVisToggle").addEventListener("click",function(){e.show=!e.show;designChanged();});
-  function syncCanvasEl(){
-    var el=$("designCanvas").querySelector('[data-el="'+selectedEl+'"]');
-    if(el)paintCanvasEl(el,e);
-    var lx=$("elXVal"),ly=$("elYVal"),ls=$("elSVal");
-    if(lx)lx.textContent=Math.round(e.x)+"%"; if(ly)ly.textContent=Math.round(e.y)+"%"; if(ls)ls.textContent=e.s+"%";
-    queueDesignRender();
-  }
-}
-function setGizmoMode(m){
-  gizmoMode=m;
-  document.querySelectorAll("#gzBar [data-gzmode]").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-gzmode")===m);});
-  document.querySelectorAll("#inspGizmoSeg [data-gm]").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-gm")===m);});
-  var cv=$("designCanvas"); if(cv){cv.classList.remove("gz-move","gz-scale","gz-rotate");cv.classList.add("gz-"+m);}
-  var ro=$("gzReadout"); if(ro)ro.textContent=m==="move"?"Move mode — drag an element to move it":m==="scale"?"Scale mode — drag an element to scale it (proportional)":"Rotate mode — drag an element to rotate it";
 }
 var designRenderTimer=null;
 function queueDesignRender(){if(designRenderTimer)clearTimeout(designRenderTimer);designRenderTimer=setTimeout(function(){render();queueRoomWrite();},350);}
@@ -4104,20 +4125,36 @@ function attachDrag(el,cv){
     ev.preventDefault();
     var rect=cv.getBoundingClientRect();
     var cx=rect.left+(e.x/100)*rect.width, cy=rect.top+(e.y/100)*rect.height;
-    /* v67 gizmo: the corner handle always scales, the top round handle
-       always rotates, and dragging the body does what the Move / Scale /
-       Rotate mode says. Scaling is distance-from-centre based — ONE
-       factor for width and height together, so the element's aspect
-       ratio is locked and it can never be stretched. */
+    /* v68 2D gizmo — direct manipulation only, no modes, no buttons:
+       drag the body to move, the round top handle rotates, the corner
+       handles scale BOTH axes together (and the text size with them),
+       and the edge handles scale ONE axis only — left/right change the
+       box width (e.w, % of canvas width), top/bottom change the box
+       height (e.h, % of canvas height). Per-axis scaling changes the
+       real layout box, never a non-uniform transform, so text reflows
+       and re-wraps inside the new width instead of stretching glyphs,
+       and the font size stays put. Axis drags project the pointer onto
+       the element's own rotated axes, so they stay correct when the
+       element is rotated. */
     var gzEl=ev.target&&ev.target.closest?ev.target.closest("[data-gz]"):null;
-    var mode=gzEl?gzEl.getAttribute("data-gz"):(gizmoMode||"move");
+    var mode=gzEl?gzEl.getAttribute("data-gz"):"move";
     var startDist=Math.max(1,Math.hypot(ev.clientX-cx,ev.clientY-cy));
     var startAng=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI;
     var ss=e.s, sr=e.r||0;
+    var gsF=((design[designTab].globalScale||100)/100)*(ss/100);
+    var rad=sr*Math.PI/180, cosR=Math.cos(rad), sinR=Math.sin(rad);
     function move(me){
       if(mode==="scale"){
         var dist=Math.max(1,Math.hypot(me.clientX-cx,me.clientY-cy));
         e.s=Math.max(10,Math.min(400,Math.round(ss*(dist/startDist)/5)*5));
+      } else if(mode==="scaleX"){
+        var dxp=me.clientX-cx, dyp=me.clientY-cy;
+        var lx=dxp*cosR+dyp*sinR; /* pointer offset along the element's own X axis, displayed px */
+        e.w=Math.max(4,Math.min(100,Math.round(2*Math.abs(lx)/(rect.width*gsF)*100)));
+      } else if(mode==="scaleY"){
+        var dxq=me.clientX-cx, dyq=me.clientY-cy;
+        var ly=-dxq*sinR+dyq*cosR; /* pointer offset along the element's own Y axis, displayed px */
+        e.h=Math.max(4,Math.min(100,Math.round(2*Math.abs(ly)/(rect.height*gsF)*100)));
       } else if(mode==="rotate"){
         var ang=Math.atan2(me.clientY-cy,me.clientX-cx)*180/Math.PI;
         var nr=sr+(ang-startAng);
@@ -4136,17 +4173,19 @@ function attachDrag(el,cv){
 }
 function syncDesignTabs(){
   document.querySelectorAll("#designTabs button").forEach(function(x){
-    var dt=x.getAttribute("data-dt");
-    x.classList.toggle("on",dt==="terms"?designerPanel==="terms":(designerPanel==="screens"&&dt===designTab));
+    x.classList.toggle("on",x.getAttribute("data-dt")===designTab);
   });
 }
 document.querySelectorAll("#designTabs button").forEach(function(b){b.addEventListener("click",function(){
-  var dt=b.getAttribute("data-dt");
-  if(dt==="terms"){designerPanel="terms";designTab="hostIdle";selectedEl="terms";}
-  else{designerPanel="screens";designTab=dt;selectedEl=null;}
+  designTab=b.getAttribute("data-dt"); selectedEl=null;
   syncDesignTabs(); renderDesigner();
 });});
-document.querySelectorAll("#gzBar [data-gzmode]").forEach(function(b){b.addEventListener("click",function(){setGizmoMode(b.getAttribute("data-gzmode"));});});
+/* v68: tapping empty canvas deselects — the gizmo and the properties
+   panel disappear, leaving the clean canvas + Layers view. */
+$("designCanvas").addEventListener("pointerdown",function(ev){
+  if(ev.target.closest&&ev.target.closest(".d-el"))return;
+  if(selectedEl!==null){selectedEl=null;renderDesigner();}
+});
 /* Admin left menu — one section at a time: Screens / Admin / Questions / Live / About */
 document.querySelectorAll("#adminMenu button").forEach(function(b){b.addEventListener("click",function(){
   var sec=b.getAttribute("data-sec");
@@ -4172,7 +4211,7 @@ $("bgFile").addEventListener("change",function(e){
 });
 var softTimer=null;
 function designChangedSoft(){if(softTimer)clearTimeout(softTimer);softTimer=setTimeout(function(){renderDesigner();render();queueRoomWrite();},200);}
-$("resetLayoutBtn").addEventListener("click",function(){var isHost=designTab==="host"||designTab==="hostIdle"||designTab==="hostGame";design[designTab].els=clone(isHost?(designTab==="hostGame"?HOST_ELS_GAME:HOST_ELS):PLAYER_ELS);selectedEl=null;designChanged();toast(designTabLabel()+" layout reset");});
+$("resetLayoutBtn").addEventListener("click",function(){var src=designTab==="hostGame"?HOST_ELS_GAME:(designTab==="host"||designTab==="hostIdle")?HOST_ELS:designTab==="join"?JOIN_ELS:designTab==="leaderboard"?LB_ELS:PLAYER_ELS;design[designTab].els=clone(src);selectedEl=null;designChanged();toast(designTabLabel()+" layout reset");});
 $("resetAllDesignBtn").addEventListener("click",function(){design=clone(DEFAULT_DESIGN);selectedEl=null;designChanged();toast("All screen designs reset");});
 
 /* ================= NAV / ROUTING — PATH-ONLY LINKS (v34) =================
@@ -4362,10 +4401,6 @@ $("trueCol").addEventListener("input",function(e){state.trueColor=e.target.value
 $("falseCol").addEventListener("input",function(e){state.falseColor=e.target.value;designChangedSoft();});
 $("trueLabelInput").addEventListener("change",function(e){state.trueLabel=e.target.value.trim()||"FACT";render();toast("FACT button label: "+state.trueLabel);});
 $("falseLabelInput").addEventListener("change",function(e){state.falseLabel=e.target.value.trim()||"MYTH";render();toast("MYTH button label: "+state.falseLabel);});
-$("logoUrl").addEventListener("change",function(e){var v=e.target.value.trim();if(v&&v!=="(uploaded logo)"){design[designTab].logoUrl=v;if(design[designTab].els.logo)design[designTab].els.logo.show=true;designChanged();toast("Logo set on "+designTabLabel()+" — drag & scale it on the canvas");}});
-$("logoFile").addEventListener("change",function(e){var f=e.target.files&&e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){design[designTab].logoUrl=String(r.result);if(design[designTab].els.logo)design[designTab].els.logo.show=true;designChanged();toast("Logo uploaded for "+designTabLabel());};r.readAsDataURL(f);});
-$("headlineInput").addEventListener("change",function(e){design[designTab].headline=e.target.value.trim();if(design[designTab].headline&&design[designTab].els.headline)design[designTab].els.headline.show=true;designChanged();});
-$("subtextInput").addEventListener("change",function(e){design[designTab].subtext=e.target.value.trim();if(design[designTab].subtext&&design[designTab].els.subtext)design[designTab].els.subtext.show=true;designChanged();});
 $("globalScale").addEventListener("input",function(e){design[designTab].globalScale=+e.target.value;$("globalScaleVal").textContent=e.target.value+"%";document.querySelectorAll("#globalScalePresets [data-gs]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-gs")===design[designTab].globalScale);});designChangedSoft();});
 document.querySelectorAll("#globalScalePresets [data-gs]").forEach(function(b){b.addEventListener("click",function(){design[designTab].globalScale=+b.getAttribute("data-gs");var s=$("globalScale");if(s)s.value=design[designTab].globalScale;$("globalScaleVal").textContent=design[designTab].globalScale+"%";document.querySelectorAll("#globalScalePresets [data-gs]").forEach(function(x){x.classList.toggle("on",x===b);});designChangedSoft();render();toast("Overall screen scale: "+design[designTab].globalScale+"% — tap Go Live at the bottom to publish");});});
 /* Save = publish live ONLY. No JSON download, no file export, no import.
@@ -4633,15 +4668,18 @@ function loadSessionsFromFirebase(){
    session is saved or removed, i.e. when a game finishes. No polling,
    no writes, no new fields. The listener attaches once, the first
    time the TV screen is shown (switchView calls startLeaderboardTV). */
-var lbTvStarted=false, lbTvLoaded=false, lbTvRows=[], lbTvTotal=0;
-function renderLeaderboardTV(){
-  var box=$("lbTvPodium"), st=$("lbTvStatus"); if(!box)return;
-  if(st)st.textContent=lbTvLoaded?("All-time · from "+lbTvTotal+" saved game"+(lbTvTotal===1?"":"s")+" · ranked by fastest average correct-answer time"):"Loading…";
+var lbTvStarted=false, lbTvLoaded=false, lbTvRows=[], lbTvTotal=0, lbTvError="";
+function lbStatusText(){
+  if(lbTvError)return lbTvError;
+  if(!lbTvLoaded)return "Loading…";
+  return "All-time · from "+lbTvTotal+" saved game"+(lbTvTotal===1?"":"s")+" · ranked by fastest average correct-answer time";
+}
+function lbPodiumHTML(){
   var top=lbTvRows.slice(0,3);
-  if(!lbTvLoaded){box.innerHTML='<p class="lbtv-empty">Loading the leaderboard…</p>';return;}
-  if(!top.length){box.innerHTML='<p class="lbtv-empty">No timed correct answers recorded yet.<br>Play a game to the end and the three fastest players will stand here.</p>';return;}
+  if(!lbTvLoaded)return '<p class="lbtv-empty">Loading the leaderboard…</p>';
+  if(!top.length)return '<p class="lbtv-empty">No timed correct answers recorded yet.<br>Play a game to the end and the three fastest players will stand here.</p>';
   var places=["1st place","2nd place","3rd place"], medals=["medal-gold","medal-silver","medal-bronze"];
-  box.innerHTML=top.map(function(e,i){
+  return top.map(function(e,i){
     return '<div class="lbtv-card place-'+(i+1)+'">'
       +'<div class="lbtv-medal '+medals[i]+'">'+(i+1)+'</div>'
       +'<div class="lbtv-place">'+places[i]+'</div>'
@@ -4655,20 +4693,39 @@ function renderLeaderboardTV(){
       +'</div></div>';
   }).join("");
 }
+/* v68: the Leaderboard TV is a designed stage like every other screen —
+   background, logo, headline (title), status line and podium are all
+   layers from liveDesign.leaderboard, positioned with elStyle. */
+function leaderboardStageHTML(){
+  ensureDesign();
+  var d=liveDesign.leaderboard;
+  var h='<div class="stage-bg" style="'+stageBgStyle(d)+'"></div><div class="stage-shade" style="opacity:'+(d.overlay/100)+'"></div>';
+  if(d.els.logo&&d.els.logo.show&&d.logoUrl)h+='<div class="stage-el" style="'+elStyle(d.els.logo)+'"><div class="stage-logo" style="transform:scale('+(d.els.logo.s/100)+')"><img src="'+esc(d.logoUrl)+'" alt="Screen logo"></div></div>';
+  else if(d.els.logo&&d.els.logo.show)h+='<div class="stage-el" style="'+elStyle(d.els.logo)+'"><div class="stage-logo" style="transform:scale('+(d.els.logo.s/100)+');font-family:Montserrat;font-weight:900;font-size:22px;opacity:.7">YOUR LOGO</div></div>';
+  if(d.els.headline&&d.els.headline.show)h+='<div class="stage-el" style="'+elStyle(d.els.headline)+'"><div style="transform:scale('+(d.els.headline.s/100)+')"><div class="lbtv-kicker">🏆 Leaderboard</div><h1 class="lbtv-title">'+esc(d.headline||"Fastest Players — All Time")+'</h1></div></div>';
+  if(d.els.status&&d.els.status.show)h+='<div class="stage-el" style="'+elStyle(d.els.status)+'"><p class="lbtv-sub" id="lbTvStatus" style="transform:scale('+(d.els.status.s/100)+')">'+esc(lbStatusText())+'</p></div>';
+  if(d.els.podium&&d.els.podium.show)h+='<div class="stage-el lb-podium-el" style="'+elStyle(d.els.podium)+'"><div class="lbtv-podium" id="lbTvPodium" style="transform:scale('+(d.els.podium.s/100)+')">'+lbPodiumHTML()+'</div></div>';
+  return h;
+}
+function renderLeaderboardTV(){
+  var stage=$("lbStage"); if(!stage)return;
+  stage.innerHTML=leaderboardStageHTML();
+  var d=liveDesign.leaderboard; applyAccent(stage,d); stage.style.zoom=((d.globalScale||100)/100);
+}
 function startLeaderboardTV(){
   if(lbTvStarted)return; lbTvStarted=true;
   renderLeaderboardTV();
   var db=getDb();
-  if(!db){var st=$("lbTvStatus");if(st)st.textContent="Couldn't reach the game server — check this screen's internet connection.";return;}
+  if(!db){lbTvError="Couldn't reach the game server — check this screen's internet connection.";renderLeaderboardTV();return;}
   db.ref("sessions").on("value",function(snap){
     var val=snap.val();
     var list=[];
     if(val&&typeof val==="object"){Object.keys(val).forEach(function(k){if(val[k]&&typeof val[k]==="object")list.push(val[k]);});}
     lbTvTotal=list.length;
     lbTvRows=computeLeaderboard(list);
-    lbTvLoaded=true;
+    lbTvLoaded=true; lbTvError="";
     renderLeaderboardTV();
-  },function(){var st=$("lbTvStatus");if(st&&!lbTvLoaded)st.textContent="Couldn't reach the game server — check this screen's internet connection.";});
+  },function(){if(!lbTvLoaded){lbTvError="Couldn't reach the game server — check this screen's internet connection.";renderLeaderboardTV();}});
 }
 /* ================= ALL-TIME LEADERBOARD (v61, Admin only) =================
    Computed from the recorded sessions at /sessions — read ONCE each time
@@ -4817,7 +4874,7 @@ function persistPublishedDesign(){
 function applyStoredDesign(saved,keyUsed){
   liveDesign=expandDesignFromStore(saved.design); design=clone(liveDesign); ensureDesign(); /* v60: expand the deduped stored form back to the full design (a v59 stored copy has no dedupe flags and expands unchanged) */
   if(saved.screenTs){DESIGN_KEYS.forEach(function(k){if(typeof saved.screenTs[k]==="number")designScreenTs[k]=saved.screenTs[k];});}
-  else if(saved.ts){designScreenTs={host:saved.ts,hostIdle:saved.ts,hostGame:saved.ts,player1:saved.ts,player2:saved.ts};}
+  else if(saved.ts){designScreenTs={};DESIGN_KEYS.forEach(function(k){designScreenTs[k]=saved.ts;});}
   if(saved.style){["timerStyle","timeoutMode","buttonStyle","buttonScale","trueColor","falseColor","trueLabel","falseLabel","strict2p","gameMode"].forEach(function(k){if(saved.style[k]!==undefined)state[k]=saved.style[k];});}
   if(state.trueLabel==="TRUE")state.trueLabel="FACT"; if(state.falseLabel==="FALSE")state.falseLabel="MYTH"; /* v20: designs saved by older builds carried TRUE/FALSE labels */
 }
@@ -4871,7 +4928,7 @@ function publishDesignLive(what,screenKey){
   
   var now=Date.now();
   if(screenKey){designScreenTs[screenKey]=now;}
-  else{designScreenTs={host:now,hostIdle:now,hostGame:now,player1:now,player2:now};}
+  else{designScreenTs={};DESIGN_KEYS.forEach(function(k){designScreenTs[k]=now;});}
   persistPublishedDesign(); /* survives an Admin reload — see store note above */
   refreshDesignFromStore(); /* v18: the read path re-reads the same key Publish just wrote, so this tab's live design is provably the stored one */
   
