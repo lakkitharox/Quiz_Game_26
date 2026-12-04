@@ -930,7 +930,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v84";
+var BUILD_VERSION="Build v86";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1223,8 +1223,9 @@ var state={
   phase:"lobby", idx:0, answers:[null,null], pAns:[null,null], lastGain:[0,0],
   answerTimes:[null,null], answerSeq:[null,null], seqCounter:0, questionStartedAt:0, answerLog:[],
   timerDur:10, timeLeft:10, points:10, orderMode:"random", roundSize:10, newAnswer:true,
-  timerStyle:"ring", timeoutMode:"reveal", paused:false, sessionId:0, round:1, inSession:false, strict2p:true, gameMode:"auto", /* v82: round = the session's current round (1–3, bank-order slices of 10); inSession = a session is under way (between rounds it stays true, so scores and the session record carry over) */
-  buttonStyle:"classic", buttonScale:100, trueColor:"#22C55E", falseColor:"#EF4444", trueLabel:"FACT", falseLabel:"MYTH"
+  timerStyle:"ring", timeoutMode:"reveal", paused:false, sessionId:0, round:1, inSession:false, strict2p:true, gameMode:"auto", /* v82: round = the current round (1–3, bank-order slices of 10); inSession = a three-round series is under way (between rounds it stays true). v86: each round is its OWN session — scores and the session record never carry over between rounds */
+  buttonStyle:"classic", buttonScale:100, trueColor:"#22C55E", falseColor:"#EF4444", trueLabel:"FACT", falseLabel:"MYTH",
+  winnerName:null /* v85: the winning team's SET name, decided by the host the moment the game finishes and published with the game fields (see hostOwnedState) — every screen shows THIS name on the winner screen, so the winner never depends on which copy of the players list a screen happens to hold */
 };
 function elapsedNow(){ if(state.questionStartedAt) return Math.max(0,(Date.now()-state.questionStartedAt)/1000); if(state.timerDur>0) return Math.max(0,state.timerDur-state.timeLeft); return 0; }
 function fmtSecs(v){ return v===null||v===undefined?"—":(Math.round(v*10)/10)+"s"; }
@@ -2035,11 +2036,30 @@ function failJoin(msg){
    gone because the write that caused it no longer exists. A render
    or a timer tick that changes nothing writes nothing. */
 var CLAIM_STALE_MS=10*60*1000; /* a host claim in the room row older than this no longer blocks a new host; Take over bypasses it at any time */
+/* v85: THE WINNER'S NAME — resolved from the players list this screen
+   holds: the higher scorer's SET name (the name that team typed with
+   Set name), falling back to that team's default “Team N” label only
+   when no name was ever set. The host computes this the moment the
+   game finishes, stores it in state.winnerName and publishes it as a
+   host-owned field (hostOwnedState), so the Host screen, both iPads
+   and Admin all announce the SAME winner by the SAME name — the name
+   the winning team set — never a “Team 1” / “Team 2” placeholder a
+   stale players copy on one screen might still hold. */
+function winnerNameFromPlayers(){
+  var a=state.players[0], b=state.players[1];
+  if(a.score===b.score)return null; /* a tie has no winner name */
+  return (a.score>b.score?a.name:b.name)||null;
+}
+function displayWinnerName(){
+  if(typeof state.winnerName==="string"&&state.winnerName)return state.winnerName;
+  return winnerNameFromPlayers();
+}
 function hostOwnedState(){
   var q=getQ();
   var m={};
   m.phase=state.phase; m.idx=state.idx; m.total=getTotal(); m.sessionId=state.sessionId;
   m.round=state.round; m.inSession=state.inSession; /* v82: the round rides with the game fields, so every screen shows the same round */
+  m.winnerName=state.phase==="finished"?(displayWinnerName()||null):null; /* v85: the winner's SET name rides with the finished phase — followers show it verbatim on the winner screen instead of trusting their own players copy */
   m.questionText=(state.phase==="playing"||state.phase==="reveal")&&q?q.text:null;
   m.correctAnswer=(state.phase==="reveal"||state.phase==="finished")&&q?q.answer:null;
   m.questionWhy=(state.phase==="reveal"||state.phase==="finished")&&q?(qWhy(q)||null):null; /* v62: the explanation rides with the reveal only — one small field in the host's existing reveal write, never a write of its own */
@@ -3109,7 +3129,20 @@ function applyRemoteState(pl){
   if(pl.answerSeq)state.answerSeq=pl.answerSeq.slice();
   if(pl.roundSize)state.roundSize=pl.roundSize;
   if(pl.phase==="playing"&&pl.idx!==undefined) { /* question start approximated on phase change */ }
-  if(Array.isArray(pl.players)&&pl.players.length)state.players=pl.players.map(function(p,pi){p=p||{};return{name:(typeof p.name==="string"&&p.name)?p.name:("Team "+(pi+1)),score:(typeof p.score==="number"&&isFinite(p.score))?p.score:0,correct:(typeof p.correct==="number"&&isFinite(p.correct))?p.correct:0,streak:(typeof p.streak==="number"&&isFinite(p.streak))?p.streak:0};});
+  if(pl.winnerName!==undefined)state.winnerName=(typeof pl.winnerName==="string"&&pl.winnerName)?pl.winnerName:null; /* v85: the host's published winner name — adopted verbatim, so this screen announces the winner by the name that team set */
+  if(Array.isArray(pl.players)&&pl.players.length)state.players=pl.players.map(function(p,pi){p=p||{};var nm=(typeof p.name==="string"&&p.name)?p.name:("Team "+(pi+1));
+    /* v85: a SET name is never wiped back to the “Team N” placeholder by
+       a row that arrives while a game is running, revealing or finished.
+       A row can carry a nameless/default entry for a seat (e.g. one the
+       host's score-only delta created, or one still in flight from
+       before the player's Set name landed) — if this screen already
+       knows the team's real set name, it keeps it, so the score tiles
+       and above all the WINNER screen keep showing the set name. The
+       one legitimate name clear (a new round / new session) always
+       arrives with the lobby phase, and it is adopted exactly as
+       before — this guard never applies there. */
+    if(nm==="Team "+(pi+1)&&pl.phase!=="lobby"){var cur=state.players[pi];if(cur&&cur.name&&cur.name!=="Team "+(pi+1))nm=cur.name;}
+    return{name:nm,score:(typeof p.score==="number"&&isFinite(p.score))?p.score:0,correct:(typeof p.correct==="number"&&isFinite(p.correct))?p.correct:0,streak:(typeof p.streak==="number"&&isFinite(p.streak))?p.streak:0};});
   if(pl.ready)live.ready=[!!pl.ready[0],!!pl.ready[1]]; /* v30: Ready flags ride along with every state room-row write */
   /* v37: the host's answer to THIS iPad's Ready tap. The pending flag
      clears only when a state room-row write shows the wanted Ready state for
@@ -3414,7 +3447,7 @@ function hostStageHTML(){
     centre='<div class="lobby-panel"><h2>'+esc(state.players[0].name)+' vs '+esc(state.players[1].name)+'</h2><p>Round '+state.round+' of 3 · '+roundTotal+' statements · '+state.points+' pts — fastest correct only</p>'+liveBit+'</div>'; /* v82: the lobby names the round */
   } else if(state.phase==="finished"){
     var a=state.players[0],b=state.players[1];
-    var title=a.score===b.score?"It's a tie!":((a.score>b.score?a.name:b.name)+" wins!");
+    var title=a.score===b.score?"It's a tie!":(displayWinnerName()+" wins!"); /* v85: the winner is announced by the name that team SET (state.winnerName, published by the host at the finish) — “Team 1” / “Team 2” appears only when that team never set a name */
     centre='<div class="winner-box"><div class="trophy">'+(a.score===b.score?"🤝":"🏆")+'</div><h2>'+esc(title)+'</h2><p>'+esc(a.name)+': <b>'+a.score+' pts</b> ('+a.correct+' correct) &nbsp;·&nbsp; '+esc(b.name)+': <b>'+b.score+' pts</b> ('+b.correct+' correct)<br>Out of '+roundTotal+' statements.</p></div>';
   } else if(q){
     var autoNote=(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused)?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.idx<roundTotal-1?"Next statement coming up…":(state.round<3?("Round "+(state.round+1)+" coming up — new players, get ready…"):"Winner coming up…"))+'</div>' /* v82: a round's last reveal leads into the next round, not the winner — the winner only follows Round 3 */:(state.phase==="reveal"&&state.paused?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">⏸ Paused</div>':"");
@@ -3643,7 +3676,7 @@ function playerStageHTML(i){
     var lobbySub=isLiveMine?(stateFresh()?"Waiting for Start…":"Waiting for the room to confirm your seat — you are not shown as in until it does."):((live.mode==="player"&&!live.assigned&&!isLiveMine)?"Waiting for the host to confirm your seat — you are not in yet.":"Waiting for Start…");
     body='<div class="p-wait"><b style="font-size:1.125em">'+lobbyHead+'</b><br>'+lobbySub+joinBit+'</div>';
   } else if(state.phase==="finished"){
-    var win=state.players[0].score===state.players[1].score?"It's a tie! 🤝":(p.score>other.score?"🏆 You win!":esc(other.name)+" wins — good game!");
+    var win=state.players[0].score===state.players[1].score?"It's a tie! 🤝":(p.score>other.score?"🏆 You win!":esc(displayWinnerName()||other.name)+" wins — good game!"); /* v85: the other team's win is announced by their SET name, as published by the host */
     body='<div class="p-wait"><b style="font-size:1.19em">Game over — '+win+'</b><br>You scored <b>'+p.score+' points</b> · '+p.correct+' correct.</div>';
   } else if(state.phase==="playing"){
     qHTML=q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':""; /* v83: the statement ALONE in its own layer — the "Round · Statement N of M — Myth or Fact?" progress line that used to sit above it on the player screens is gone entirely (the Host screen and Admin still show the progress; the players just read the statement) */ /* v76: the countdown that used to sit as a fixed pill above the question now lives in the designed Timer layer above — one timer on the player screen, placed and sized in the designer */
@@ -3831,8 +3864,8 @@ function startTimer(){
   },1000);
 }
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a}
-/* ================= v82: THREE ROUNDS PER SESSION =================
-   A session is THREE rounds, played in BANK ORDER — never shuffled:
+/* ================= v82: THREE ROUNDS · v86: EACH ROUND IS ITS OWN SESSION =================
+   A series is THREE rounds, played in BANK ORDER — never shuffled:
    Round 1 = statements 1–10, Round 2 = 11–20, Round 3 = 21–30, exactly
    as they sit in the bank. The players CHANGE every round, so each
    round starts with FRESH name entry: when a round ends, the host
@@ -3841,9 +3874,14 @@ function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()
    name and Ready — so the new round's players add their names on the
    iPads (Join if a seat is free, then the one Set name button) while
    the devices stay in today's room and nobody re-enters the code.
-   Scores and the session record carry across the rounds of a session;
-   after Round 3 the game finishes with the winner, and the next Start
-   begins a NEW session back at Round 1. */
+   v86 — EACH ROUND IS ITS OWN SESSION, saved separately: Round 1
+   saves as the 1st round game session, Round 2 as the 2nd, Round 3
+   as the 3rd. Every round is a FRESH game — scores start at 0 and are
+   NEVER added together across rounds; a round's scores and answers
+   belong only to that round's session record. When a round ends its
+   record is closed as finished; the next round opens a brand-new
+   record at Start. After Round 3 the series finishes with Round 3's
+   winner, and the next Start begins again at Round 1. */
 function roundQuestions(r){var s=(r-1)*10;return clone(state.questions.slice(s,s+10));}
 /* ================= v54: START GATE =================
    The game cannot start — Manual Start or Automatic auto-start —
@@ -3908,23 +3946,23 @@ function startGame(){
   disarmStartPendingTimeout();
   clearAutoAdvance();
   /* v82: start the CURRENT round, with that round's bank slice in bank
-     order (see the rounds note above). A fresh session (no session
-     under way, or the last one finished) starts at Round 1 with scores
-     reset and a new session record; a between-rounds start keeps the
-     session's scores and record and plays the round the lobby is on. */
+     order (see the rounds note above). v86: EVERY round start is a
+     fresh game — scores reset to 0, the answer log starts empty and a
+     NEW session record opens for this round alone, whether this is
+     Round 1 of a new series or a between-rounds start (which keeps the
+     sessionId the round change already bumped and plays the round the
+     lobby is on). A fresh series starts back at Round 1. */
   var freshSession=!state.inSession||state.phase==="finished";
   if(freshSession)state.round=1;
   state.active=roundQuestions(state.round);
   if(!state.active.length){toast("Round "+state.round+" has no statements — the bank needs statements "+((state.round-1)*10+1)+"–"+(state.round*10)+" for this round. Add them in Admin → Statements.");return;}
-  if(freshSession){
-    state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0});
-    state.sessionId++; /* a new session = a new sessionId (names were entered fresh in the lobby for it) */
-    state.seqCounter=0; state.answerLog=[];
-  }
-  state.idx=0;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();
+  state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0}); /* v86: every round starts at 0 — scores are never added together across rounds */
+  if(freshSession)state.sessionId++; /* a new series = a new sessionId (names were entered fresh in the lobby for it) */
+  state.seqCounter=0; state.answerLog=[]; /* v86: this round's answers only — the log belongs to this round's session record */
+  state.idx=0;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();state.winnerName=null; /* v85: a new game clears the last winner's name */
   state.inSession=true;
   live.extraDelta={"pAns/0":null,"pAns/1":null}; /* v57: last game's answers sit in the players' own fields — they are cleared exactly once, here at game start, as part of this start publish; the host's normal publish never carries them */
-  if(freshSession)beginSessionRecord(); /* v28: open the Firebase session record for this session (rounds 2–3 keep writing into the same record) */
+  beginSessionRecord(); /* v28 + v86: open the Firebase session record for THIS ROUND — every round gets its own record (the 1st / 2nd / 3rd round game session), never one shared record across rounds */
   render(); startTimer();
   writeRoomState().then(function(delivered){
     if(delivered){clearLiveError();toast("Round "+state.round+" of 3 started — statements "+((state.round-1)*10+1)+"–"+((state.round-1)*10+state.active.length)+" from the bank, in order. Statement 1 is live!");}
@@ -3990,12 +4028,13 @@ function nextQuestion(){if(live.mode==="player")return;clearAutoAdvance();state.
 function finishGame(){
   if(live.mode==="player")return;
   clearAutoAdvance();
-  /* v82: the last statement of rounds 1–2 ends the ROUND, not the
-     session — the game advances to the next round's lobby (below).
-     Only Round 3 finishes the session, with the winner. */
+  /* v82 + v86: the last statement of rounds 1–2 ends that round's own
+     session — advanceToNextRound closes its record as finished and the
+     game moves to the next round's lobby (below). Round 3 finishes its
+     own session here, with Round 3's winner. */
   if(state.inSession&&state.round<3){advanceToNextRound();return;}
-  state.phase="finished"; state.inSession=false; stopTimer(); sfxWinner(); render(); saveSessionRecord("finished");
-} /* v53: winner fanfare */
+  state.phase="finished"; state.inSession=false; state.winnerName=winnerNameFromPlayers(); stopTimer(); sfxWinner(); render(); saveSessionRecord("finished");
+} /* v53: winner fanfare · v85: the winner's SET name is decided HERE, from the players who actually played, before anything renders or records it */
 function advanceToNextRound(){
   /* v82: round over — the next round belongs to NEW players. The host
      moves to the next round's lobby and bumps sessionId: every seated
@@ -4007,19 +4046,24 @@ function advanceToNextRound(){
      cannot auto-start the new round on the OLD players' Ready states
      before their clears land; the new players' Set name taps set them
      again from the room rows, and only then can the round auto-start.
-     Scores and the session record carry over. */
+     v86: the round's session record does NOT carry over — it is closed
+     below as a finished session of its own, and the next round starts
+     as a fresh game with scores at 0. */
   stopTimer();
   var doneRound=state.round;
+  saveSessionRecord("finished"); /* v86: close THIS round's own session record with this round's final scores, correct counts and winner — it saves as the Round N game session, separate from every other round */
+  curSess=null; /* the round's record is closed; the next round opens its own record at Start (beginSessionRecord in startGame) */
   state.round=doneRound+1;
   state.sessionId++;
   state.idx=0; state.active=[]; state.answers=[null,null]; state.pAns=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0]; state.phase="lobby"; state.timeLeft=state.timerDur; state.paused=false;
+  state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0}); state.seqCounter=0; state.answerLog=[]; /* v86: fresh game — the lobby already shows 0s, and nothing from the round just played is added to the next round */
   live.ready=[false,false];
   autoStartFiredKey=null; /* re-arm the automatic start for the new round's lobby */
   render();
-  toast("🏁 Round "+doneRound+" complete — Round "+state.round+" of 3 is next. New players: add your names on the iPads to join this round. Scores carry over.");
+  toast("🏁 Round "+doneRound+" complete — saved as its own session. Round "+state.round+" of 3 is next: a fresh game, scores start again at 0. New players: add your names on the iPads to join this round.");
 }
-function endGame(){if(live.mode==="player"){toast("Only Admin / host can end the game");return;}clearAutoAdvance();stopTimer();state.paused=false;state.phase="finished";state.inSession=false;sfxWinner();render();saveSessionRecord("finished");toast("Game stopped by Admin — winner is on the Host screen 🏆");} /* v53: winner fanfare */
-function stopToLobby(){if(live.mode==="player"){toast("Only Admin / host can stop the game");return;}clearAutoAdvance();stopTimer();state.paused=false;state.phase="lobby";state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;render();toast("■ Game stopped — back to lobby. Scores kept; press Start to play again.");}
+function endGame(){if(live.mode==="player"){toast("Only Admin / host can end the game");return;}clearAutoAdvance();stopTimer();state.paused=false;state.phase="finished";state.inSession=false;state.winnerName=winnerNameFromPlayers();sfxWinner();render();saveSessionRecord("finished");toast("Game stopped by Admin — winner is on the Host screen 🏆");} /* v53: winner fanfare · v85: same winner-name decision as a natural finish */
+function stopToLobby(){if(live.mode==="player"){toast("Only Admin / host can stop the game");return;}clearAutoAdvance();stopTimer();state.paused=false;state.phase="lobby";state.winnerName=null;state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;render();toast("■ Game stopped — back to lobby. Scores kept; press Start to play again.");}
 function restartGame(){if(live.mode==="player"){toast("Only Admin / host can restart");return;}clearAutoAdvance();state.paused=false;state.inSession=false;startGame();} /* v30: startGame reports the outcome — no unconditional “restarted” toast · v82: a restart is a fresh session — back to Round 1 with scores reset, as a restart always was */
 function togglePause(){
   if(live.mode==="player")return;
@@ -4986,7 +5030,7 @@ $("ctlPause").addEventListener("click",function(){togglePause();});
 document.querySelectorAll("#gameModeSeg button").forEach(function(b){b.addEventListener("click",function(){setGameMode(b.getAttribute("data-gamemode"),true);});});
 $("ctlReveal").addEventListener("click",function(){if(state.phase==="playing")revealAnswer();else toast("Reveal works while a question is live");});
 $("ctlNext").addEventListener("click",function(){clearAutoAdvance();if(state.phase==="reveal"){if(state.idx<getTotal()-1)nextQuestion();else finishGame();}else if(state.phase==="finished"){toast("Game finished — Start or Restart to play again");}else toast("Next works after Reveal");});
-$("ctlHardReset").addEventListener("click",function(){if(curSess&&state.answerLog.length){saveSessionRecord(state.phase==="finished"?"finished":"ended");}curSess=null;clearAutoAdvance();stopTimer();state.paused=false;state.sessionId++;live.ready=[false,false];state.players=[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}];state.answers=[null,null];state.answerTimes=[null,null];state.answerLog=[];state.active=[];state.phase="lobby";state.idx=0;state.round=1;state.inSession=false;render();toast("Everything reset — scores, players and game back to lobby");});
+$("ctlHardReset").addEventListener("click",function(){if(curSess&&state.answerLog.length){saveSessionRecord(state.phase==="finished"?"finished":"ended");}curSess=null;clearAutoAdvance();stopTimer();state.paused=false;state.sessionId++;state.winnerName=null;live.ready=[false,false];state.players=[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}];state.answers=[null,null];state.answerTimes=[null,null];state.answerLog=[];state.active=[];state.phase="lobby";state.idx=0;state.round=1;state.inSession=false;render();toast("Everything reset — scores, players and game back to lobby");});
 /* v78: the Timer style listener moved into renderInspector() — the
    control now lives in the Timer layer's own properties. */
 document.querySelectorAll("#timeoutSeg button").forEach(function(b){b.addEventListener("click",function(){state.timeoutMode=b.getAttribute("data-timeout");render();toast(state.timeoutMode==="reveal"?"Time-up will auto-reveal the answer":"Time-up will wait for Admin to reveal");});});
@@ -5144,25 +5188,31 @@ function saveQuestions(){
    correct counts, winner, every answer) — written by the host tab on
    Start, on every Reveal and at the end of the game, so a game
    survives even a mid-game tab close. Player/viewer tabs never write
-   session records, so a game is never recorded twice. */
+   session records, so a game is never recorded twice.
+   v86: ONE RECORD PER ROUND. Each round opens its own record at Start
+   (tagged with its round number) and closes it as finished when the
+   round ends — Round 1 saves as the 1st round game session, Round 2
+   as the 2nd, Round 3 as the 3rd. A record holds ONLY its own round's
+   scores and answers; scores are never added together across rounds. */
 var sessSource="checking"; /* checking | firebase | setup | local | error */
 var sessList=[], sessOpenId=null, sessBusy=false;
 var curSess=null; /* {id, startedAt} — the game running on THIS tab */
 var sessSaveTimer=null;
-function sessWinnerName(){if(state.phase!=="finished")return null;var a=state.players[0],b=state.players[1];return a.score===b.score?"Tie":(a.score>b.score?a.name:b.name);}
+function sessWinnerName(status){if(status!=="finished"&&state.phase!=="finished")return null;var a=state.players[0],b=state.players[1];if(a.score===b.score)return "Tie";return displayWinnerName()||(a.score>b.score?a.name:b.name);} /* v85: Admin's session record names the winner by their SET name too · v86: a record closed AS finished (status) names its winner even mid-flow — a round closed at the round change is a finished game in its own right */
 function buildSessionRow(status){
   if(!curSess)return null;
   return {id:curSess.id,room_code:live.code||getDailyRoomCode(),session_date:todayKey(),started_at:curSess.startedAt,finished_at:status==="finished"?new Date().toISOString():null,status:status||"playing",
+    round:(typeof curSess.round==="number")?curSess.round:state.round, /* v86: which round this session is — Round 1 saves as the 1st round game session, Round 2 as the 2nd, Round 3 as the 3rd */
     player1_name:state.players[0].name,player2_name:state.players[1].name,
     player1_score:state.players[0].score,player2_score:state.players[1].score,
     player1_correct:state.players[0].correct,player2_correct:state.players[1].correct,
-    winner:sessWinnerName(),total_questions:state.active.length||0,
+    winner:sessWinnerName(status),total_questions:state.active.length||0,
     answers:clone(state.answerLog),questions:state.active.map(function(q){return{text:q.text,answer:q.answer};}),
     updated_at:new Date().toISOString()};
 }
 function beginSessionRecord(){
   if(live.mode==="player"||live.mode==="viewer"){curSess=null;return;}
-  curSess={id:"sess-"+todayKey()+"-"+(live.code||getDailyRoomCode())+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),startedAt:new Date().toISOString()};
+  curSess={id:"sess-"+todayKey()+"-"+(live.code||getDailyRoomCode())+"-"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),startedAt:new Date().toISOString(),round:state.round}; /* v86: the record remembers which round opened it — each round's record is that round's own game session */
   saveSessionRecord("playing");
 }
 function saveSessionRecord(status){
@@ -5208,7 +5258,7 @@ function renderCurrentSession(){
   var row=buildSessionRow(state.phase==="finished"?"finished":"playing");
   var names=[state.players[0].name,state.players[1].name];
   box.innerHTML='<div class="sess-head"><b>'+esc(names[0])+' vs '+esc(names[1])+'</b><span class="sess-badge '+(state.phase==="finished"?"fin":"play")+'">'+(state.phase==="finished"?"Finished":"● Recording")+'</span></div>'
-    +'<div class="sess-meta">Started '+fmtDateTime(row?row.started_at:null)+' · Room QUIZ-'+esc(row?row.room_code:"")+(sessSource==="local"?" · this device only":"")+'</div>'
+    +'<div class="sess-meta">Started '+fmtDateTime(row?row.started_at:null)+' · Room QUIZ-'+esc(row?row.room_code:"")+(row&&row.round?(' · Round '+row.round+' game session'):"")+(sessSource==="local"?" · this device only":"")+'</div>'
     +'<div class="sess-scores"><div class="sess-score"><small>'+esc(names[0])+' — Team 1</small><b>'+state.players[0].score+' pts</b><span style="font-size:12.5px;color:var(--muted)"> · '+state.players[0].correct+' correct</span></div><div class="sess-score"><small>'+esc(names[1])+' — Team 2</small><b>'+state.players[1].score+' pts</b><span style="font-size:12.5px;color:var(--muted)"> · '+state.players[1].correct+' correct</span></div></div>'
     +(sessWinnerName()?'<p style="font-size:13.5px;margin:10px 0 0">🏆 Winner: <b>'+esc(sessWinnerName())+'</b></p>':"")
     +sessionAnswersHTML(state.answerLog,names)
@@ -5231,7 +5281,7 @@ function renderSessionsList(){
     var names=[r.player1_name||"Team 1",r.player2_name||"Team 2"];
     var open=sessOpenId===r.id;
     return '<div class="sess-card"><div class="sess-head"><b>'+esc(names[0])+' vs '+esc(names[1])+'</b><span class="sess-badge '+(r.status==="finished"?"fin":"play")+'">'+esc(r.status||"playing")+'</span></div>'
-      +'<div class="sess-meta">'+fmtDateTime(r.started_at)+' · Room QUIZ-'+esc(r.room_code||"—")+' · '+(r.total_questions||0)+' statements'+(r.winner?' · 🏆 <b style="color:var(--text)">'+esc(r.winner)+'</b>':"")+'</div>'
+      +'<div class="sess-meta">'+fmtDateTime(r.started_at)+' · Room QUIZ-'+esc(r.room_code||"—")+(r.round?(' · Round '+r.round+' game session'):"")+' · '+(r.total_questions||0)+' statements'+(r.winner?' · 🏆 <b style="color:var(--text)">'+esc(r.winner)+'</b>':"")+'</div>'
       +'<div class="sess-scores"><div class="sess-score"><small>'+esc(names[0])+' — Team 1</small><b>'+(r.player1_score||0)+' pts</b><span style="font-size:12.5px;color:var(--muted)"> · '+(r.player1_correct||0)+' correct</span></div><div class="sess-score"><small>'+esc(names[1])+' — Team 2</small><b>'+(r.player2_score||0)+' pts</b><span style="font-size:12.5px;color:var(--muted)"> · '+(r.player2_correct||0)+' correct</span></div></div>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:11px"><button class="btn small" type="button" data-sess-view="'+esc(r.id)+'">'+(open?"Hide answers":"View answers")+'</button><button class="btn small" type="button" data-sess-csv="'+esc(r.id)+'">⬇ CSV</button><button class="btn small danger" type="button" data-sess-del="'+esc(r.id)+'">Delete</button></div>'
       +(open?sessionAnswersHTML(r.answers,names):"")
