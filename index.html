@@ -85,8 +85,30 @@ a{color:inherit}
 .terms-col li{font-size:14.5px;line-height:1.5;padding:2.5px 0 2.5px 16px;position:relative;opacity:.96}
 .terms-col li::before{content:"–";position:absolute;left:0;opacity:.75;font-weight:800}
 @media (max-width:640px){.terms-cols{flex-direction:column;gap:16px}}
+/* v72: on the real screens, a boxed element's content fills its box, so
+   widening the box reflows the text wider exactly as in the designer —
+   the designer's box and the screen's box are the same box. */
+.stage-el.boxed .terms-panel{width:100%;max-width:100%}
+.stage-el.boxed .stage-subtext{max-width:100%}
+.stage-el.boxed .q-text,.stage-el.boxed .winner-box{max-width:100%}
+.stage-el.boxed .lobby-panel{width:100%}
+.stage-el.boxed .p-status{max-width:100%}
+.stage-el.boxed .p-head{min-width:0}
 .d-el .mini-terms{max-width:100%;white-space:normal;line-height:1.45;text-align:left;padding:9px 12px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3)}
 .d-el .mini-terms b{letter-spacing:.1em}
+/* v72: the designer terms preview is the FULL terms panel (both columns,
+   every line) so what you see is how it looks on the Host screen. */
+.d-el .mini-terms{width:100%}
+.d-el:not(.boxed) .mini-terms{max-width:520px}
+.d-el .mini-terms .terms-cols{gap:16px}
+.d-el .mini-terms .terms-col h3{font-size:1.05em;margin-bottom:4px}
+.d-el .mini-terms .terms-col li{font-size:1em;line-height:1.4;padding:1px 0 1px 11px}
+/* v72: a boxed text element (the side handles gave it a width) lets its
+   text fill the whole box. The old fixed max-widths below were why
+   scaling a text box UP did nothing — the box grew but the text stayed
+   capped at 230–260px, while scaling down (below the cap) worked. */
+.d-el.boxed .mini-headline,.d-el.boxed .mini-subtext,.d-el.boxed .mini-q{max-width:100%}
+.d-el.boxed .mini-terms{max-width:100%}
 .codebig{font-family:Montserrat;font-weight:900;font-size:44px;letter-spacing:.06em;color:var(--amber);line-height:1.1}
 .slot-chip{display:inline-flex;padding:7px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.3);font-size:12.5px;font-weight:700;margin:6px 6px 0 0;background:rgba(255,255,255,.08)}
 .slot-chip.filled{border-color:var(--green);background:rgba(34,197,94,.25)}
@@ -195,6 +217,15 @@ a{color:inherit}
 .design-tabs button.on{background:var(--amber);color:#111;border-color:var(--amber)}
 .canvas-shell{border:1px solid var(--line);border-radius:16px;padding:10px;background:repeating-conic-gradient(var(--card2) 0% 25%, var(--card) 0% 50%) 0 0/22px 22px}
 .canvas{position:relative;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;touch-action:none;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+/* v72: snapping — toggle under the canvas, pink alignment guides and a
+   live value readout inside the canvas while a snapped drag is moving. */
+.canvas-tools{display:flex;align-items:center;gap:9px;margin-top:10px;flex-wrap:wrap}
+.snap-btn{border:1px solid var(--line);background:var(--card);color:var(--muted);font-weight:800;font-size:12.5px;padding:8px 13px;border-radius:999px;min-height:36px;cursor:pointer}
+.snap-btn.on{background:var(--amber);border-color:var(--amber);color:#111}
+.snap-guide{position:absolute;background:#FF5C8A;z-index:55;pointer-events:none}
+.snap-guide-v{top:0;bottom:0;width:1.5px}
+.snap-guide-h{left:0;right:0;height:1.5px}
+.drag-readout{position:absolute;left:10px;top:10px;z-index:56;background:#111827;color:#FFB020;font-weight:900;font-size:12.5px;padding:5px 11px;border-radius:999px;pointer-events:none;white-space:nowrap}
 .canvas.portrait{aspect-ratio:4/5;max-width:380px;margin:0 auto}
 .canvas-bg{position:absolute;inset:0;background-size:cover;background-position:center}
 .canvas-shade{position:absolute;inset:0;background:#000}
@@ -650,7 +681,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
         <div class="designer-layout">
           <div class="canvas-col">
             <div class="canvas-shell"><div class="canvas" id="designCanvas"></div></div>
-            <p class="canvas-hint">Click an object to select it. Drag to move · corner handle scales it · side handles resize its box · top handle rotates it.</p>
+            <div class="canvas-tools"><button type="button" class="snap-btn on" id="snapToggle" aria-pressed="true">Snap: On</button><span style="font-size:12px;color:var(--muted)">Rotation lands on 15° steps · scale on 10% steps · dragged objects line up with the canvas and each other.</span></div>
+            <p class="canvas-hint">Click an object to select it — selecting never moves it. Drag from where you grab it to move · corner handle scales it · side handles resize its box and the text reflows inside · top handle rotates it.</p>
           </div>
           <aside class="props-panel no-sel" id="propsPanel" aria-label="Layers and properties">
             <div class="props-sec">
@@ -890,7 +922,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v71";
+var BUILD_VERSION="Build v72";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1014,7 +1046,7 @@ document.addEventListener("click",function(ev){
 },false);
 
 /* ================= DESIGN (customisable screens) ================= */
-var HOST_ELS={badge:{label:"Live badge / title",x:14,y:10,s:100,show:true},timer:{label:"Timer",x:88,y:12,s:100,show:true},logo:{label:"Logo image",x:50,y:20,s:100,show:false},headline:{label:"Headline text",x:50,y:31,s:100,show:false},question:{label:"Question",x:50,y:48,s:100,show:true},terms:{label:"Terms & conditions",x:50,y:71,s:75,show:true},subtext:{label:"Sub-text / tagline",x:50,y:66,s:100,show:false},score1:{label:"Team 1 — name & score",x:23,y:85,s:100,show:true},score2:{label:"Team 2 — name & score",x:77,y:85,s:100,show:true}};
+var HOST_ELS={badge:{label:"Live badge / title",x:14,y:10,s:100,show:true},timer:{label:"Timer",x:88,y:12,s:100,show:true},logo:{label:"Logo image",x:50,y:20,s:100,show:false},headline:{label:"Headline text",x:50,y:31,s:100,show:false},question:{label:"Question",x:50,y:48,s:100,show:true},terms:{label:"Terms & conditions",x:50,y:71,s:75,w:88,show:true},subtext:{label:"Sub-text / tagline",x:50,y:66,s:100,show:false},score1:{label:"Team 1 — name & score",x:23,y:85,s:100,show:true},score2:{label:"Team 2 — name & score",x:77,y:85,s:100,show:true}};
 /* v66: the terms & conditions shown on the Host screen before the game
    starts — the exact GAME PLAY / RULES text. It is the Host design
    element “terms” above: shown/hidden and moved from the designer like
@@ -1088,6 +1120,9 @@ function ensureDesign(){
       ["logoUrl","headline","subtext","globalScale","termsPlay","termsRules","termsSize","termsColor"].forEach(function(f){if(d[f]===undefined)d[f]=def[f];});
       if(!d.els)d.els=clone(def.els);
       Object.keys(def.els).forEach(function(ek){if(!d.els[ek])d.els[ek]=clone(def.els[ek]);});
+      /* v72: the terms text gets a big box (88% wide) unless one was
+         already set, so its lines have room to reflow when resized. */
+      if(d.els.terms&&d.els.terms.w===undefined)d.els.terms.w=88;
       withElDefaults(d.els);
     });
   });
@@ -3117,7 +3152,7 @@ function brandingHTML(d){
   if(d.els.logo&&d.els.logo.show&&d.logoUrl)h+='<div class="stage-el" style="'+elStyle(d.els.logo)+'"><div class="stage-logo" style="transform:scale('+(d.els.logo.s/100)+')"><img src="'+esc(d.logoUrl)+'" alt="Screen logo"></div></div>';
   else if(d.els.logo&&d.els.logo.show)h+='<div class="stage-el" style="'+elStyle(d.els.logo)+'"><div class="stage-logo" style="transform:scale('+(d.els.logo.s/100)+');font-family:Montserrat;font-weight:900;font-size:22px;opacity:.7">YOUR LOGO</div></div>';
   if(d.els.headline&&d.els.headline.show&&d.headline)h+='<div class="stage-el" style="'+elStyle(d.els.headline)+'"><div class="stage-headline" style="transform:scale('+(d.els.headline.s/100)+')">'+esc(d.headline)+'</div></div>';
-  if(d.els.subtext&&d.els.subtext.show&&d.subtext)h+='<div class="stage-el" style="'+elStyle(d.els.subtext)+'"><div class="stage-subtext" style="transform:scale('+(d.els.subtext.s/100)+')">'+esc(d.subtext)+'</div></div>';
+  if(d.els.subtext&&d.els.subtext.show&&d.subtext)h+='<div class="stage-el'+(d.els.subtext.w?" boxed":"")+'" style="'+elStyle(d.els.subtext)+'"><div class="stage-subtext" style="transform:scale('+(d.els.subtext.s/100)+')">'+esc(d.subtext)+'</div></div>';
   return h;
 }
 function safeTimeLeft(){
@@ -3208,12 +3243,12 @@ function hostStageHTML(){
     var banner=state.phase==="reveal"?'<div><span class="answer-banner '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+whyBit+autoNote:"";
     centre='<div><div class="q-kicker">Statement '+(state.idx+1)+' of '+roundTotal+' — Myth or Fact?</div><div class="q-text">'+esc(q.text)+'</div>'+banner+'</div>';
   }
-  h+='<div class="stage-el" style="'+elStyle(d.els.question)+'"><div style="transform:scale('+(d.els.question.s/100)+')">'+centre+'</div></div>';
+  h+='<div class="stage-el'+(d.els.question.w?" boxed":"")+'" style="'+elStyle(d.els.question)+'"><div style="transform:scale('+(d.els.question.s/100)+')">'+centre+'</div></div>';
   /* v66: terms & conditions — Host screen only, lobby only. The moment
      the game starts the game screen takes over and this is gone. Its
      visibility/position/size are the designer's “Terms & conditions”
      element, so it can be hidden or shown from the designer. */
-  if(state.phase==="lobby"&&d.els.terms&&d.els.terms.show)h+='<div class="stage-el" style="'+elStyle(d.els.terms)+'"><div class="terms-panel" style="transform:scale('+(d.els.terms.s/100)+');font-size:'+((d.termsSize||100)/100)+'em;'+(d.termsColor?('color:'+d.termsColor+';'):'')+'">'+termsHTMLFor(d)+'</div></div>';
+  if(state.phase==="lobby"&&d.els.terms&&d.els.terms.show)h+='<div class="stage-el'+(d.els.terms.w?" boxed":"")+'" style="'+elStyle(d.els.terms)+'"><div class="terms-panel" style="transform:scale('+(d.els.terms.s/100)+');font-size:'+((d.termsSize||100)/100)+'em;'+(d.termsColor?('color:'+d.termsColor+';'):'')+'">'+termsHTMLFor(d)+'</div></div>';
   h+=scoreTile(0,d.els.score1)+scoreTile(1,d.els.score2);
   /* No tabs, no buttons on the Host screen — Admin controls the game. */
   return h;
@@ -3401,7 +3436,7 @@ function playerStageHTML(i){
   h+=brandingHTML(d);
   var cornerTxt=cornerTimerHTML();
   if(cornerTxt)h+='<div class="corner-timer">'+cornerTxt+'</div>';
-  h+='<div class="stage-el" style="'+elStyle(d.els.header)+'"><div class="p-head" style="transform:scale('+(d.els.header.s/100)+')"><b>'+esc(p.name)+'</b><span>vs '+esc(other.name)+' ('+other.score+' pts)</span><div><strong>'+p.score+'</strong> <span>points · '+p.correct+' correct · streak '+p.streak+'</span></div></div></div>';
+  h+='<div class="stage-el'+(d.els.header.w?" boxed":"")+'" style="'+elStyle(d.els.header)+'"><div class="p-head" style="transform:scale('+(d.els.header.s/100)+')"><b>'+esc(p.name)+'</b><span>vs '+esc(other.name)+' ('+other.score+' pts)</span><div><strong>'+p.score+'</strong> <span>points · '+p.correct+' correct · streak '+p.streak+'</span></div></div></div>';
   var body="";
   if(isLiveOther){
     body='<div class="p-wait">This device is playing as <b>'+esc(state.players[live.mySlot].name)+'</b>.<br>Your controller is on your own screen — this screen belongs to '+esc(p.name)+'.</div>';
@@ -3464,7 +3499,7 @@ function playerStageHTML(i){
     else if(state.phase==="lobby"){status=dockMode(i)==="hidden"?"Waiting for the host to start…":"";} /* v22: while the join dock is up it carries the waiting message — no pill behind it */
     else if(state.phase==="finished"){status="Game over — check the Host screen for the winner 🏆";}
   }
-  if(status)h+='<div class="stage-el" style="'+elStyle(d.els.status)+'"><div class="p-status '+sCls+'" style="transform:scale('+(d.els.status.s/100)+')">'+esc(status)+'</div></div>';
+  if(status)h+='<div class="stage-el'+(d.els.status.w?" boxed":"")+'" style="'+elStyle(d.els.status)+'"><div class="p-status '+sCls+'" style="transform:scale('+(d.els.status.s/100)+')">'+esc(status)+'</div></div>';
   /* Player screens are clean too — no nav tabs. Leave-room lives in Admin/Join. */
   return h;
 }
@@ -4013,7 +4048,7 @@ function miniElHTML(screen,key,e){
       else sample='<div class="mini-timer">15</div>';
     }
     else if(key==="question")sample='<div class="mini-q">'+esc((getQ()&&state.phase!=="lobby"?getQ().text:"Your question appears here"))+'</div>';
-    else if(key==="terms"){var tp=(d.termsPlay||DEFAULT_TERMS_PLAY).split("\n")[0];var tr=(d.termsRules||DEFAULT_TERMS_RULES).split("\n")[0];sample='<div class="mini-terms" style="font-size:'+(((d.termsSize||100)/100)*10.5)+'px;'+(d.termsColor?('color:'+d.termsColor+';'):'')+'"><b>GAME PLAY</b> — '+esc(tp)+'…<br><b>RULES</b> — '+esc(tr)+'…</div>';}
+    else if(key==="terms"){sample='<div class="mini-terms" style="font-size:'+(((d.termsSize||100)/100)*10.5)+'px;'+(d.termsColor?('color:'+d.termsColor+';'):'')+'">'+termsHTMLFor(d)+'</div>';} /* v72: the FULL terms panel, both columns, every line — the old preview showed only the first line of each, so the box never showed how the terms really look */
     else sample='<div class="mini-score"><small>'+esc(state.players[key==="score1"?0:1].name)+'</small><b>'+state.players[key==="score1"?0:1].score+'</b></div>';
   } else if(screen==="join"){
     sample='<div class="mini-score"><small>JOIN FORM</small><b style="font-size:1.5em">📱 Join the game</b></div>';
@@ -4038,10 +4073,11 @@ function miniElHTML(screen,key,e){
      its corner handles scale the whole element (e.s) instead. */
   boxCss+="font-size:"+(10*((e.fs||100)/100))+"px;";
   if(e.c)boxCss+="color:"+e.c+";";
-  return '<div class="d-el '+(selectedEl===key?"sel":"")+'" data-el="'+key+'" data-s="'+e.s+'" style="left:'+e.x+'%;top:'+e.y+'%;--gzi:'+(gs>0?(Math.round(1000/gs)/1000):1)+';'+boxCss+'transform:translate(-50%,-50%) scale('+gs+') rotate('+(e.r||0)+'deg)">'+sample+'<div style="font-size:9px;font-weight:800;letter-spacing:.08em;margin-top:4px;color:#FFB020;text-transform:uppercase">'+esc(e.label)+'</div>'+gizmo+'</div>';
+  return '<div class="d-el '+(selectedEl===key?"sel ":"")+(e.w?"boxed":"")+'" data-el="'+key+'" data-s="'+e.s+'" style="left:'+e.x+'%;top:'+e.y+'%;--gzi:'+(gs>0?(Math.round(1000/gs)/1000):1)+';'+boxCss+'transform:translate(-50%,-50%) scale('+gs+') rotate('+(e.r||0)+'deg)">'+sample+'<div style="font-size:9px;font-weight:800;letter-spacing:.08em;margin-top:4px;color:#FFB020;text-transform:uppercase">'+esc(e.label)+'</div>'+gizmo+'</div>';
 }
 function paintCanvasEl(el,e){
   var gs=((design[designTab].globalScale||100)/100)*(e.s/100);
+  el.classList.toggle("boxed",!!e.w); /* v72: the moment a box width exists (even mid-drag), the text inside fills it and reflows */
   el.style.setProperty("--gzi",gs>0?String(Math.round(1000/gs)/1000):"1");
   el.style.left=e.x+"%"; el.style.top=e.y+"%";
   el.style.transform="translate(-50%,-50%) scale("+gs+") rotate("+(e.r||0)+"deg)";
@@ -4106,6 +4142,9 @@ function renderDesigner(){
   var h='<div class="canvas-bg" style="'+stageBgStyle(d)+'"></div><div class="canvas-shade" style="opacity:'+(d.overlay/100)+'"></div>';
   /* Hidden layers are NOT drawn on the designer canvas at all — like Figma/Photoshop with the eye off. They stay listed in the Layers panel on the right, where the eye brings them back. */
   Object.keys(d.els).forEach(function(k){if(d.els[k].show)h+=miniElHTML(designTab,k,d.els[k]);});
+  /* v72: snapping furniture — pink alignment guides + the live value
+     readout, shown by attachDrag only while a snapped drag is moving. */
+  h+='<div class="snap-guide snap-guide-v" id="snapGuideV" hidden></div><div class="snap-guide snap-guide-h" id="snapGuideH" hidden></div><div class="drag-readout" id="dragReadout" hidden></div>';
   cv.innerHTML=h;
   cv.querySelectorAll(".d-el").forEach(function(el){attachDrag(el,cv);el.addEventListener("pointerdown",function(){selectEl(el.getAttribute("data-el"));});});
   renderElList();
@@ -4199,6 +4238,7 @@ function publishDesignSoon(immediate){
   if(immediate)run(); else designPubTimer=setTimeout(run,500);
 }
 function designChanged(){renderDesigner();render();queueRoomWrite();publishDesignSoon(false);}
+var snapOn=true; /* v72: designer snapping — ON by default; the Snap button under the canvas turns it off. In-memory only, like the selected tab. */
 function attachDrag(el,cv){
   el.addEventListener("pointerdown",function(ev){
     var key=el.getAttribute("data-el"), e=design[designTab].els[key];
@@ -4230,25 +4270,89 @@ function attachDrag(el,cv){
     var startH=e.h?e.h:(el.offsetHeight/Math.max(1,rect.height))*100;
     var startHalfX=Math.max(6,Math.abs((ev.clientX-cx)*cosR+(ev.clientY-cy)*sinR));
     var startHalfY=Math.max(6,Math.abs(-(ev.clientX-cx)*sinR+(ev.clientY-cy)*cosR));
+    /* v72 — FIX: no jump on grab. Remember where inside the element the
+       pointer took hold (grabDX/grabDY = pointer position minus the
+       element's centre, in % of the canvas). The old move code set the
+       element's CENTRE to the pointer on the first move event, so an
+       element grabbed anywhere but its exact centre jumped until its
+       centre sat under the pointer — “select it and it jumps to the
+       centre, then only we can move”. Now the grabbed point stays under
+       the pointer for the whole drag, and selecting alone (a press with
+       no drag) moves nothing at all. */
+    var grabDX=((ev.clientX-rect.left)/rect.width)*100-e.x;
+    var grabDY=((ev.clientY-rect.top)/rect.height)*100-e.y;
+    /* v72 — position-snapping targets, captured once (nothing else moves
+       during this drag): the canvas centre and edges, plus every other
+       visible element's centre and edges — all in % of the canvas.
+       Each target says which centre value snaps (at) and where the pink
+       guide line goes (line). */
+    var gsMe=((design[designTab].globalScale||100)/100)*((e.s||100)/100);
+    var myHalfW=(el.offsetWidth*gsMe/Math.max(1,rect.width))*50;
+    var myHalfH=(el.offsetHeight*gsMe/Math.max(1,rect.height))*50;
+    function axisTargets(half,getCentre,getHalf){
+      var t=[{at:50,line:50},{at:half,line:0},{at:100-half,line:100}];
+      cv.querySelectorAll(".d-el").forEach(function(o){
+        if(o===el)return;
+        var oe=design[designTab].els[o.getAttribute("data-el")]; if(!oe)return;
+        var ogs=((design[designTab].globalScale||100)/100)*((oe.s||100)/100);
+        var c=getCentre(oe), hh=getHalf(o,ogs);
+        t.push({at:c,line:c});
+        t.push({at:c-hh+half,line:c-hh});
+        t.push({at:c+hh-half,line:c+hh});
+        t.push({at:c+hh+half,line:c+hh});
+        t.push({at:c-hh-half,line:c-hh});
+      });
+      return t;
+    }
+    var targetsX=axisTargets(myHalfW,function(oe){return oe.x;},function(o,ogs){return (o.offsetWidth*ogs/Math.max(1,rect.width))*50;});
+    var targetsY=axisTargets(myHalfH,function(oe){return oe.y;},function(o,ogs){return (o.offsetHeight*ogs/Math.max(1,rect.height))*50;});
+    var guideV=cv.querySelector("#snapGuideV"), guideH=cv.querySelector("#snapGuideH"), readout=cv.querySelector("#dragReadout");
+    function showReadout(t){if(readout){readout.textContent=t;readout.hidden=false;}}
+    function snapTo(val,targets){
+      var best=null,bd=1.4; /* snap when within 1.4% of the canvas */
+      for(var i=0;i<targets.length;i++){var dd=Math.abs(targets[i].at-val);if(dd<bd){bd=dd;best=targets[i];}}
+      return best;
+    }
     function move(me){
       if(mode==="scale"){
         var dist=Math.max(1,Math.hypot(me.clientX-cx,me.clientY-cy));
-        e.s=Math.max(20,Math.min(400,Math.round(ss*(dist/startDist))));
+        var ns=ss*(dist/startDist);
+        if(snapOn)ns=Math.round(ns/10)*10; /* v72: scale snaps to 10% steps — 100%, 110%, 150% land exactly */
+        e.s=Math.max(20,Math.min(400,Math.round(ns)));
+        if(snapOn)showReadout("Scale "+e.s+"%");
       } else if(mode==="scaleX"){
         var lx=(me.clientX-cx)*cosR+(me.clientY-cy)*sinR; /* pointer offset along the element's own X axis, displayed px */
-        e.w=Math.max(4,Math.min(100,Math.round(startW*Math.abs(lx)/startHalfX)));
+        var nw=startW*Math.abs(lx)/startHalfX;
+        if(snapOn)nw=Math.round(nw/5)*5; /* v72: box width snaps to round 5% steps */
+        e.w=Math.max(4,Math.min(100,Math.round(nw)));
+        if(snapOn)showReadout("Box width "+e.w+"%");
       } else if(mode==="scaleY"){
         var ly=-(me.clientX-cx)*sinR+(me.clientY-cy)*cosR; /* pointer offset along the element's own Y axis, displayed px */
-        e.h=Math.max(4,Math.min(100,Math.round(startH*Math.abs(ly)/startHalfY)));
+        var nh=startH*Math.abs(ly)/startHalfY;
+        if(snapOn)nh=Math.round(nh/5)*5; /* v72: box height snaps to round 5% steps */
+        e.h=Math.max(4,Math.min(100,Math.round(nh)));
+        if(snapOn)showReadout("Box height "+e.h+"%");
       } else if(mode==="rotate"){
         var ang=Math.atan2(me.clientY-cy,me.clientX-cx)*180/Math.PI;
         var nr=sr+(ang-startAng);
         nr=((nr+180)%360+360)%360-180;
-        if(me.shiftKey)nr=Math.round(nr/15)*15;
+        if(snapOn!==!!me.shiftKey)nr=Math.round(nr/15)*15; /* v72: rotation snaps to 15° steps while Snap is on — holding Shift flips the toggle for this one drag */
         e.r=Math.round(nr);
+        if(snapOn)showReadout("Rotate "+e.r+"°");
       } else {
-        var x=((me.clientX-rect.left)/rect.width)*100, y=((me.clientY-rect.top)/rect.height)*100;
+        /* v72: the pointer keeps its grab offset (no centre jump), then
+           the position snaps to the canvas centre/edges and to the other
+           elements' centres/edges, with pink guides while it holds. */
+        var x=((me.clientX-rect.left)/rect.width)*100-grabDX, y=((me.clientY-rect.top)/rect.height)*100-grabDY;
+        var gx=null, gy=null;
+        if(snapOn){
+          var bx=snapTo(x,targetsX); if(bx){x=bx.at;gx=bx.line;}
+          var by=snapTo(y,targetsY); if(by){y=by.at;gy=by.line;}
+        }
         e.x=Math.max(4,Math.min(96,x)); e.y=Math.max(5,Math.min(95,y));
+        if(guideV){if(gx!==null&&e.x===x){guideV.style.left=gx+"%";guideV.hidden=false;}else guideV.hidden=true;}
+        if(guideH){if(gy!==null&&e.y===y){guideH.style.top=gy+"%";guideH.hidden=false;}else guideH.hidden=true;}
+        if(snapOn)showReadout("X "+Math.round(e.x)+"% · Y "+Math.round(e.y)+"%");
       }
       paintCanvasEl(el,e);
     }
@@ -4261,6 +4365,14 @@ function syncDesignTabs(){
     x.classList.toggle("on",x.getAttribute("data-dt")===designTab);
   });
 }
+/* v72: the Snap toggle under the canvas — on by default, one tap off. */
+var snapToggleBtn=$("snapToggle");
+if(snapToggleBtn)snapToggleBtn.addEventListener("click",function(){
+  snapOn=!snapOn;
+  snapToggleBtn.classList.toggle("on",snapOn);
+  snapToggleBtn.setAttribute("aria-pressed",snapOn?"true":"false");
+  snapToggleBtn.textContent=snapOn?"Snap: On":"Snap: Off";
+});
 document.querySelectorAll("#designTabs button").forEach(function(b){b.addEventListener("click",function(){
   designTab=b.getAttribute("data-dt"); selectedEl=null;
   syncDesignTabs(); renderDesigner();
