@@ -53,7 +53,7 @@ a{color:inherit}
 .stage-badge{display:inline-block;font-size:.9em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;padding:.5em .9em;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(6px)}
 .stage-badge.live{background:var(--amber);color:#111;border-color:var(--amber)}
 .timer-ring{width:4.6em;height:4.6em;border-radius:50%;display:grid;place-items:center;margin:0 auto;background:conic-gradient(var(--amber) calc(var(--p)*1%), rgba(255,255,255,.22) 0)}
-.timer-ring b{width:3.7em;height:3.7em;border-radius:50%;background:rgba(0,0,0,.45);display:grid;place-items:center;font-family:Montserrat;font-size:1.5em;font-weight:900}
+.timer-ring b{width:80%;height:80%;border-radius:50%;background:rgba(0,0,0,.45);display:grid;place-items:center;font-family:Montserrat;font-size:1.5em;font-weight:900} /* v79: the inner disc is sized in % of the ring, not em — at 3.7em with its own 1.5em font-size it computed to 5.55em, wider than the 4.6em ring itself, so the dark disc swallowed the accent ring whole and the timer rendered as a plain solid blob tinted by the background. 80% of 4.6em is the intended 3.7em disc, leaving the accent ring visible around it. */
 .timer-cap{font-size:.55em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-top:.35em}
 .q-kicker{font-size:.8125em;font-weight:800;letter-spacing:.16em;text-transform:uppercase;opacity:.85}
 .q-text{font-family:Montserrat;font-weight:900;line-height:1.04;font-size:1.5em;max-width:30em;margin:.35em auto 0;text-wrap:balance}
@@ -147,7 +147,7 @@ a{color:inherit}
 .stage-mute{position:fixed;top:10px;z-index:48;background:rgba(0,0,0,.45);border-color:rgba(255,255,255,.3);color:#fff;backdrop-filter:blur(6px)}
 .stage-mute.left{left:10px}.stage-mute.right{right:10px}
 /* v35: persistent error line — stays on screen until the problem is actually fixed; never used for success claims */
-.live-error{position:fixed;left:50%;transform:translateX(-50%);bottom:52px;z-index:47;max-width:min(680px,92vw);padding:11px 16px;border-radius:14px;background:rgba(69,10,10,.93);border:1.5px solid var(--red);color:#FECACA;font-size:13.5px;font-weight:700;line-height:1.45;text-align:center;backdrop-filter:blur(8px)}
+.live-error{position:fixed;left:50%;transform:translateX(-50%);bottom:52px;z-index:47;max-width:min(680px,92vw);padding:11px 16px;border-radius:14px;background:rgba(69,10,10,.93);border:1.5px solid var(--red);color:#FECACA;font-size:13.5px;font-weight:700;line-height:1.45;text-align:center;backdrop-filter:blur(8px);pointer-events:none} /* v80: the banner is a message, never a control — it sits at bottom:52px, centred, directly across the player join dock (bottom:12px, z-index 45), so while it was up it swallowed the taps meant for the name field and the Join button underneath it. Like the connection pill and the toast, it now lets every tap pass through to the form below. */
 
 /* player stage */
 .p-head{min-width:21em;max-width:88vw;padding:.8em 1.1em;border-radius:1em;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(8px)}
@@ -920,7 +920,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v78";
+var BUILD_VERSION="Build v80";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -2401,7 +2401,7 @@ function playerJoinFrom(prefix){
   function setStatus(m,c){var el=$("joinStatus2");if(el){el.textContent=m;el.className="statusline "+(c||"wait")}}
   if(code.length<3){setStatus("Enter the room code from Admin first.");return;}
   if(!name){setStatus("Enter your name so the host knows who you are.");$("joinName2").focus();return;}
-  var s=getDb(); if(!s){setStatus("⚠ Live connection unavailable in this browser.");return;}
+  var s=getDb(); if(!s){live.joinError="Live connection unavailable in this browser — the game library did not load. Reload this screen, then tap Join again.";setStatus("⚠ "+live.joinError);renderJoinDocks();updateLiveUI();return;} /* v80: the reason is ALSO put in the player dock itself (live.joinError). setStatus writes only to the Join screen's status line, which a player sitting on a Player screen never sees — so when the Firebase library had not loaded on that device, the Join tap used to change nothing anywhere the player could see and the button looked dead. */
   /* v54: before anything else, ONE read of the shared /todayRoom node.
      If Admin has set (or changed) today's code there and this screen
      is about to join a DIFFERENT code, that code is simply wrong —
@@ -2410,7 +2410,10 @@ function playerJoinFrom(prefix){
      real room. When the node is absent, the typed code stands. */
   if(playerJoinFrom._tc!==code){
     playerJoinFrom._tc=code;
-    fetchTodayRoomCode().then(function(shared){
+    /* v80: the check is raced against ONE 6-second local timer. fetchTodayRoomCode is a single .once() read with no timeout of its own: on a device whose Firebase socket is stalled (the library loaded but the connection never came up — the screen sits on “Not connected”), that read simply never resolves, so the tap died right here with no status, no error and no state change — the Join button looked broken and every further tap stacked another hanging read. On timeout the read counts as “no shared code” (shared=null), exactly like the node being absent: the join proceeds with the typed code, and the room read that follows still verifies the room really exists before any seat is claimed. The timer is local only — it makes no server calls and retries nothing. */
+    var tcGate=fetchTodayRoomCode();
+    var tcSlow=new Promise(function(res){setTimeout(function(){res(null);},6000);});
+    Promise.race([tcGate,tcSlow]).then(function(shared){
       if(shared&&shared!==code){
         playerJoinFrom._tc=null;
         live.joinError="Wrong code — today's room is QUIZ-"+shared+", not QUIZ-"+code+". Admin changed today's code, so the old code has no room. This screen now has the new code — tap Join again to join QUIZ-"+shared+".";
@@ -2434,6 +2437,21 @@ function playerJoinFrom(prefix){
   if(live.mode==="player"&&live.code===code&&live.joinPending){setStatus("Still connecting — writing your seat into the room… You are not in yet.");return;}
   if(live.mode!=="offline") disconnectLive(true);
   live.joinPending=true; live.joinStartedAt=Date.now();
+  /* v80: arm the join watchdog — live.joinWaitTimer has been CLEARED on
+     every exit path since v38 (playerSeatCheck on success, cancelJoin,
+     disconnectLive inside failJoin) but nothing ever SET it, so a join
+     whose room read or seat claim never answered hung forever: the dock
+     sat on “Joining…” with the Join buttons disabled by syncJoinBusyUI
+     and no message anywhere. ONE local timer per tap, 15 seconds (the
+     Host login's own no-answer bound is 14s): if the join is still
+     unconfirmed when it fires, the join ends honestly through failJoin
+     — form back, reason in the dock, next tap starts clean. It makes
+     no server calls, retries nothing and polls nothing. */
+  if(live.joinWaitTimer){clearTimeout(live.joinWaitTimer);live.joinWaitTimer=null;}
+  live.joinWaitTimer=setTimeout(function(){
+    live.joinWaitTimer=null;
+    if(live.mode==="player"&&live.code===code&&live.joinPending&&!live.assigned)failJoin("The game server did not answer — you are NOT in the game. Check this device's internet connection, then tap Join again.");
+  },15000);
   live.mode="player"; live.code=code; live.myName=name.slice(0,18); live.connected=false; live.assigned=false; live.mySlot=null; live.wantSlot=pendingWantSlot; pendingWantSlot=null; live.joinFromSlot=live.wantSlot; live.clientId=persistedClientId((live.wantSlot===0||live.wantSlot===1)?("slot"+live.wantSlot):"join"); live.joinError=""; live.hasValidState=false; live.emptyRoom=false; live.claimDone=false; live.claimStamp=0; live.lastRowHostSeq=null; live.lastRowTs=null;
   lastHostState=null; liveMyAnswer=null; liveMyIdx=-1; live.readyPending=false; live.readyWant=null; live.answerPending=false;
   savePlayerDaySession(code,live.wantSlot); /* v21: remember the CODE (and slot) for the whole day — the name is per-session and is never stored */
@@ -3491,7 +3509,7 @@ function playerStageHTML(i){
   var cornerTxt=cornerTimerHTML();
   if(cornerTxt)h+='<div class="corner-timer">'+cornerTxt+'</div>';
   h+='<div class="stage-el'+(d.els.header.w?" boxed":"")+'" style="'+elStyle(d.els.header)+'"><div class="p-head"><b>'+esc(p.name)+'</b><span>vs '+esc(other.name)+' ('+other.score+' pts)</span><div><strong>'+p.score+'</strong> <span>points · '+p.correct+' correct · streak '+p.streak+'</span></div></div></div>';
-  if(d.els.timer)h+='<div class="stage-el'+(d.els.timer.w?" boxed":"")+'" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>'; /* v76: the designed Timer layer on the live player screens — the same timerHTML() the Host renders, in the chosen timer style, positioned/sized/hidden from the designer like every other layer */
+  if(d.els.timer&&state.phase==="playing"&&state.timerDur>0)h+='<div class="stage-el'+(d.els.timer.w?" boxed":"")+'" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>'; /* v76: the designed Timer layer on the live player screens — the same timerHTML() the Host renders, in the chosen timer style, positioned/sized/hidden from the designer like every other layer · v79: ONLY while a question countdown is actually running (phase "playing" with a timer set). In the lobby — "Waiting for Start…", connected or not — and on the reveal/finished screens there is no countdown, so the layer is not rendered at all: a static full "10 SECONDS LEFT" circle sat in the lobby looking like an odd blob. The designer's sample timer is unaffected — it renders from timerSample() in the designer, not from here, so the layer can still be seen and styled there. */
   var body="";
   if(isLiveOther){
     body='<div class="p-wait">This device is playing as <b>'+esc(state.players[live.mySlot].name)+'</b>.<br>Your controller is on your own screen — this screen belongs to '+esc(p.name)+'.</div>';
