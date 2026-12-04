@@ -930,7 +930,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v91";
+var BUILD_VERSION="Build v92";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1240,6 +1240,7 @@ var revealStartedAt=0; /* v51: when the current reveal began ON THIS SCREEN (loc
 var localRevealIdx=-1; /* v89 FALLBACK REVEAL: the question idx this follower screen (Host TV viewer / player iPad) has revealed on its OWN local countdown because the host's reveal row had not arrived by the time the countdown reached 0 — display only, never written to Firebase; the authoritative reveal (scores, winner, the 10-second break) still arrives as a room-row change and simply takes over, since the reveal rendering is identical either way */
 var localAnswerIdx=-1; /* v89: the question idx whose REAL answer + Why this follower already holds locally — the host publishes them with the question itself (see hostOwnedState), so the fallback never has to guess an answer; -1 while no answer is held for the current question */
 var localRevealStartedAt=0; /* v90: when THIS screen's own fallback reveal began (local clock) — the 10-second Automatic dwell ("Next question in…") now starts from THIS stamp on a fallback reveal, instead of waiting for the host's reveal row to stamp revealStartedAt: the answer no longer sits in a dead wait before the countdown starts. When the authoritative reveal row lands, applyRemoteState adopts this stamp as revealStartedAt, so the countdown continues from where the local one had reached — no restart, no double count, no second dwell. Display only, like the fallback itself; the advance still arrives as a room-row change. */
+var localAdvanceIdx=-1; /* v92 LOCAL ADVANCE: the question idx this follower screen (Host TV viewer / player iPad) moved to ON ITS OWN when its Automatic dwell ended but the host's next-question row had not arrived — the fix for the Q3/Q4 stall, where the screens sat on “Next question in 01…” long after the countdown finished. Display + interaction state only, never written to Firebase; the host stays authoritative for scores and the winner. The host's row for this same idx retires it (applyRemoteState runs the one-shot answer safeguard there). -1 while no local advance is outstanding. */
 function localRevealActive(){return state.phase==="playing"&&localRevealIdx===state.idx&&localAnswerIdx===state.idx;}
 function showingReveal(){return state.phase==="reveal"||localRevealActive();}
 function getTotal(){return state.active.length||state.questions.length}
@@ -2209,6 +2210,7 @@ function hostOwnedState(){
   m.questionText=(state.phase==="playing"||state.phase==="reveal")&&q?q.text:null;
   m.correctAnswer=(state.phase==="playing"||state.phase==="reveal"||state.phase==="finished")&&q?q.answer:null;
   m.questionWhy=(state.phase==="playing"||state.phase==="reveal"||state.phase==="finished")&&q?(qWhy(q)||null):null; /* v62: the explanation rode with the reveal only · v89: the answer and its Why now ride with the QUESTION from the moment it starts (same fields, same existing question-start write — no extra write, no extra call), so every follower screen already holds them locally and can reveal on its own countdown when the reveal row is delayed (see localRevealIdx); follower screens still render them ONLY at a reveal — their own local fallback or the host's row, whichever comes first */
+  m.qList=(state.phase==="playing"||state.phase==="reveal")&&state.active&&state.active.length?state.active.map(function(q){return{t:q.text,a:q.answer===true,w:qWhy(q)};}):null; /* v92: the round's FULL question list (text + answer + Why for every statement) rides with the game. It changes only when a game starts, so this tab's delta writer (writeRoomState) sends it once with the Start write and never again during the round — the row stays ~2–3 KB and per-question traffic is unchanged. Followers adopt it in applyRemoteState, so in Automatic mode a screen whose dwell has ended can move to the next question ITSELF (the local advance in the follow tick) instead of sitting on “Next question in 01…” until a late host row lands; before v92 the row carried only the CURRENT question, so a follower physically had nothing to advance to. The answers already rode with each question for the v89 fallback reveal — this extends the same local knowledge to the whole round; nothing new is exposed and scoring stays with the host. */
   for(var i=0;i<2;i++){
     m["players/"+i+"/score"]=state.players[i].score;
     m["players/"+i+"/correct"]=state.players[i].correct;
@@ -3245,6 +3247,36 @@ function applyRemoteState(pl){
      the room row — chime the moment it enters the reveal, fanfare the
      moment the winner lands. Transition-only: a re-delivered row for
      the phase this screen is already in stays silent. */
+  /* v92 LOCAL-ADVANCE bookkeeping: this screen moved to question
+     localAdvanceIdx on its own (follow tick) because the host's
+     next-question row was late. Two rules keep that safe here:
+     (1) NEVER ROLL BACK — a re-delivered REVEAL row for the earlier
+     question (an unrelated player patch during the reveal makes
+     Firebase re-send that snapshot) must not drag this screen back
+     to the old question; the host's own advance row is already on
+     its way and will match this screen exactly, so the stale row is
+     ignored whole.
+     (2) THE ANSWER SAFEGUARD — when the host's playing row for the
+     locally-advanced question DOES arrive: if this player tapped an
+     answer for it before the host had itself moved on, the host's
+     adoption gate (hostRowChanged takes an answer only for the
+     question it is on, while playing) refused that tap, and the
+     row's answersLocked for this seat proves it — so the local lock
+     is cleared and the player simply taps again, now that the host
+     is on this question. A tap can therefore never be scored
+     against the wrong question, and never sits falsely “locked in”
+     for a question the host never received. Any other row retires
+     the local advance without touching answers. */
+  if(localAdvanceIdx>=0&&validIdx!==null){
+    if(pl.phase==="reveal"&&validIdx<localAdvanceIdx&&state.phase==="playing")return; /* stale re-delivered reveal — ignore it whole */
+    if(validIdx===localAdvanceIdx&&pl.phase==="playing"){
+      if(live.mode==="player"&&(live.mySlot===0||live.mySlot===1)&&liveMyAnswer!==null&&!(pl.answersLocked&&pl.answersLocked[live.mySlot])){
+        liveMyAnswer=null; live.answerPending=false;
+        toast("The host hadn't reached this question when you tapped — tap your answer again");
+      }
+      localAdvanceIdx=-1;
+    } else localAdvanceIdx=-1;
+  }
   if(pl.phase==="reveal"&&state.phase!=="reveal"&&localRevealIdx!==validIdx)sfxReveal(); /* v89: no second chime when this screen already chimed for its own local fallback reveal of this same question */
   if(pl.phase==="finished"&&state.phase!=="finished")sfxWinner();
   /* v51: stamp the moment THIS screen enters the reveal — the player
@@ -3300,8 +3332,20 @@ function applyRemoteState(pl){
     if(confirmedWant)toast("✅ Host confirmed — you're ready, "+dispName(live.mySlot));
   }
   var totalN=(typeof pl.total==="number"&&isFinite(pl.total)&&pl.total>0)?Math.floor(pl.total):0;
-  var qs=[]; for(var i=0;i<totalN;i++)qs.push({text:"",answer:false});
-  if(pl.questionText!=null&&validIdx!==null&&qs[validIdx])qs[validIdx]={text:pl.questionText,answer:pl.correctAnswer===null?false:pl.correctAnswer,why:typeof pl.questionWhy==="string"?pl.questionWhy:""};
+  var qs=[];
+  /* v92: when the host's row carries the round's full question list
+     (qList, published at Start — see hostOwnedState), this screen
+     holds EVERY question locally, not just the current one: that is
+     what the local advance in the follow tick moves to when the
+     host's next-question row is late. Firebase may hand the list
+     back as an array or as a numeric-keyed object — both are read. */
+  var ql=pl.qList;
+  if(ql&&typeof ql==="object"){
+    var qKeys=Object.keys(ql).filter(function(k){return /^\d+$/.test(k);}).sort(function(a,b){return (+a)-(+b);});
+    qKeys.forEach(function(k){var e=ql[k]||{};qs.push({text:typeof e.t==="string"?e.t:"",answer:e.a===true,why:typeof e.w==="string"?e.w:""});});
+  }
+  if(!qs.length){for(var qi=0;qi<totalN;qi++)qs.push({text:"",answer:false});} /* no qList (a host build older than v92) — placeholders exactly as before, only the current question filled below */
+  if(pl.questionText!=null&&validIdx!==null&&qs[validIdx]&&qs[validIdx].text==="")qs[validIdx]={text:pl.questionText,answer:pl.correctAnswer===null?false:pl.correctAnswer,why:typeof pl.questionWhy==="string"?pl.questionWhy:""}; /* the current question's own fields still fill a placeholder — with qList present the entry is already real and this changes nothing */
   if(qs.length)state.active=qs;
   /* v89: fallback-reveal bookkeeping for THIS screen — a playing row
      that carries the real answer (the host publishes it with the
@@ -5827,6 +5871,52 @@ setInterval(function(){
          still arrives as a room-row change from the host. */
       if(currentView==="p1"){var rp1=$("p1Stage"); if(rp1){rp1.innerHTML=playerStageHTML(0);applyAccent(rp1,liveDesign.player1);}}
       else if(currentView==="p2"){var rp2=$("p2Stage"); if(rp2){rp2.innerHTML=playerStageHTML(1);applyAccent(rp2,liveDesign.player2);}}
+      /* v92 LOCAL ADVANCE — the Q3/Q4 fix. This screen's dwell has
+         FULLY ended (the corner has counted “Next question in…”
+         down past 01) and the host's next-question row still has
+         not arrived: in Automatic mode the screen moves on ITSELF,
+         to the next question it already holds from the list the
+         host published at Start (qList — see hostOwnedState /
+         applyRemoteState). Strictly gated so it can only ever
+         continue a game the host is already running:
+           · followers only (viewer / player) — the host tab
+             advances through its own scheduleAutoAdvance, never here;
+           · the AUTHORITATIVE reveal row for this question has
+             arrived (phase is “reveal”), so this question's scores
+             on this screen are the host's final ones — a screen
+             still on its v89 fallback reveal keeps waiting for that
+             row, and the moment it lands the v90 takeover stamp
+             usually means this dwell is already over and the
+             advance fires on this very tick;
+           · never the round's last question — the winner / next
+             round still arrives as the host's row, with its
+             authoritative winner name and session change;
+           · the next question must be REALLY held locally (qList
+             entry with text) — a placeholder is never advanced to.
+         Nothing is written to Firebase. Answers stay safe: a tap
+         on the new question is written with that question's own
+         idx (liveMyIdx moves with the advance), the host adopts an
+         answer only for the question IT is on while playing
+         (hostRowChanged), and applyRemoteState runs the one-shot
+         safeguard if a tap beat the host's own advance. When the
+         host's row lands it matches this screen exactly — same idx,
+         same phase — and keepLocalTime keeps this screen's
+         already-running countdown from bouncing back up. */
+      if((live.mode==="viewer"||live.mode==="player")&&state.phase==="reveal"&&revealStartedAt&&Date.now()-revealStartedAt>=AUTO_REVEAL_DWELL_MS&&state.idx<getTotal()-1){
+        var nq=state.active[state.idx+1];
+        if(nq&&nq.text){
+          state.idx++;
+          state.answers=[null,null]; state.pAns=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0];
+          state.phase="playing"; state.timeLeft=state.timerDur; state.questionStartedAt=Date.now();
+          revealStartedAt=0; localRevealIdx=-1; localRevealStartedAt=0; lastDwellN=null;
+          localAnswerIdx=state.idx; /* the v89 fallback is armed for the new question too — its answer is held locally from qList */
+          localAdvanceIdx=state.idx;
+          liveMyIdx=state.idx; liveMyAnswer=null; live.answerPending=false;
+          var ahs=$("hostStage"); if(ahs&&currentView==="host"){ahs.innerHTML=hostStageHTML();applyAccent(ahs,hostDesign());}
+          var as1=$("p1Stage"); if(as1&&currentView==="p1"){as1.innerHTML=playerStageHTML(0);applyAccent(as1,liveDesign.player1);}
+          var as2=$("p2Stage"); if(as2&&currentView==="p2"){as2.innerHTML=playerStageHTML(1);applyAccent(as2,liveDesign.player2);}
+        }
+      }
       return;
     }
     if(live.mode!=="viewer"&&live.mode!=="player")return;
