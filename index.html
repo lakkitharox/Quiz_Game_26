@@ -200,7 +200,7 @@ a{color:inherit}
 .canvas-shade{position:absolute;inset:0;background:#000}
 .d-el{position:absolute;transform:translate(-50%,-50%);cursor:grab;user-select:none;-webkit-user-select:none;text-align:center;padding:6px;border-radius:10px;outline:2px dashed transparent;outline-offset:3px;white-space:nowrap;font-size:10px}
 .d-el:active{cursor:grabbing}
-.d-el.sel{outline-color:var(--amber);outline-style:solid}
+.d-el.sel{outline-color:#FF9E1B;outline-style:dashed;outline-offset:4px}
 .d-el .mini-badge{font-size:.9em;font-weight:800;letter-spacing:.12em;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35)}
 .d-el .mini-q{font-family:Montserrat;font-weight:900;font-size:1.5em;line-height:1.1;max-width:230px;white-space:normal}
 .d-el .mini-score{padding:8px 14px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);font-family:Montserrat}
@@ -251,28 +251,34 @@ a{color:inherit}
    screen's own properties (background, colours, screen scale). --- */
 .props-panel.no-sel .props-only-sel{display:none}
 .props-panel:not(.no-sel) .props-only-idle{display:none}
-/* --- 2D gizmo on the canvas only — bounding box, corner scale handles, top rotate handle, drag body to move. No mode buttons. --- */
+/* --- v70: the 2D gizmo, LUTAS-style — round orange handles sitting on the
+   selected element's border: corners scale it, sides resize its box on
+   that axis only, the top round handle rotates it on a dashed stem, the
+   dark centre handle moves it. Handles are counter-scaled by --gzi (set
+   from the element's own scale) so they stay the same grabbable size
+   whatever size the element is. No mode buttons. --- */
 .field textarea{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:10px 11px;resize:vertical;min-height:64px;line-height:1.5;font:inherit}
-.d-el .gz{position:absolute;z-index:6;touch-action:none}
-.d-el .gz-scl{width:20px;height:20px;border-radius:5px;background:#fff;border:2px solid #111;box-shadow:0 2px 8px rgba(0,0,0,.45)}
-.d-el .gz-tl{left:-10px;top:-10px;cursor:nwse-resize}
-.d-el .gz-tr{right:-10px;top:-10px;cursor:nesw-resize}
-.d-el .gz-bl{left:-10px;bottom:-10px;cursor:nesw-resize}
-.d-el .gz-br{right:-10px;bottom:-10px;cursor:nwse-resize}
-.d-el .gz-edge{width:20px;height:20px;border-radius:5px;background:#fff;border:2px solid #111;box-shadow:0 2px 8px rgba(0,0,0,.45)}
-.d-el .gz-l{left:-10px;top:50%;transform:translateY(-50%);cursor:ew-resize}
-.d-el .gz-r{right:-10px;top:50%;transform:translateY(-50%);cursor:ew-resize}
-.d-el .gz-t{top:-10px;left:50%;transform:translateX(-50%);cursor:ns-resize}
-.d-el .gz-b{bottom:-10px;left:50%;transform:translateX(-50%);cursor:ns-resize}
+.d-el .gz{position:absolute;z-index:6;touch-action:none;width:calc(26px*var(--gzi,1));height:calc(26px*var(--gzi,1));border-radius:50%;background:#FF9E1B;border:2px solid #FFF7E8;box-shadow:0 2px 8px rgba(0,0,0,.5);display:grid;place-items:center;color:#fff;font-size:calc(14px*var(--gzi,1));font-weight:900;line-height:1}
+.d-el .gz-tl{left:calc(-13px*var(--gzi,1));top:calc(-13px*var(--gzi,1));cursor:nwse-resize}
+.d-el .gz-tr{right:calc(-13px*var(--gzi,1));top:calc(-13px*var(--gzi,1));cursor:nesw-resize}
+.d-el .gz-bl{left:calc(-13px*var(--gzi,1));bottom:calc(-13px*var(--gzi,1));cursor:nesw-resize}
+.d-el .gz-br{right:calc(-13px*var(--gzi,1));bottom:calc(-13px*var(--gzi,1));cursor:nwse-resize}
+.d-el .gz-l{left:calc(-13px*var(--gzi,1));top:50%;margin-top:calc(-13px*var(--gzi,1));cursor:ew-resize}
+.d-el .gz-r{right:calc(-13px*var(--gzi,1));top:50%;margin-top:calc(-13px*var(--gzi,1));cursor:ew-resize}
+.d-el .gz-t{top:calc(-13px*var(--gzi,1));left:50%;margin-left:calc(-13px*var(--gzi,1));cursor:ns-resize}
+.d-el .gz-b{bottom:calc(-13px*var(--gzi,1));left:50%;margin-left:calc(-13px*var(--gzi,1));cursor:ns-resize}
+.d-el .gz-c{left:50%;top:50%;margin:calc(-13px*var(--gzi,1)) 0 0 calc(-13px*var(--gzi,1));background:#1F2937;border-color:#FF9E1B;color:#FF9E1B;cursor:move}
+.d-el .gz-rot{left:50%;margin-left:calc(-13px*var(--gzi,1));top:calc(-42px*var(--gzi,1));cursor:grab}
+.d-el .gz-rot.b{top:auto;bottom:calc(-42px*var(--gzi,1))}
+.d-el .gz-line{position:absolute;left:50%;margin-left:-1px;top:calc(-16px*var(--gzi,1));width:0;height:calc(16px*var(--gzi,1));border-left:2px dashed #FF9E1B;z-index:5}
+.d-el .gz-line.b{top:auto;bottom:calc(-16px*var(--gzi,1))}
+.d-el .gz-deg{position:absolute;left:50%;transform:translateX(-50%);top:calc(-74px*var(--gzi,1));background:#111827;color:#FF9E1B;font-size:calc(11px*var(--gzi,1));font-weight:900;padding:calc(3px*var(--gzi,1)) calc(8px*var(--gzi,1));border-radius:999px;white-space:nowrap;z-index:6}
+.d-el .gz-deg.b{top:auto;bottom:calc(-74px*var(--gzi,1))}
 .mini-podium{display:flex;gap:6px;align-items:flex-end}
 .mini-podium .mp{padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);font-family:Montserrat;font-weight:800;font-size:1.1em}
 .mini-podium .mp1{padding-top:16px}
 .stage-el.join-form-el{width:min(560px,94vw)}
 .stage-el.lb-podium-el{width:min(1180px,94vw)}
-.d-el .gz-rot{left:50%;top:-34px;transform:translateX(-50%);width:22px;height:22px;border-radius:50%;background:#fff;border:2px solid #111;cursor:grab;box-shadow:0 2px 8px rgba(0,0,0,.45)}
-.d-el .gz-rot::after{content:"↻";position:absolute;inset:0;display:grid;place-items:center;font-size:13px;font-weight:900;color:#111}
-.d-el .gz-line{position:absolute;left:50%;top:-14px;width:2px;height:14px;background:var(--amber);transform:translateX(-50%);z-index:5}
-.d-el .gz-deg{position:absolute;left:50%;top:-58px;transform:translateX(-50%);background:#111;color:#FFB020;font-size:11px;font-weight:900;padding:3px 8px;border-radius:999px;white-space:nowrap;z-index:6}
 .d-el img{object-fit:contain}
 .toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;padding:12px 16px;border-radius:999px;font-weight:700;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:60;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:92vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
@@ -617,22 +623,28 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
     </nav>
     <div class="admin-main">
       <div class="admin-sec" data-sec="screens">
-      <!-- DESIGNER -->
+      <!-- DESIGNER — v70: three parts only. Screen tabs on top, the canvas
+           in the middle, one panel on the right: Layers, then Properties
+           for whatever is selected — or the Screen settings when nothing
+           is selected. The canvas is the final view: edits show on the
+           real screens as they are made. -->
       <div class="panel">
-        <h3>🎨 Screen designer</h3>
-        <p id="publishStatus" style="font-weight:700;font-size:13px;margin:0 0 10px"></p>
-        <div class="design-tabs" id="designTabs">
-          <button data-dt="hostIdle" class="on">🖥 Host — Idle</button>
-          <button data-dt="hostGame">🎮 Host — Game</button>
+        <div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap">
+          <h3 style="margin:0">Screen designer</h3>
+          <p id="publishStatus" style="font-weight:700;font-size:13px;margin:0"></p>
+        </div>
+        <div class="design-tabs" id="designTabs" style="margin-top:12px">
+          <button data-dt="hostIdle" class="on">Host — Idle</button>
+          <button data-dt="hostGame">Host — Game</button>
           <button data-dt="player1">Team 1</button>
           <button data-dt="player2">Team 2</button>
-          <button data-dt="join">📱 Join</button>
-          <button data-dt="leaderboard">🏆 Leaderboard TV</button>
+          <button data-dt="join">Join</button>
+          <button data-dt="leaderboard">Leaderboard</button>
         </div>
         <div class="designer-layout">
           <div class="canvas-col">
             <div class="canvas-shell"><div class="canvas" id="designCanvas"></div></div>
-            <p class="canvas-hint">Drag an object to move it. Drag a corner to scale the box, a side to change width or height, the top handle to rotate. Click empty space to deselect.</p>
+            <p class="canvas-hint">Click an object to select it. Drag to move · corner handle scales it · side handles resize its box · top handle rotates it.</p>
           </div>
           <aside class="props-panel no-sel" id="propsPanel" aria-label="Layers and properties">
             <div class="props-sec">
@@ -644,47 +656,37 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
               <div id="elInspector"></div>
             </div>
             <div class="props-sec props-only-idle">
-              <h4>Background &amp; colours</h4>
-        <div class="row3">
-          <div class="field"><label>Type</label><select id="bgMode"><option value="gradient">Gradient</option><option value="color">Solid colour</option><option value="image">Image</option></select></div>
-          <div class="field"><label>Colour 1</label><input type="color" id="bg1"></div>
-          <div class="field"><label>Colour 2</label><input type="color" id="bg2"></div>
-        </div>
-        <div class="row2">
-          <div class="field"><label>Image URL</label><input id="bgImage" placeholder="https://…"></div>
-          <div class="field"><label>…or upload image</label><input type="file" id="bgFile" accept="image/*"></div>
-        </div>
-        <div class="row3">
-          <div class="field"><label>Dark shade — <span id="overlayVal"></span></label><input type="range" id="bgOverlay" min="0" max="85" step="1"></div>
-          <div class="field"><label>Accent</label><input type="color" id="accentCol"></div>
-          <div class="field"><label>Text</label><input type="color" id="textCol"></div>
-        </div>
-        <div class="field"><label>Presets</label><div class="preset-row" id="presetRow"></div></div>
-            </div>
-            <div class="props-sec props-only-idle">
-              <h4>Screen scale &amp; layout</h4>
-        <div class="row2">
-          <div class="field"><label>Screen scale — <span id="globalScaleVal"></span></label><input type="range" id="globalScale" min="25" max="300" step="5"><div class="scale-presets" id="globalScalePresets"><button type="button" data-gs="25">25%</button><button type="button" data-gs="50">50%</button><button type="button" data-gs="75">75%</button><button type="button" data-gs="100">100%</button><button type="button" data-gs="150">150%</button><button type="button" data-gs="200">200%</button><button type="button" data-gs="250">250%</button><button type="button" data-gs="300">300%</button></div></div>
-          <div class="field"><label>Layout</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="resetLayoutBtn">↺ Reset this screen</button><button class="btn small" id="resetAllDesignBtn">Reset all</button></div></div>
-        </div>
-            </div>
-            <div class="props-sec props-only-idle">
-              <h4>Timer &amp; button styles</h4>
-        <div class="field"><label>Timer style</label>
-          <div class="seg" id="timerStyleSeg"><button data-tstyle="ring">◉ Ring</button><button data-tstyle="bar">▬ Bar</button><button data-tstyle="big">Big numbers</button><button data-tstyle="minimal">Minimal pill</button></div>
-        </div>
-        <div class="field"><label>MYTH / FACT buttons</label>
-          <div class="seg" id="btnStyleSeg"><button data-bstyle="classic">Classic blocks</button><button data-bstyle="pill">Pill</button><button data-bstyle="soft">Soft 3D</button><button data-bstyle="outline">Outline</button><button data-bstyle="sharp">Sharp</button></div>
-        </div>
-        <div class="field"><label>Button size — <span id="btnScaleVal"></span></label><input type="range" id="btnScale" min="25" max="300" step="5"><div class="scale-presets" id="btnScalePresets"><button type="button" data-bs="25">25%</button><button type="button" data-bs="50">50%</button><button type="button" data-bs="75">75%</button><button type="button" data-bs="100">100%</button><button type="button" data-bs="150">150%</button><button type="button" data-bs="200">200%</button><button type="button" data-bs="250">250%</button><button type="button" data-bs="300">300%</button></div></div>
-        <div class="row2">
-          <div class="field"><label>FACT button colour</label><input type="color" id="trueCol"></div>
-          <div class="field"><label>MYTH button colour</label><input type="color" id="falseCol"></div>
-        </div>
-        <div class="row2">
-          <div class="field"><label>FACT button label</label><input id="trueLabelInput" maxlength="14"></div>
-          <div class="field"><label>MYTH button label</label><input id="falseLabelInput" maxlength="14"></div>
-        </div>
+              <h4>Screen</h4>
+              <div class="field"><label>Background</label><select id="bgMode"><option value="gradient">Gradient</option><option value="color">Solid colour</option><option value="image">Image</option></select></div>
+              <div class="row2">
+                <div class="field"><label>Colour 1</label><input type="color" id="bg1"></div>
+                <div class="field"><label>Colour 2</label><input type="color" id="bg2"></div>
+              </div>
+              <div class="field"><label>Image URL</label><input id="bgImage" placeholder="https://…"></div>
+              <div class="field"><label>Upload image</label><input type="file" id="bgFile" accept="image/*"></div>
+              <div class="field"><label>Shade — <span id="overlayVal"></span></label><input type="range" id="bgOverlay" min="0" max="85" step="1"></div>
+              <div class="row2">
+                <div class="field"><label>Accent</label><input type="color" id="accentCol"></div>
+                <div class="field"><label>Text</label><input type="color" id="textCol"></div>
+              </div>
+              <div class="field"><label>Presets</label><div class="preset-row" id="presetRow"></div></div>
+              <div class="field"><label>Screen scale — <span id="globalScaleVal"></span></label><input type="range" id="globalScale" min="25" max="300" step="5"><div class="scale-presets" id="globalScalePresets"><button type="button" data-gs="25">25%</button><button type="button" data-gs="50">50%</button><button type="button" data-gs="75">75%</button><button type="button" data-gs="100">100%</button><button type="button" data-gs="150">150%</button><button type="button" data-gs="200">200%</button><button type="button" data-gs="250">250%</button><button type="button" data-gs="300">300%</button></div></div>
+              <div class="field"><label>Timer style</label>
+                <div class="seg" id="timerStyleSeg"><button data-tstyle="ring">Ring</button><button data-tstyle="bar">Bar</button><button data-tstyle="big">Big numbers</button><button data-tstyle="minimal">Pill</button></div>
+              </div>
+              <div class="field"><label>MYTH / FACT buttons</label>
+                <div class="seg" id="btnStyleSeg"><button data-bstyle="classic">Classic</button><button data-bstyle="pill">Pill</button><button data-bstyle="soft">Soft</button><button data-bstyle="outline">Outline</button><button data-bstyle="sharp">Sharp</button></div>
+              </div>
+              <div class="field"><label>Button size — <span id="btnScaleVal"></span></label><input type="range" id="btnScale" min="25" max="300" step="5"><div class="scale-presets" id="btnScalePresets"><button type="button" data-bs="25">25%</button><button type="button" data-bs="50">50%</button><button type="button" data-bs="75">75%</button><button type="button" data-bs="100">100%</button><button type="button" data-bs="150">150%</button><button type="button" data-bs="200">200%</button><button type="button" data-bs="250">250%</button><button type="button" data-bs="300">300%</button></div></div>
+              <div class="row2">
+                <div class="field"><label>FACT colour</label><input type="color" id="trueCol"></div>
+                <div class="field"><label>MYTH colour</label><input type="color" id="falseCol"></div>
+              </div>
+              <div class="row2">
+                <div class="field"><label>FACT label</label><input id="trueLabelInput" maxlength="14"></div>
+                <div class="field"><label>MYTH label</label><input id="falseLabelInput" maxlength="14"></div>
+              </div>
+              <div class="field"><label>Layout</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="resetLayoutBtn">↺ Reset this screen</button><button class="btn small" id="resetAllDesignBtn">Reset all screens</button></div></div>
             </div>
           </aside>
         </div>
@@ -864,9 +866,9 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
     </div>
   </div>
   <div class="savebar" id="saveBarBottom">
-    <b>🚀 Go Live — publish to screens</b>
-    <button class="btn small primary" id="saveAllBtn">Publish All — Go Live</button>
-    <button class="btn small" id="saveScreenBtn">Publish This Screen — Go Live</button>
+    <b>Go Live</b>
+    <button class="btn small primary" id="saveAllBtn">Publish all screens</button>
+    <button class="btn small" id="saveScreenBtn">Publish this screen</button>
     <span id="saveStatus" style="font-size:12.5px;font-weight:700;opacity:.9"></span>
   </div>
 </div>
@@ -882,7 +884,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v69";
+var BUILD_VERSION="Build v70";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1027,11 +1029,12 @@ var PLAYER_ELS={logo:{label:"Logo image",x:50,y:6,s:70,show:false},headline:{lab
 /* v67: every element carries rotation (r, degrees), a text-size
    multiplier (fs, %) and an optional text colour (c, "" = inherit the
    screen's text colour). Older saved designs have none of these —
-   ensureDesign backfills them (r 0, fs 100, c ""). v69: the gizmo scales
+   ensureDesign backfills them (r 0, fs 100, c ""). v70: the gizmo's
+   corner handles scale the element itself (e.s — the whole-element
+   scale every screen sizes its content from); its side handles resize
    the element's BOX only (w/h, % of the screen) — the text reflows
-   inside it and the font size (fs) never changes from a gizmo drag;
-   fs changes only from the inspector's Text size control. (e.s is the
-   older whole-element scale, still honoured for designs saved with it.) */
+   inside it and the font size (fs) never changes from a box drag; fs
+   changes only from the inspector's Text size control. */
 function withElDefaults(els){Object.keys(els).forEach(function(k){var e=els[k];if(e.r===undefined)e.r=0;if(e.fs===undefined)e.fs=100;if(e.c===undefined)e.c="";});return els;}
 withElDefaults(HOST_ELS); withElDefaults(PLAYER_ELS);
 /* v68: EVERY screen has a design — the Join screen and the Leaderboard
@@ -1091,8 +1094,8 @@ var PRESETS=[
  {name:"Berry",bg1:"#3B0764",bg2:"#86198F"},
  {name:"Mono",bg1:"#111827",bg2:"#374151"}
 ];
-var design=clone(DEFAULT_DESIGN);      /* draft — what the Admin editor is working on */
-var liveDesign=clone(DEFAULT_DESIGN);  /* published — what Host/Player screens actually show. Draft edits reach the screens only when Admin presses Save. */
+var design=clone(DEFAULT_DESIGN);      /* THE design — the designer edits this object… */
+var liveDesign=design;                 /* v70: …and the Host/Player screens render from THIS SAME object (liveDesign is the same reference, not a copy). The designer view IS the final view: an edit shows on every screen in this tab the moment it is made, and publishDesignSoon pushes it to designs/<code> so the screens on other devices show it too. There is no separate draft left to forget to publish. */
 var designTab="hostIdle", selectedEl=null, designDirty=false;
 /* v68: no separate Terms tab — the terms text is edited in the inspector
    on the Terms & conditions layer itself, like every other layer. */
@@ -1224,8 +1227,7 @@ function applyRemoteDesign(val){
     if(incTs>=designScreenTs[k]){liveDesign[k]=inc;designScreenTs[k]=incTs;merged=true;}
   });
   if(merged){
-    ensureDesign();
-    if(!designIsDirty())design=clone(liveDesign); /* an Admin tab with unsaved draft edits keeps its draft — only the live design moves */
+    ensureDesign(); /* v70: design IS liveDesign (same object) — a design adopted here is already the designer's design too */
     persistPublishedDesign();
     render();
     if(!$("view-admin").hidden)renderDesigner();
@@ -2830,7 +2832,7 @@ function applyRemoteState(pl){
       var incTs=pl.screenTs&&typeof pl.screenTs[k]==="number"?pl.screenTs[k]:(typeof pl.ts==="number"?pl.ts:null);
       if(incTs!==null&&incTs>=designScreenTs[k]){liveDesign[k]=clone(inc);designScreenTs[k]=incTs;merged=true;}
     });
-    if(merged){design=clone(liveDesign);ensureDesign();persistPublishedDesign();if(!$("view-admin").hidden)renderDesigner();}
+    if(merged){ensureDesign();persistPublishedDesign();if(!$("view-admin").hidden)renderDesigner();} /* v70: design IS liveDesign — nothing to copy */
   }
   if(pl.timerStyle)state.timerStyle=pl.timerStyle;
   if(pl.timeoutMode)state.timeoutMode=pl.timeoutMode;
@@ -3972,16 +3974,23 @@ function renderAdmin(){
    (v68 only baked them in at render time, so a plain click — which never
    re-rendered the canvas — showed just the outline and no handles). */
 function gizmoHTML(e){
-  return '<div class="gz-deg">'+Math.round(e.r||0)+'°</div><div class="gz-line"></div>'
-  +'<div class="gz gz-rot" data-gz="rotate" title="Rotate"></div>'
-  +'<div class="gz gz-scl gz-tl" data-gz="scale" title="Scale"></div>'
-  +'<div class="gz gz-scl gz-tr" data-gz="scale" title="Scale"></div>'
-  +'<div class="gz gz-scl gz-bl" data-gz="scale" title="Scale"></div>'
-  +'<div class="gz gz-scl gz-br" data-gz="scale" title="Scale"></div>'
-  +'<div class="gz gz-edge gz-l" data-gz="scaleX" title="Width"></div>'
-  +'<div class="gz gz-edge gz-r" data-gz="scaleX" title="Width"></div>'
-  +'<div class="gz gz-edge gz-t" data-gz="scaleY" title="Height"></div>'
-  +'<div class="gz gz-edge gz-b" data-gz="scaleY" title="Height"></div>';
+  /* v70: the LUTAS-style gizmo — round orange handles on the element's
+     border. Corners scale the element, side handles resize its box on
+     that axis, the round handle on the dashed stem rotates it, the dark
+     centre handle moves it. An element near the top of the canvas gets
+     its rotate handle underneath, so the canvas edge never clips it. */
+  var bc=(e.y||50)<24?" b":"";
+  return '<div class="gz-deg'+bc+'">'+Math.round(e.r||0)+'°</div><div class="gz-line'+bc+'"></div>'
+  +'<div class="gz gz-rot'+bc+'" data-gz="rotate" title="Rotate">↻</div>'
+  +'<div class="gz gz-tl" data-gz="scale" title="Scale">↖</div>'
+  +'<div class="gz gz-tr" data-gz="scale" title="Scale">↗</div>'
+  +'<div class="gz gz-bl" data-gz="scale" title="Scale">↙</div>'
+  +'<div class="gz gz-br" data-gz="scale" title="Scale">↘</div>'
+  +'<div class="gz gz-l" data-gz="scaleX" title="Box width">↔</div>'
+  +'<div class="gz gz-r" data-gz="scaleX" title="Box width">↔</div>'
+  +'<div class="gz gz-t" data-gz="scaleY" title="Box height">↕</div>'
+  +'<div class="gz gz-b" data-gz="scaleY" title="Box height">↕</div>'
+  +'<div class="gz gz-c" title="Move">✥</div>';
 }
 function miniElHTML(screen,key,e){
   var sample="", d=design[screen];
@@ -4016,16 +4025,18 @@ function miniElHTML(screen,key,e){
   var boxCss="";
   if(e.w)boxCss+="width:"+e.w+"%;white-space:normal;";
   if(e.h)boxCss+="height:"+e.h+"%;display:flex;flex-direction:column;align-items:center;justify-content:center;";
-  /* v69: Text size (e.fs) is the element's font size — the mini previews
-     are sized in em from the 10px base set here, so the inspector's Text
+  /* Text size (e.fs) is the element's font size — the mini previews are
+     sized in em from the 10px base set here, so the inspector's Text
      size control grows/shrinks the text of EVERY element on the canvas,
-     immediately. The gizmo never touches this: it changes the box only. */
+     immediately. The gizmo's side handles never touch this (box only);
+     its corner handles scale the whole element (e.s) instead. */
   boxCss+="font-size:"+(10*((e.fs||100)/100))+"px;";
   if(e.c)boxCss+="color:"+e.c+";";
-  return '<div class="d-el '+(selectedEl===key?"sel":"")+'" data-el="'+key+'" data-s="'+e.s+'" style="left:'+e.x+'%;top:'+e.y+'%;'+boxCss+'transform:translate(-50%,-50%) scale('+gs+') rotate('+(e.r||0)+'deg)">'+sample+'<div style="font-size:9px;font-weight:800;letter-spacing:.08em;margin-top:4px;color:#FFB020;text-transform:uppercase">'+esc(e.label)+'</div>'+gizmo+'</div>';
+  return '<div class="d-el '+(selectedEl===key?"sel":"")+'" data-el="'+key+'" data-s="'+e.s+'" style="left:'+e.x+'%;top:'+e.y+'%;--gzi:'+(gs>0?(Math.round(1000/gs)/1000):1)+';'+boxCss+'transform:translate(-50%,-50%) scale('+gs+') rotate('+(e.r||0)+'deg)">'+sample+'<div style="font-size:9px;font-weight:800;letter-spacing:.08em;margin-top:4px;color:#FFB020;text-transform:uppercase">'+esc(e.label)+'</div>'+gizmo+'</div>';
 }
 function paintCanvasEl(el,e){
   var gs=((design[designTab].globalScale||100)/100)*(e.s/100);
+  el.style.setProperty("--gzi",gs>0?String(Math.round(1000/gs)/1000):"1");
   el.style.left=e.x+"%"; el.style.top=e.y+"%";
   el.style.transform="translate(-50%,-50%) scale("+gs+") rotate("+(e.r||0)+"deg)";
   el.style.width=e.w?e.w+"%":"";
@@ -4084,7 +4095,7 @@ function renderDesigner(){
   $("accentCol").value=d.accent; $("textCol").value=d.text;
   ensureDesign();
   $("globalScale").value=d.globalScale||100; $("globalScaleVal").textContent=(d.globalScale||100)+"%"; document.querySelectorAll("#globalScalePresets [data-gs]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-gs")===(d.globalScale||100));});
-  var ps=$("publishStatus"); if(ps){var dirty=designIsDirty();ps.textContent=dirty?"● Draft — tap Go Live to publish":"✓ Live";ps.style.color=dirty?"var(--amber)":"#4ADE80";}
+  var ps=$("publishStatus"); if(ps){ps.textContent="✓ Live — what you see here is what the screens show";ps.style.color="#4ADE80";} /* v70: no draft state exists — design IS liveDesign */
   $("presetRow").innerHTML=PRESETS.map(function(p,i){return '<button class="preset" title="'+p.name+'" data-preset="'+i+'" style="background:linear-gradient(135deg,'+p.bg1+','+p.bg2+')"></button>';}).join("");
   document.querySelectorAll("[data-preset]").forEach(function(b){b.addEventListener("click",function(){var p=PRESETS[+b.getAttribute("data-preset")];var dd=design[designTab];dd.bg1=p.bg1;dd.bg2=p.bg2;dd.bgColor=p.bg1;if(dd.bgMode==="color")dd.bgMode="gradient";designChanged();toast(p.name+" background applied to "+designTabLabel());});});
   renderInspector();
@@ -4115,16 +4126,14 @@ function renderInspector(){
   var fsVal=isTerms?(d.termsSize||100):(e.fs||100);
   var cVal=isTerms?(d.termsColor||""):(e.c||"");
   box.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="font-family:Montserrat;font-size:15px;flex:1;min-width:0">'+esc(e.label)+'</b>'
-   +'<button type="button" class="eye-toggle '+(e.show?"":"off")+'" id="elVisToggle" role="switch" aria-checked="'+(e.show?"true":"false")+'" aria-label="Toggle layer visibility" title="'+(e.show?"Hide layer":"Show layer")+'">'+(e.show?EYE_ON:EYE_OFF)+'</button>'
-   +'<span style="font-size:12px;font-weight:800;color:var(--muted)">'+(e.show?"Visible":"Hidden")+'</span></div>'
-   +(e.show?"":'<p style="font-size:12.5px;color:var(--muted);line-height:1.5;margin:0 0 10px">Hidden layer.</p>')
+   +'<button type="button" class="eye-toggle '+(e.show?"":"off")+'" id="elVisToggle" role="switch" aria-checked="'+(e.show?"true":"false")+'" aria-label="Toggle layer visibility" title="'+(e.show?"Hide layer":"Show layer")+'">'+(e.show?EYE_ON:EYE_OFF)+'</button></div>'
    +(selectedEl==="logo"?'<div class="field"><label>Logo image</label><input id="elLogoUrl" placeholder="https://…" value="'+esc(d.logoUrl&&d.logoUrl.indexOf("data:")===0?"(uploaded logo)":(d.logoUrl||""))+'"><div style="margin-top:8px"><input type="file" id="elLogoFile" accept="image/*" aria-label="Upload logo"></div></div>':"")
    +(selectedEl==="headline"?'<div class="field"><label>Headline text</label><input id="elHeadlineText" maxlength="60" placeholder="e.g. Grand Quiz Night" value="'+esc(d.headline||"")+'"></div>':"")
    +(selectedEl==="subtext"?'<div class="field"><label>Sub-text</label><input id="elSubtextText" maxlength="90" placeholder="e.g. Myth or Fact — fastest finger takes the points!" value="'+esc(d.subtext||"")+'"></div>':"")
-   +(isTerms?'<div class="field"><label>Game play — one line each</label><textarea id="elTermsPlay" rows="7">'+esc(d.termsPlay||DEFAULT_TERMS_PLAY)+'</textarea></div>'
-   +'<div class="field"><label>Rules — one line each</label><textarea id="elTermsRules" rows="4">'+esc(d.termsRules||DEFAULT_TERMS_RULES)+'</textarea><p style="font-size:12px;color:var(--muted);margin:6px 0 0">Shows on the Host screen before the game starts.</p></div>':"")
+   +(isTerms?'<div class="field"><label>Game play</label><textarea id="elTermsPlay" rows="7">'+esc(d.termsPlay||DEFAULT_TERMS_PLAY)+'</textarea></div>'
+   +'<div class="field"><label>Rules</label><textarea id="elTermsRules" rows="4">'+esc(d.termsRules||DEFAULT_TERMS_RULES)+'</textarea></div>':"")
    +'<div class="field"><label>Text size — <span id="elFsVal">'+fsVal+'%</span></label><input type="range" id="elFs" min="40" max="250" step="5" value="'+fsVal+'"><div class="scale-presets" id="elFsPresets"><button type="button" data-efs="50">50%</button><button type="button" data-efs="75">75%</button><button type="button" data-efs="100">100%</button><button type="button" data-efs="150">150%</button><button type="button" data-efs="200">200%</button><button type="button" data-efs="250">250%</button></div></div>'
-   +'<div class="field"><label>Text colour</label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="elC" value="'+(cVal||d.text||"#FFFFFF")+'" style="flex:1"><button type="button" class="btn small" id="elCClear">Use screen colour</button></div><p style="font-size:12px;color:var(--muted);margin:6px 0 0">'+(cVal?("Custom colour "+esc(cVal)):"Using the screen's text colour")+'</p></div>';
+   +'<div class="field"><label>Text colour</label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="elC" value="'+(cVal||d.text||"#FFFFFF")+'" style="flex:1"><button type="button" class="btn small" id="elCClear">Use screen colour</button></div></div>';
   /* v68: the Headline, Sub-text, Terms and Logo are normal layers — their
      content is edited here, on the selected layer itself, exactly like
      every other layer's properties. There is no separate section. */
@@ -4156,7 +4165,19 @@ function renderInspector(){
 }
 var designRenderTimer=null;
 function queueDesignRender(){if(designRenderTimer)clearTimeout(designRenderTimer);designRenderTimer=setTimeout(function(){render();queueRoomWrite();},350);}
-function designChanged(){renderDesigner();render();queueRoomWrite();}
+/* v70: every designer edit auto-publishes the screen being edited to
+   designs/<code> — debounced while a slider is moving, immediate at the
+   end of a gizmo drag, and deduped inside writeDesignToFirebase, so an
+   unchanged design is never written twice. The screens in THIS tab
+   already show the edit (design IS liveDesign); this is what carries
+   the same edit to the Host TV and the iPads following the node. */
+var designPubTimer=null;
+function publishDesignSoon(immediate){
+  var run=function(){designPubTimer=null;designScreenTs[designTab]=Date.now();persistPublishedDesign();writeDesignToFirebase(designTab);};
+  if(designPubTimer)clearTimeout(designPubTimer);
+  if(immediate)run(); else designPubTimer=setTimeout(run,500);
+}
+function designChanged(){renderDesigner();render();queueRoomWrite();publishDesignSoon(false);}
 function attachDrag(el,cv){
   el.addEventListener("pointerdown",function(ev){
     var key=el.getAttribute("data-el"), e=design[designTab].els[key];
@@ -4165,42 +4186,39 @@ function attachDrag(el,cv){
     ev.preventDefault();
     var rect=cv.getBoundingClientRect();
     var cx=rect.left+(e.x/100)*rect.width, cy=rect.top+(e.y/100)*rect.height;
-    /* 2D gizmo — direct manipulation only, no modes, no buttons:
-       drag the body to move, the round top handle rotates, the corner
-       handles scale the BOX on both axes together, and the edge handles
-       scale ONE axis only — left/right change the box width (e.w, % of
-       canvas width), top/bottom change the box height (e.h, % of canvas
-       height). v69: scaling writes ONLY the box (e.w / e.h) — never e.s
-       and never the font size. The text moves with the box and reflows
-       inside it; the font size changes only from the inspector's Text
-       size control. Axis drags project the pointer onto the element's
-       own rotated axes, so they stay correct when the element is
-       rotated. */
+    /* v70: the 2D gizmo — direct manipulation only, no modes, no buttons.
+       Drag the body (or the dark centre handle) to move. The round top
+       handle rotates. The CORNER handles scale the ELEMENT itself (e.s —
+       the one value the designer preview and every real screen both size
+       the content from, so a corner drag looks identical here and on the
+       Host). The SIDE handles resize the element's BOX on that axis only
+       (left/right → e.w, top/bottom → e.h, % of the screen): the text
+       stays its size and reflows inside the box — the terms-box rule.
+       Axis drags project the pointer onto the element's own rotated
+       axes and scale by the drag ratio from where the handle was
+       grabbed, so they stay exact at any rotation and any grab point. */
     var gzEl=ev.target&&ev.target.closest?ev.target.closest("[data-gz]"):null;
     var mode=gzEl?gzEl.getAttribute("data-gz"):"move";
     var startDist=Math.max(1,Math.hypot(ev.clientX-cx,ev.clientY-cy));
     var startAng=Math.atan2(ev.clientY-cy,ev.clientX-cx)*180/Math.PI;
     var ss=e.s, sr=e.r||0;
-    var gsF=((design[designTab].globalScale||100)/100)*(ss/100);
     var rad=sr*Math.PI/180, cosR=Math.cos(rad), sinR=Math.sin(rad);
-    /* Corner scaling starts from the box as it is now: the saved w/h if
-       set, otherwise the element's current rendered size as % of canvas. */
+    /* Box drags start from the box as it is now: the saved w/h if set,
+       otherwise the element's current rendered size as % of canvas. */
     var startW=e.w?e.w:(el.offsetWidth/Math.max(1,rect.width))*100;
     var startH=e.h?e.h:(el.offsetHeight/Math.max(1,rect.height))*100;
+    var startHalfX=Math.max(6,Math.abs((ev.clientX-cx)*cosR+(ev.clientY-cy)*sinR));
+    var startHalfY=Math.max(6,Math.abs(-(ev.clientX-cx)*sinR+(ev.clientY-cy)*cosR));
     function move(me){
       if(mode==="scale"){
         var dist=Math.max(1,Math.hypot(me.clientX-cx,me.clientY-cy));
-        var ratio=dist/startDist;
-        e.w=Math.max(4,Math.min(100,Math.round(startW*ratio)));
-        e.h=Math.max(4,Math.min(100,Math.round(startH*ratio)));
+        e.s=Math.max(20,Math.min(400,Math.round(ss*(dist/startDist))));
       } else if(mode==="scaleX"){
-        var dxp=me.clientX-cx, dyp=me.clientY-cy;
-        var lx=dxp*cosR+dyp*sinR; /* pointer offset along the element's own X axis, displayed px */
-        e.w=Math.max(4,Math.min(100,Math.round(2*Math.abs(lx)/(rect.width*gsF)*100)));
+        var lx=(me.clientX-cx)*cosR+(me.clientY-cy)*sinR; /* pointer offset along the element's own X axis, displayed px */
+        e.w=Math.max(4,Math.min(100,Math.round(startW*Math.abs(lx)/startHalfX)));
       } else if(mode==="scaleY"){
-        var dxq=me.clientX-cx, dyq=me.clientY-cy;
-        var ly=-dxq*sinR+dyq*cosR; /* pointer offset along the element's own Y axis, displayed px */
-        e.h=Math.max(4,Math.min(100,Math.round(2*Math.abs(ly)/(rect.height*gsF)*100)));
+        var ly=-(me.clientX-cx)*sinR+(me.clientY-cy)*cosR; /* pointer offset along the element's own Y axis, displayed px */
+        e.h=Math.max(4,Math.min(100,Math.round(startH*Math.abs(ly)/startHalfY)));
       } else if(mode==="rotate"){
         var ang=Math.atan2(me.clientY-cy,me.clientX-cx)*180/Math.PI;
         var nr=sr+(ang-startAng);
@@ -4213,7 +4231,7 @@ function attachDrag(el,cv){
       }
       paintCanvasEl(el,e);
     }
-    function up(){window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);renderInspector();render();queueRoomWrite();}
+    function up(){window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);renderInspector();render();queueRoomWrite();publishDesignSoon(true);}
     window.addEventListener("pointermove",move); window.addEventListener("pointerup",up);
   });
 }
@@ -4256,9 +4274,9 @@ $("bgFile").addEventListener("change",function(e){
   r.readAsDataURL(f);
 });
 var softTimer=null;
-function designChangedSoft(){if(softTimer)clearTimeout(softTimer);softTimer=setTimeout(function(){renderDesigner();render();queueRoomWrite();},200);}
+function designChangedSoft(){if(softTimer)clearTimeout(softTimer);softTimer=setTimeout(function(){renderDesigner();render();queueRoomWrite();publishDesignSoon(false);},200);}
 $("resetLayoutBtn").addEventListener("click",function(){var src=designTab==="hostGame"?HOST_ELS_GAME:(designTab==="host"||designTab==="hostIdle")?HOST_ELS:designTab==="join"?JOIN_ELS:designTab==="leaderboard"?LB_ELS:PLAYER_ELS;design[designTab].els=clone(src);selectedEl=null;designChanged();toast(designTabLabel()+" layout reset");});
-$("resetAllDesignBtn").addEventListener("click",function(){design=clone(DEFAULT_DESIGN);selectedEl=null;designChanged();toast("All screen designs reset");});
+$("resetAllDesignBtn").addEventListener("click",function(){design=clone(DEFAULT_DESIGN);liveDesign=design;selectedEl=null;designChanged();toast("All screen designs reset");});
 
 /* ================= NAV / ROUTING — PATH-ONLY LINKS (v34) =================
    v34: ONE way only — separate path links, no hash routing at all.
@@ -4450,8 +4468,9 @@ $("falseLabelInput").addEventListener("change",function(e){state.falseLabel=e.ta
 $("globalScale").addEventListener("input",function(e){design[designTab].globalScale=+e.target.value;$("globalScaleVal").textContent=e.target.value+"%";document.querySelectorAll("#globalScalePresets [data-gs]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-gs")===design[designTab].globalScale);});designChangedSoft();});
 document.querySelectorAll("#globalScalePresets [data-gs]").forEach(function(b){b.addEventListener("click",function(){design[designTab].globalScale=+b.getAttribute("data-gs");var s=$("globalScale");if(s)s.value=design[designTab].globalScale;$("globalScaleVal").textContent=design[designTab].globalScale+"%";document.querySelectorAll("#globalScalePresets [data-gs]").forEach(function(x){x.classList.toggle("on",x===b);});designChangedSoft();render();toast("Overall screen scale: "+design[designTab].globalScale+"% — tap Go Live at the bottom to publish");});});
 /* Save = publish live ONLY. No JSON download, no file export, no import.
-   Pressing Save copies the draft design into liveDesign (what the Host/Player
-   screens render from) and publishes it through the ONE system this app has:
+   v70: there is no draft to copy — the designer edits liveDesign itself,
+   so the screens already show every edit; pressing Save stamps and
+   publishes through the ONE system this app has:
    the design node at designs/<code> in Firebase (v60 — it used to ride
    inside the room row), so every screen — Host TV, both iPads, other
    Admin tabs — receives it by following that node, and re-downloads it
@@ -4918,7 +4937,7 @@ function persistPublishedDesign(){
   }catch(e){}
 }
 function applyStoredDesign(saved,keyUsed){
-  liveDesign=expandDesignFromStore(saved.design); design=clone(liveDesign); ensureDesign(); /* v60: expand the deduped stored form back to the full design (a v59 stored copy has no dedupe flags and expands unchanged) */
+  liveDesign=expandDesignFromStore(saved.design); design=liveDesign; ensureDesign(); /* v60: expand the deduped stored form back to the full design (a v59 stored copy has no dedupe flags and expands unchanged) · v70: design and liveDesign stay the same object */
   if(saved.screenTs){DESIGN_KEYS.forEach(function(k){if(typeof saved.screenTs[k]==="number")designScreenTs[k]=saved.screenTs[k];});}
   else if(saved.ts){designScreenTs={};DESIGN_KEYS.forEach(function(k){designScreenTs[k]=saved.ts;});}
   if(saved.style){["timerStyle","timeoutMode","buttonStyle","buttonScale","trueColor","falseColor","trueLabel","falseLabel","strict2p","gameMode"].forEach(function(k){if(saved.style[k]!==undefined)state[k]=saved.style[k];});}
@@ -4956,9 +4975,7 @@ function refreshDesignFromStore(){
       lastDesignStoreStr=raw;
       if(saved.style){["timerStyle","timeoutMode","buttonStyle","buttonScale","trueColor","falseColor","trueLabel","falseLabel","strict2p","gameMode"].forEach(function(k){if(saved.style[k]!==undefined)state[k]=saved.style[k];});}
       if(state.trueLabel==="TRUE")state.trueLabel="FACT"; if(state.falseLabel==="FALSE")state.falseLabel="MYTH"; /* v20 label migration, as in applyStoredDesign */
-      
-      if(!designIsDirty())design=clone(liveDesign);
-      ensureDesign();
+      ensureDesign(); /* v70: design IS liveDesign — the adopted screens are already the designer's */
       
       
       render(); if(!$("view-admin").hidden)renderDesigner();
@@ -4985,8 +5002,8 @@ function publishDesignLive(what,screenKey){
   
   markSaved(what);
 }
-$("saveAllBtn").addEventListener("click",function(){ensureDesign();liveDesign=clone(design);render();renderDesigner();publishDesignLive("all screens & settings",null);});
-$("saveScreenBtn").addEventListener("click",function(){ensureDesign();liveDesign[designTab]=clone(design[designTab]);render();renderDesigner();publishDesignLive(designTabLabel()+" only",designTab);});
+$("saveAllBtn").addEventListener("click",function(){ensureDesign();render();renderDesigner();publishDesignLive("all screens & settings",null);}); /* v70: design IS liveDesign — Go Live just stamps + publishes what is already on the screens */
+$("saveScreenBtn").addEventListener("click",function(){ensureDesign();render();renderDesigner();publishDesignLive(designTabLabel()+" only",designTab);});
 
 /* ================= INIT ================= */
 /* v34 PATH-ONLY: strip any legacy hash on load and ignore it — old links
