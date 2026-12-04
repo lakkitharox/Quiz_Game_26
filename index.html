@@ -930,7 +930,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v86";
+var BUILD_VERSION="Build v88";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1054,7 +1054,7 @@ document.addEventListener("click",function(ev){
 },false);
 
 /* ================= DESIGN (customisable screens) ================= */
-var HOST_ELS={badge:{label:"Live badge / title",x:14,y:10,s:100,show:true},timer:{label:"Timer",x:88,y:12,s:100,show:true},logo:{label:"Logo image",x:50,y:20,s:100,show:false},headline:{label:"Headline text",x:50,y:31,s:100,show:false},question:{label:"Question",x:50,y:48,s:100,show:true},terms:{label:"Terms & conditions",x:50,y:71,s:75,w:88,show:true},subtext:{label:"Sub-text / tagline",x:50,y:66,s:100,show:false},score1:{label:"Team 1 — name & score",x:23,y:85,s:100,show:true},score2:{label:"Team 2 — name & score",x:77,y:85,s:100,show:true}};
+var HOST_ELS={badge:{label:"Live badge / title",x:14,y:10,s:100,show:true},timer:{label:"Timer",x:88,y:12,s:100,show:true},logo:{label:"Logo image",x:50,y:20,s:100,show:false},headline:{label:"Headline text",x:50,y:31,s:100,show:false},question:{label:"Question",x:50,y:48,s:100,show:true,whyFs:140},terms:{label:"Terms & conditions",x:50,y:71,s:75,w:88,show:true},subtext:{label:"Sub-text / tagline",x:50,y:66,s:100,show:false},score1:{label:"Team 1 — name & score",x:23,y:85,s:100,show:true},score2:{label:"Team 2 — name & score",x:77,y:85,s:100,show:true}}; /* v87: the Question element carries whyFs — the Why statement's OWN text size (%), used only for the Why explanation on the reveal. Default 140: the Why reads bigger than before. It is edited from the Question layer's “Why statement text size” control in the designer and from nowhere else. */
 /* v66: the terms & conditions shown on the Host screen before the game
    starts — the exact GAME PLAY / RULES text. It is the Host design
    element “terms” above: shown/hidden and moved from the designer like
@@ -1071,7 +1071,7 @@ var TERMS_HTML='<div class="terms-cols"><div class="terms-col"><h3>GAME PLAY</h3
  +'<li>Pre-registered teams only.</li>'
  +'<li>3–5 members per team.</li>'
  +'<li>Any team member can operate the tablet.</li></ul></div></div>';
-var PLAYER_ELS={logo:{label:"Logo image",x:50,y:6,s:70,show:false},headline:{label:"Headline text",x:50,y:24,s:80,show:false},header:{label:"Name & score header",x:50,y:13,s:100,show:true},timer:{label:"Timer",x:50,y:33,s:80,show:true},question:{label:"Question (statement)",x:50,y:40,s:100,show:true},buttons:{label:"MYTH / FACT buttons",x:50,y:58,s:100,show:true},answer:{label:"Answer (FACT / MYTH + why)",x:50,y:76,s:100,show:true},subtext:{label:"Sub-text / tagline",x:50,y:74,s:90,show:false},status:{label:"Status message",x:50,y:88,s:100,show:true}}; /* v83: the question, the buttons and the answer are THREE separate layers on the player screens — each moves and scales on its own in the designer, exactly like every other layer. Before, all three were grouped inside the one "buttons" layer. Saved designs pick the two new layers up from these defaults via ensureDesign's backfill; the buttons layer keeps its saved position. */
+var PLAYER_ELS={logo:{label:"Logo image",x:50,y:6,s:70,show:false},headline:{label:"Headline text",x:50,y:24,s:80,show:false},header:{label:"Name & score header",x:50,y:13,s:100,show:true},timer:{label:"Timer",x:50,y:33,s:80,show:true},question:{label:"Question (statement)",x:50,y:40,s:100,show:true},buttons:{label:"MYTH / FACT buttons",x:50,y:58,s:100,show:true},answer:{label:"Answer (FACT / MYTH + why)",x:50,y:76,s:100,show:true,whyFs:140},subtext:{label:"Sub-text / tagline",x:50,y:74,s:90,show:false},status:{label:"Status message",x:50,y:88,s:100,show:true}}; /* v87: the Answer element carries whyFs — the Why statement's OWN text size (%), used only for the Why explanation on the reveal, edited from the Answer layer's “Why statement text size” control. Default 140: bigger than the old fixed size. */ /* v83: the question, the buttons and the answer are THREE separate layers on the player screens — each moves and scales on its own in the designer, exactly like every other layer. Before, all three were grouped inside the one "buttons" layer. Saved designs pick the two new layers up from these defaults via ensureDesign's backfill; the buttons layer keeps its saved position. */
 /* v67: every element carries rotation (r, degrees), a text-size
    multiplier (fs, %) and an optional text colour (c, "" = inherit the
    screen's text colour). Older saved designs have none of these —
@@ -1173,6 +1173,12 @@ function ensureDesign(){
       if(isFactoryDefaultPicture(d.logoUrl))d.logoUrl="";
       if(d.bgMode==="gradient"&&d.bg1===def.bg1&&d.bg2===def.bg2&&!d.bgImage){d.bgMode="color";d.bgColor=def.bgColor||d.bg1;}
       withElDefaults(d.els);
+      /* v87: backfill the Why statement's own text size on designs saved
+         before it existed — Host Question and player Answer only, the
+         two elements that render a Why. Default 140 (bigger than the
+         old fixed sizes); a value the user set themselves is kept. */
+      if(d.els.question&&d.els.question.whyFs===undefined&&(k==="host"||k==="hostIdle"||k==="hostGame"))d.els.question.whyFs=140;
+      if(d.els.answer&&d.els.answer.whyFs===undefined)d.els.answer.whyFs=140;
       /* v74: the two team score boxes are a matched pair — Team 2's size
          settings (whole-element scale, text size, box width/height) are
          kept identical to Team 1's on every load and render, so the pair
@@ -1234,6 +1240,7 @@ var revealStartedAt=0; /* v51: when the current reveal began ON THIS SCREEN (loc
 function getTotal(){return state.active.length||state.questions.length}
 function getQ(){return state.active[state.idx]||state.questions[state.idx]||null}
 function qWhy(q){return q&&typeof q.why==="string"?q.why.trim():""} /* v62: a statement's optional explanation — "" when it has none, and nothing is ever invented for it */
+function whyEm(e,baseEm){var wf=(e&&typeof e.whyFs==="number"&&isFinite(e.whyFs))?e.whyFs:140;return (Math.round(baseEm*wf)/100)+"em";} /* v87: the Why statement's rendered size — its CSS base (Host .answer-why 1em, player .p-why .9em) multiplied by the element's OWN whyFs % (default 140, so the Why reads bigger than before). Only the Why text uses this; the banner and the statement keep the element's normal Text size. */
 
 /* ================= LIVE (v40: Firebase tables — see the game-server section below) ================= */
 var fbDb=null;
@@ -3410,7 +3417,7 @@ function hostStageHTML(){
   var h='<div class="stage-bg" style="'+stageBgStyle(d)+'"></div><div class="stage-shade" style="opacity:'+(d.overlay/100)+'"></div>';
   h+=brandingHTML(d);
   h+='<div class="stage-el" style="'+elStyle(d.els.badge)+'"><span class="stage-badge '+(state.phase==="playing"?"live":"")+'">'+badgeTxt+" · Statement "+(state.phase==="lobby"?0:Math.min(state.idx+1,roundTotal))+" / "+roundTotal+" · Round "+state.round+" of 3"+'</span></div>'; /* v82: rounds run in bank order — the badge names the round, not a random pick */
-  h+='<div class="stage-el" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>';
+  if(state.phase!=="reveal")h+='<div class="stage-el" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>'; /* v87: NO timer on the Host screen while the answer is revealing — the countdown belongs to the question; on reveal the layer is not rendered at all. It shows in the lobby, while playing and on the final result exactly as before. (Player screens are unchanged: their timer already renders only while playing.) */
   /* centre element: lobby panel / question / winner */
   var centre="";
   if(state.phase==="lobby"){
@@ -3451,7 +3458,7 @@ function hostStageHTML(){
     centre='<div class="winner-box"><div class="trophy">'+(a.score===b.score?"🤝":"🏆")+'</div><h2>'+esc(title)+'</h2><p>'+esc(a.name)+': <b>'+a.score+' pts</b> ('+a.correct+' correct) &nbsp;·&nbsp; '+esc(b.name)+': <b>'+b.score+' pts</b> ('+b.correct+' correct)<br>Out of '+roundTotal+' statements.</p></div>';
   } else if(q){
     var autoNote=(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused)?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.idx<roundTotal-1?"Next statement coming up…":(state.round<3?("Round "+(state.round+1)+" coming up — new players, get ready…"):"Winner coming up…"))+'</div>' /* v82: a round's last reveal leads into the next round, not the winner — the winner only follows Round 3 */:(state.phase==="reveal"&&state.paused?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">⏸ Paused</div>':"");
-    var whyBit=(state.phase==="reveal"&&qWhy(q))?'<div class="answer-why"><b>Why:</b> '+esc(qWhy(q))+'</div>':""; /* v62: the statement's explanation, only when it has one */
+    var whyBit=(state.phase==="reveal"&&qWhy(q))?'<div class="answer-why" style="font-size:'+whyEm(d.els.question,1)+'"><b>Why:</b> '+esc(qWhy(q))+'</div>':""; /* v62: the statement's explanation, only when it has one · v87: sized by the Question element's own Why text size (whyFs, default 140% — bigger than before) */
     var banner=state.phase==="reveal"?'<div><span class="answer-banner '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+whyBit+autoNote:"";
     centre='<div><div class="q-kicker">Statement '+(state.idx+1)+' of '+roundTotal+' — Myth or Fact?</div><div class="q-text">'+esc(q.text)+'</div>'+banner+'</div>';
   }
@@ -3648,7 +3655,7 @@ function playerStageHTML(i){
   h+=brandingHTML(d);
   var cornerTxt=cornerTimerHTML();
   if(cornerTxt)h+='<div class="corner-timer">'+cornerTxt+'</div>';
-  h+='<div class="stage-el'+(d.els.header.w?" boxed":"")+'" style="'+elStyle(d.els.header)+'"><div class="p-head"><b>'+esc(p.name)+'</b><span>vs '+esc(other.name)+' ('+other.score+' pts)</span><div><strong>'+p.score+'</strong> <span>points · '+p.correct+' correct · streak '+p.streak+'</span></div></div></div>';
+  h+='<div class="stage-el'+(d.els.header.w?" boxed":"")+'" style="'+elStyle(d.els.header)+'"><div class="p-head"><b>'+esc(p.name)+'</b><span>vs '+esc(other.name)+' ('+other.score+' pts)</span><div><strong>'+p.score+'</strong> <span>points</span></div></div></div>'; /* v88: the player score display shows JUST the points — team name, the other team's points and this team's points, nothing else. The designer preview of this header (miniElHTML) renders the identical markup, so the designer view IS the final view. Host score tiles and Admin keep their counts, unchanged. */
   if(d.els.timer&&state.phase==="playing"&&state.timerDur>0)h+='<div class="stage-el'+(d.els.timer.w?" boxed":"")+'" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>'; /* v76: the designed Timer layer on the live player screens — the same timerHTML() the Host renders, in the chosen timer style, positioned/sized/hidden from the designer like every other layer · v79: ONLY while a question countdown is actually running (phase "playing" with a timer set). In the lobby — "Waiting for Start…", connected or not — and on the reveal/finished screens there is no countdown, so the layer is not rendered at all: a static full "10 SECONDS LEFT" circle sat in the lobby looking like an odd blob. The designer's sample timer is unaffected — it renders from timerSample() in the designer, not from here, so the layer can still be seen and styled there. */
   var body="", qHTML="", ansHTML=""; /* v83: the statement and the reveal answer are built apart from the buttons body — each renders in its OWN designed layer below, so each can be moved and scaled on its own */
   if(isLiveOther){
@@ -3677,7 +3684,7 @@ function playerStageHTML(i){
     body='<div class="p-wait"><b style="font-size:1.125em">'+lobbyHead+'</b><br>'+lobbySub+joinBit+'</div>';
   } else if(state.phase==="finished"){
     var win=state.players[0].score===state.players[1].score?"It's a tie! 🤝":(p.score>other.score?"🏆 You win!":esc(displayWinnerName()||other.name)+" wins — good game!"); /* v85: the other team's win is announced by their SET name, as published by the host */
-    body='<div class="p-wait"><b style="font-size:1.19em">Game over — '+win+'</b><br>You scored <b>'+p.score+' points</b> · '+p.correct+' correct.</div>';
+    body='<div class="p-wait"><b style="font-size:1.19em">Game over — '+win+'</b><br>You scored <b>'+p.score+' points</b>.</div>'; /* v88: points only on the player screens — the game-over line no longer adds a count of right answers after the points */
   } else if(state.phase==="playing"){
     qHTML=q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':""; /* v83: the statement ALONE in its own layer — the "Round · Statement N of M — Myth or Fact?" progress line that used to sit above it on the player screens is gone entirely (the Host screen and Admin still show the progress; the players just read the statement) */ /* v76: the countdown that used to sit as a fixed pill above the question now lives in the designed Timer layer above — one timer on the player screen, placed and sized in the designer */
     var tfCls="tf style-"+state.buttonStyle, tfScale=' style="transform:scale('+(state.buttonScale/100)+')"';
@@ -3697,7 +3704,7 @@ function playerStageHTML(i){
     }
   } else if(state.phase==="reveal"){
     qHTML=q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':"";
-    ansHTML=q&&q.text?'<div style="text-align:center"><span class="answer-banner p-big '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+(qWhy(q)?'<div class="p-why"><b>Why:</b> '+esc(qWhy(q))+'</div>':""):""; /* v83: the reveal answer — the bigger FACT / MYTH banner plus the statement's explanation — renders in its OWN layer now, apart from the buttons; the banner itself is unchanged (v76: the same FACT/MYTH banner the Host shows, for FACT statements exactly as for MYTH ones, with the explanation under it when it has one, v62) */
+    ansHTML=q&&q.text?'<div style="text-align:center"><span class="answer-banner p-big '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+(qWhy(q)?'<div class="p-why" style="font-size:'+whyEm(d.els.answer,0.9)+'"><b>Why:</b> '+esc(qWhy(q))+'</div>':""):""; /* v83: the reveal answer — the bigger FACT / MYTH banner plus the statement's explanation — renders in its OWN layer now, apart from the buttons; the banner itself is unchanged (v76: the same FACT/MYTH banner the Host shows, for FACT statements exactly as for MYTH ones, with the explanation under it when it has one, v62) · v87: the Why is sized by the Answer element's own Why text size (whyFs, default 140% — bigger than before) */
     body='<div class="tf style-'+state.buttonStyle+'" style="transform:scale('+(state.buttonScale/100)+')"><button class="tbtn '+(myAnswer===true?"selected":"")+'" disabled>✓ '+esc(state.trueLabel)+'</button><button class="fbtn '+(myAnswer===false?"selected":"")+'" disabled>✕ '+esc(state.falseLabel)+'</button></div>'; /* v84: the reveal buttons carry the same buttonScale transform as the playing buttons and the designer preview — it was missing here, so the reveal drew the buttons at a different size than the designer showed */
   }
   if(qHTML)h+='<div class="stage-el'+(d.els.question.w?" boxed":"")+'" style="'+elStyle(d.els.question)+'"><div>'+qHTML+'</div></div>'; /* v83: the Question layer — its own position and scale from the designer */
@@ -4397,7 +4404,7 @@ function miniElHTML(screen,key,e){
   else if(isHost){
     if(key==="badge"){var bTxt=state.phase==="lobby"?"● Lobby":state.phase==="playing"?"● Live — question open":state.phase==="reveal"?"Answer revealed":"Final result";bTxt+=" · "+(state.gameMode==="manual"?"✋ Manual":"▶▶ Auto");var bRound=state.active.length||Math.min(state.roundSize||10,getTotal());sample='<span class="stage-badge '+(state.phase==="playing"?"live":"")+'">'+bTxt+" · Statement "+(state.phase==="lobby"?0:Math.min(state.idx+1,bRound))+" / "+bRound+" · Round "+state.round+" of 3</span>";} /* v77: the badge preview is built from the REAL game state — the same text hostStageHTML() puts on the Host screen (phase, mode, statement count) — so it matches the screen in the lobby and during a game alike */
     else if(key==="timer")sample=timerSample();
-    else if(key==="question")sample=(getQ()&&state.phase!=="lobby")?'<div class="mini-q">'+esc(getQ().text)+'</div>'+(state.phase==="reveal"?'<div style="margin-top:.4em"><span class="answer-banner '+(getQ().answer?"true":"false")+'" style="font-size:.79em;padding:.45em .8em">It\'s a '+(getQ().answer?"✓ FACT":"✕ MYTH")+'</span></div>'+(qWhy(getQ())?'<div class="answer-why" style="white-space:normal"><b>Why:</b> '+esc(qWhy(getQ()))+'</div>':""):""):'<div class="q-kicker">Statement 1 of 10 — Myth or Fact?</div><div class="mini-q">'+esc(SAMPLE_STATEMENT)+'</div><div style="margin-top:.4em"><span class="answer-banner true" style="font-size:.79em;padding:.45em .8em">It\'s a ✓ FACT</span></div><div class="answer-why" style="white-space:normal"><b>Fact:</b> '+esc(SAMPLE_WHY)+'</div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.45em">Sample statement — the real one shows here during a game</div>'; /* v77: ONE sample statement only — the statement, its FACT banner and its actual reason, the reason labelled "Fact" — the same shape the real Host reveal takes (statement, banner, reason). During a real game this element mirrors the game's own statement, its banner and its Why, exactly as hostStageHTML() renders them */
+    else if(key==="question")sample=(getQ()&&state.phase!=="lobby")?'<div class="mini-q">'+esc(getQ().text)+'</div>'+(state.phase==="reveal"?'<div style="margin-top:.4em"><span class="answer-banner '+(getQ().answer?"true":"false")+'" style="font-size:.79em;padding:.45em .8em">It\'s a '+(getQ().answer?"✓ FACT":"✕ MYTH")+'</span></div>'+(qWhy(getQ())?'<div class="answer-why" style="white-space:normal;font-size:'+whyEm(e,1)+'"><b>Why:</b> '+esc(qWhy(getQ()))+'</div>':""):""):'<div class="q-kicker">Statement 1 of 10 — Myth or Fact?</div><div class="mini-q">'+esc(SAMPLE_STATEMENT)+'</div><div style="margin-top:.4em"><span class="answer-banner true" style="font-size:.79em;padding:.45em .8em">It\'s a ✓ FACT</span></div><div class="answer-why" style="white-space:normal;font-size:'+whyEm(e,1)+'"><b>Fact:</b> '+esc(SAMPLE_WHY)+'</div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.45em">Sample statement — the real one shows here during a game</div>'; /* v77: ONE sample statement only — the statement, its FACT banner and its actual reason, the reason labelled "Fact" — the same shape the real Host reveal takes (statement, banner, reason). During a real game this element mirrors the game's own statement, its banner and its Why, exactly as hostStageHTML() renders them */
     else if(key==="terms"){sample='<div class="mini-terms" style="'+(d.termsColor?('color:'+d.termsColor+';'):'')+'">'+termsHTMLFor(d)+'</div>';} /* v75: no private font-size — the terms preview inherits the element font-size (scale x terms text size), the same rule the Host screen uses */ /* v72: the FULL terms panel, both columns, every line — the old preview showed only the first line of each, so the box never showed how the terms really look */
     else {var si=key==="score1"?0:1;var inGame=state.phase!=="lobby";var scP=state.players[si];var scScore=inGame?scP.score:(si===0?30:20);var scCorr=inGame?scP.correct:(si===0?3:2);var scLock="";if(inGame){var scA=state.answers[si],scQ=getQ();if(state.phase==="playing")scLock='<span class="lock '+(scA!==null?"done":"")+'">'+(scA!==null?"🔒 Locked in":"Thinking…")+'</span>';else if(state.phase==="reveal"&&scQ)scLock='<span class="lock '+(scA!==null&&scA===scQ.answer&&state.lastGain[si]>0?"done":"")+'">'+(scA===null?"No answer — 0":scA===scQ.answer?(state.lastGain[si]>0?("⚡ Correct &amp; fastest +"+state.lastGain[si]):"Correct — but slower, +0"):"Wrong — 0")+'</span>';}else scLock=si===0?'<span class="lock done">⚡ Correct &amp; fastest +10</span>':'<span class="lock">Thinking…</span>';sample='<div class="score-tile"><small>'+esc(scP.name)+'</small><strong>'+scScore+'</strong><span>points · '+scCorr+' correct</span>'+scLock+'</div>';} /* v77: during a real game the tile preview carries the game's REAL score, correct count and lock line — the same values scoreTile() renders on the Host screen; the sample fill (30/20) stays only for the lobby, when there is no game data to show */
   } else if(screen==="join"){
@@ -4419,11 +4426,11 @@ function miniElHTML(screen,key,e){
     }
   } else {
     var idx=screen==="player1"?0:1;
-    if(key==="header"){var inGameP=state.phase!=="lobby";var myPts=inGameP?state.players[idx].score:(idx===0?30:20);var opPts=inGameP?state.players[1-idx].score:(idx===0?20:30);var myCorr=inGameP?state.players[idx].correct:(idx===0?3:2);var myStreak=inGameP?state.players[idx].streak:(idx===0?2:1);sample='<div class="p-head"><b>'+esc(state.players[idx].name)+'</b><span>vs '+esc(state.players[1-idx].name)+' ('+opPts+' pts)</span><div><strong>'+myPts+'</strong> <span>points · '+myCorr+' correct · streak '+myStreak+'</span></div></div>';} /* v77: during a real game the header preview carries the game's REAL points, correct count and streak for both teams — the values the player screen itself shows; sample numbers only in the lobby */
+    if(key==="header"){var inGameP=state.phase!=="lobby";var myPts=inGameP?state.players[idx].score:(idx===0?30:20);var opPts=inGameP?state.players[1-idx].score:(idx===0?20:30);sample='<div class="p-head"><b>'+esc(state.players[idx].name)+'</b><span>vs '+esc(state.players[1-idx].name)+' ('+opPts+' pts)</span><div><strong>'+myPts+'</strong> <span>points</span></div></div>';} /* v77: during a real game the header preview carries the game's REAL points for both teams — the values the player screen itself shows; sample numbers only in the lobby · v88: points only — this preview renders the IDENTICAL p-head markup as playerStageHTML (name, vs line, points and nothing else), so the designer view IS the final view */
     else if(key==="timer")sample=timerSample(); /* v76: the player Timer layer preview — the sample countdown in the chosen timer style, same as the Host's */
     else if(key==="question"){var qq=(getQ()&&state.phase!=="lobby")?getQ():null;sample='<div class="mini-q pq">'+esc(qq?qq.text:SAMPLE_STATEMENT)+'</div>'+(qq?"":'<div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.4em">Sample statement — the real one shows here during a game</div>');} /* v83: the Question layer preview is the statement ALONE — during a real game the game's own statement, in the lobby the one labelled sample · v84: previewed with the .pq variant so it is drawn at the live .p-q size */
     else if(key==="buttons"){var bc=state.buttonStyle;var bgT=bc==="outline"?"":' style="background:'+state.trueColor+'"';var bgF=bc==="outline"?"":' style="background:'+state.falseColor+'"';sample='<div style="transform:scale('+(state.buttonScale/100)+')"><div class="mini-tf"><span class="'+bc+' t"'+bgT+'>✓ '+esc(state.trueLabel)+'</span><span class="'+bc+' f"'+bgF+'>✕ '+esc(state.falseLabel)+'</span></div></div>';} /* v83: the Buttons layer preview is the two buttons ALONE — the statement and the reveal that used to be grouped in here are their own layers now (Question and Answer), each scaled on its own */
-    else if(key==="answer"){var aq=(getQ()&&state.phase!=="lobby")?getQ():null;if(aq&&state.phase==="reveal"){sample='<div><span class="answer-banner p-big '+(aq.answer?"true":"false")+'">It\'s a '+(aq.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+(qWhy(aq)?'<div class="p-why" style="white-space:normal"><b>Why:</b> '+esc(qWhy(aq))+'</div>':"");}else{sample='<div><span class="answer-banner p-big true">It\'s a ✓ FACT</span></div><div class="p-why" style="white-space:normal"><b>Fact:</b> '+esc(SAMPLE_WHY)+'</div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.4em">Sample answer — the real one shows here on the reveal</div>';}} /* v83: the Answer layer preview — the FACT / MYTH banner and the reason, exactly as the player screen's reveal renders them (the real ones during a reveal, the labelled sample otherwise) */
+    else if(key==="answer"){var aq=(getQ()&&state.phase!=="lobby")?getQ():null;if(aq&&state.phase==="reveal"){sample='<div><span class="answer-banner p-big '+(aq.answer?"true":"false")+'">It\'s a '+(aq.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+(qWhy(aq)?'<div class="p-why" style="white-space:normal;font-size:'+whyEm(e,0.9)+'"><b>Why:</b> '+esc(qWhy(aq))+'</div>':"");}else{sample='<div><span class="answer-banner p-big true">It\'s a ✓ FACT</span></div><div class="p-why" style="white-space:normal;font-size:'+whyEm(e,0.9)+'"><b>Fact:</b> '+esc(SAMPLE_WHY)+'</div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.4em">Sample answer — the real one shows here on the reveal</div>';}} /* v83: the Answer layer preview — the FACT / MYTH banner and the reason, exactly as the player screen's reveal renders them (the real ones during a reveal, the labelled sample otherwise) */
     else if(key==="status")sample='<div class="p-status good">🎉 Correct — and you were fastest! +10 points</div>'; /* v76: a real-shaped sample status pill, as the player screen shows it on a reveal */
     else sample='<span class="mini-badge">Status message</span>';
   }
@@ -4552,7 +4559,7 @@ function renderInspector(){
      typing in the terms text boxes or dragging the Text size / colour
      controls — the soft re-render retries once they pause/leave. */
   var ae=document.activeElement;
-  if(ae&&(ae.id==="elTermsPlay"||ae.id==="elTermsRules"||ae.id==="elFs"||ae.id==="elC"||ae.id==="btnScale"||ae.id==="trueCol"||ae.id==="falseCol"||ae.id==="trueLabelInput"||ae.id==="falseLabelInput")){
+  if(ae&&(ae.id==="elTermsPlay"||ae.id==="elTermsRules"||ae.id==="elFs"||ae.id==="elWhyFs"||ae.id==="elC"||ae.id==="btnScale"||ae.id==="trueCol"||ae.id==="falseCol"||ae.id==="trueLabelInput"||ae.id==="falseLabelInput")){
     clearTimeout(window.__termsInspRetry); window.__termsInspRetry=setTimeout(function(){try{renderInspector();}catch(err){}},700); return;
   }
   var e=d.els[selectedEl];
@@ -4565,6 +4572,14 @@ function renderInspector(){
   if(isTerms){if(d.termsSize===undefined)d.termsSize=100; if(d.termsColor===undefined)d.termsColor="";}
   var fsVal=isTerms?(d.termsSize||100):(e.fs||100);
   var cVal=isTerms?(d.termsColor||""):(e.c||"");
+  /* v87: the Why statement's OWN text size lives ONLY on the two elements
+     that render a Why — the Host Question layer (the Why sits under its
+     banner) and the player Answer layer. No other layer shows this
+     control, and it sizes the Why text only — never the statement, the
+     banner or anything else on the element. */
+  var isWhyEl=(selectedEl==="answer")||(selectedEl==="question"&&(designTab==="host"||designTab==="hostIdle"||designTab==="hostGame"));
+  if(isWhyEl&&e.whyFs===undefined)e.whyFs=140;
+  var whyVal=isWhyEl?(e.whyFs||140):140;
   box.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="font-family:Montserrat;font-size:15px;flex:1;min-width:0">'+esc(e.label)+'</b>'
    +'<button type="button" class="eye-toggle '+(e.show?"":"off")+'" id="elVisToggle" role="switch" aria-checked="'+(e.show?"true":"false")+'" aria-label="Toggle layer visibility" title="'+(e.show?"Hide layer":"Show layer")+'">'+(e.show?EYE_ON:EYE_OFF)+'</button></div>'
    +(selectedEl==="logo"?'<div class="field"><label>Logo image</label><input id="elLogoUrl" placeholder="https://…" value="'+esc(d.logoUrl&&d.logoUrl.indexOf("data:")===0?"(uploaded logo)":(d.logoUrl||""))+'"><div style="margin-top:8px"><input type="file" id="elLogoFile" accept="image/*" aria-label="Upload logo"></div></div>':"")
@@ -4594,6 +4609,7 @@ function renderInspector(){
    +'<div class="row2"><div class="field"><label>FACT label</label><input id="trueLabelInput" maxlength="14" value="'+esc(state.trueLabel)+'"></div>'
    +'<div class="field"><label>MYTH label</label><input id="falseLabelInput" maxlength="14" value="'+esc(state.falseLabel)+'"></div></div>':"")
    +'<div class="field"><label>Text size — <span id="elFsVal">'+fsVal+'%</span></label><input type="range" id="elFs" min="40" max="250" step="5" value="'+fsVal+'"><div class="scale-presets" id="elFsPresets"><button type="button" data-efs="50">50%</button><button type="button" data-efs="75">75%</button><button type="button" data-efs="100">100%</button><button type="button" data-efs="150">150%</button><button type="button" data-efs="200">200%</button><button type="button" data-efs="250">250%</button></div></div>'
+   +(isWhyEl?'<div class="field"><label>Why statement text size — <span id="elWhyFsVal">'+whyVal+'%</span></label><input type="range" id="elWhyFs" min="40" max="250" step="5" value="'+whyVal+'"><div class="scale-presets" id="elWhyFsPresets"><button type="button" data-ewfs="50">50%</button><button type="button" data-ewfs="75">75%</button><button type="button" data-ewfs="100">100%</button><button type="button" data-ewfs="140">140%</button><button type="button" data-ewfs="150">150%</button><button type="button" data-ewfs="200">200%</button><button type="button" data-ewfs="250">250%</button></div><p style="font-size:12.5px;color:var(--muted);line-height:1.5;margin:6px 0 0">Sizes only the Why explanation under the answer on the reveal — not the statement or the FACT / MYTH banner.</p></div>':"")
    +'<div class="field"><label>Text colour</label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="elC" value="'+(cVal||d.text||"#FFFFFF")+'" style="flex:1"><button type="button" class="btn small" id="elCClear">Use screen colour</button></div></div>';
   /* v68: the Headline, Sub-text, Terms and Logo are normal layers — their
      content is edited here, on the selected layer itself, exactly like
@@ -4619,6 +4635,18 @@ function renderInspector(){
   function markFsPresets(){document.querySelectorAll("#elFsPresets [data-efs]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-efs")===getFs());});}
   document.querySelectorAll("#elFsPresets [data-efs]").forEach(function(b){b.addEventListener("click",function(){setFs(+b.getAttribute("data-efs"));var s=$("elFs");if(s)s.value=getFs();var lv=$("elFsVal");if(lv)lv.textContent=getFs()+"%";markFsPresets();paintFsPreview();if(isTerms){mirrorTerms(d);publishTermsSoon();}designChangedSoft();});});
   markFsPresets();
+  /* v87: the Why statement text size — this element only. Moving it
+     resizes just the Why box on the canvas (in place, like Text size)
+     and the soft re-render carries the same size to the live reveal. */
+  var whyI=$("elWhyFs");
+  if(whyI){
+    var whyBase=selectedEl==="answer"?0.9:1;
+    function paintWhyPreview(){var node=canvasNode(); if(!node)return;var w=node.querySelector(".answer-why,.p-why"); if(w)w.style.fontSize=whyEm(e,whyBase);}
+    function markWhyPresets(){document.querySelectorAll("#elWhyFsPresets [data-ewfs]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-ewfs")===(e.whyFs||140));});}
+    whyI.addEventListener("input",function(ev){e.whyFs=+ev.target.value;var lv=$("elWhyFsVal");if(lv)lv.textContent=(e.whyFs||140)+"%";markWhyPresets();paintWhyPreview();designChangedSoft();});
+    document.querySelectorAll("#elWhyFsPresets [data-ewfs]").forEach(function(b){b.addEventListener("click",function(){e.whyFs=+b.getAttribute("data-ewfs");var s=$("elWhyFs");if(s)s.value=e.whyFs;var lv=$("elWhyFsVal");if(lv)lv.textContent=e.whyFs+"%";markWhyPresets();paintWhyPreview();designChangedSoft();});});
+    markWhyPresets();
+  }
   $("elC").addEventListener("input",function(ev){if(isTerms)d.termsColor=ev.target.value;else e.c=ev.target.value;paintColorPreview(ev.target.value);if(isTerms){mirrorTerms(d);publishTermsSoon();}designChangedSoft();});
   $("elCClear").addEventListener("click",function(){if(isTerms){d.termsColor="";mirrorTerms(d);publishTermsSoon();}else e.c="";designChanged();toast(e.label+" uses the screen's text colour");});
   $("elVisToggle").addEventListener("click",function(){e.show=!e.show;designChanged();});
