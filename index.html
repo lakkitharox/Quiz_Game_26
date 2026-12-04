@@ -7,7 +7,7 @@
 <link rel="icon" href="data:,"/>
 <title>Myth or Fact Quiz Game</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#0B0E14; --card:#171B26; --card2:#1E2433; --line:#2A3247;
@@ -18,17 +18,17 @@
   :root{ --bg:#F2F0EB; --card:#FFFFFF; --card2:#F8F7F3; --line:#E2DDD0; --text:#14161A; --muted:#5B6472; }
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:Montserrat,system-ui,sans-serif}
 button,input,textarea,select{font:inherit}
 button{min-height:44px;cursor:pointer}
-h1,h2,h3{font-family:Archivo,Inter,sans-serif;letter-spacing:-.02em;margin:0}
+h1,h2,h3{font-family:Montserrat,sans-serif;letter-spacing:-.02em;margin:0}
 a{color:inherit}
 [hidden]{display:none !important}
 
 /* slim nav — the shell already shows the title, this is just screen switching */
 .topbar{position:sticky;top:0;z-index:40;background:color-mix(in srgb, var(--bg) 90%, transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .topbar-in{max-width:1240px;margin:0 auto;padding:9px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.brand{font-family:Archivo;font-weight:900;font-size:15px;margin-right:auto;display:flex;gap:9px;align-items:center}
+.brand{font-family:Montserrat;font-weight:900;font-size:15px;margin-right:auto;display:flex;gap:9px;align-items:center}
 .brand .mark{width:34px;height:34px;border-radius:9px;background:var(--text);color:var(--bg);display:grid;place-items:center;font-size:13px}
 .brand .mark span:first-child{color:#16A34A}.brand .mark span:last-child{color:#DC2626}
 .room{font-size:12.5px;font-weight:700;background:var(--card);border:1px solid var(--line);padding:8px 11px;border-radius:999px}
@@ -53,16 +53,16 @@ a{color:inherit}
 .stage-badge{display:inline-block;font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;padding:8px 14px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(6px)}
 .stage-badge.live{background:var(--amber);color:#111;border-color:var(--amber)}
 .timer-ring{width:92px;height:92px;border-radius:50%;display:grid;place-items:center;margin:0 auto;background:conic-gradient(var(--amber) calc(var(--p)*1%), rgba(255,255,255,.22) 0)}
-.timer-ring b{width:74px;height:74px;border-radius:50%;background:rgba(0,0,0,.45);display:grid;place-items:center;font-family:Archivo;font-size:30px;font-weight:900}
+.timer-ring b{width:74px;height:74px;border-radius:50%;background:rgba(0,0,0,.45);display:grid;place-items:center;font-family:Montserrat;font-size:30px;font-weight:900}
 .timer-cap{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-top:7px}
 .q-kicker{font-size:13px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;opacity:.85}
-.q-text{font-family:Archivo;font-weight:900;line-height:1.04;font-size:clamp(28px,5.2vw,58px);max-width:880px;margin:10px auto 0;text-wrap:balance}
+.q-text{font-family:Montserrat;font-weight:900;line-height:1.04;font-size:clamp(28px,5.2vw,58px);max-width:880px;margin:10px auto 0;text-wrap:balance}
 .q-sub{opacity:.85;font-size:16px;line-height:1.55;max-width:560px;margin:12px auto 0}
-.answer-banner{margin:16px auto 0;display:inline-block;padding:13px 22px;border-radius:999px;font-weight:900;font-size:19px;font-family:Archivo}
+.answer-banner{margin:16px auto 0;display:inline-block;padding:13px 22px;border-radius:999px;font-weight:900;font-size:19px;font-family:Montserrat}
 .answer-banner.true{background:var(--green);color:#fff}.answer-banner.false{background:var(--red);color:#fff}
 .score-tile{min-width:210px;padding:18px 26px;border-radius:20px;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(8px)}
 .score-tile small{display:block;font-size:12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
-.score-tile strong{font-family:Archivo;font-size:52px;line-height:1;display:block;margin:4px 0 2px}
+.score-tile strong{font-family:Montserrat;font-size:52px;line-height:1;display:block;margin:4px 0 2px}
 .score-tile span{font-size:13px;opacity:.85}
 .score-tile .lock{font-size:12px;font-weight:800;margin-top:7px;display:block}
 .score-tile .lock.done{color:#4ADE80}
@@ -76,7 +76,17 @@ a{color:inherit}
 .lobby-panel{width:min(680px,92vw);padding:26px;border-radius:24px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(10px)}
 .lobby-panel h2{font-size:clamp(26px,4vw,38px);font-weight:900;line-height:1.05}
 .lobby-panel p{opacity:.9;line-height:1.6;margin:10px 0 0}
-.codebig{font-family:Archivo;font-weight:900;font-size:44px;letter-spacing:.06em;color:var(--amber);line-height:1.1}
+.terms-panel{width:min(780px,94vw);padding:20px 26px;border-radius:22px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.28);backdrop-filter:blur(10px);text-align:left}
+.terms-cols{display:flex;gap:34px}
+.terms-col{flex:1;min-width:0}
+.terms-col h3{font-size:15px;font-weight:900;letter-spacing:.14em;color:var(--amber);margin-bottom:9px}
+.terms-col ul{list-style:none;margin:0;padding:0}
+.terms-col li{font-size:14.5px;line-height:1.5;padding:2.5px 0 2.5px 16px;position:relative;opacity:.96}
+.terms-col li::before{content:"–";position:absolute;left:0;opacity:.75;font-weight:800}
+@media (max-width:640px){.terms-cols{flex-direction:column;gap:16px}}
+.d-el .mini-terms{max-width:250px;white-space:normal;font-size:10.5px;line-height:1.45;text-align:left;padding:9px 12px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3)}
+.d-el .mini-terms b{letter-spacing:.1em}
+.codebig{font-family:Montserrat;font-weight:900;font-size:44px;letter-spacing:.06em;color:var(--amber);line-height:1.1}
 .slot-chip{display:inline-flex;padding:7px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.3);font-size:12.5px;font-weight:700;margin:6px 6px 0 0;background:rgba(255,255,255,.08)}
 .slot-chip.filled{border-color:var(--green);background:rgba(34,197,94,.25)}
 .slot-chip.ready{border-color:var(--green);background:rgba(34,197,94,.5);color:#fff}
@@ -110,12 +120,12 @@ a{color:inherit}
 
 /* player stage */
 .p-head{min-width:min(420px,88vw);padding:16px 22px;border-radius:20px;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(8px)}
-.p-head b{font-family:Archivo;font-size:22px;display:block}
+.p-head b{font-family:Montserrat;font-size:22px;display:block}
 .p-head span{opacity:.85;font-size:13.5px}
-.p-head strong{font-family:Archivo;font-size:34px}
+.p-head strong{font-family:Montserrat;font-size:34px}
 .tf{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(620px,90vw)}
-.tf button{height:180px;border-radius:22px;border:0;color:#fff;font-family:Archivo;font-weight:900;font-size:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-.tf button small{font-family:Inter;font-weight:600;font-size:13px;opacity:.92}
+.tf button{height:180px;border-radius:22px;border:0;color:#fff;font-family:Montserrat;font-weight:900;font-size:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.tf button small{font-family:Montserrat;font-weight:600;font-size:13px;opacity:.92}
 .tf .tbtn{background:var(--green)} .tf .fbtn{background:var(--red)}
 .tf button:disabled{opacity:.35}
 .tf button.selected{opacity:1;outline:5px solid #fff;outline-offset:2px}
@@ -191,13 +201,13 @@ a{color:inherit}
 .d-el:active{cursor:grabbing}
 .d-el.sel{outline-color:var(--amber);background:rgba(255,176,32,.12)}
 .d-el .mini-badge{font-size:9px;font-weight:800;letter-spacing:.12em;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35)}
-.d-el .mini-q{font-family:Archivo;font-weight:900;font-size:15px;line-height:1.1;max-width:230px;white-space:normal}
-.d-el .mini-score{padding:8px 14px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);font-family:Archivo}
+.d-el .mini-q{font-family:Montserrat;font-weight:900;font-size:15px;line-height:1.1;max-width:230px;white-space:normal}
+.d-el .mini-score{padding:8px 14px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);font-family:Montserrat}
 .d-el .mini-score b{font-size:20px;display:block;line-height:1}
 .d-el .mini-score small{font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
-.d-el .mini-timer{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.5);border:3px solid var(--amber);display:grid;place-items:center;font-family:Archivo;font-weight:900;font-size:15px;margin:0 auto}
+.d-el .mini-timer{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.5);border:3px solid var(--amber);display:grid;place-items:center;font-family:Montserrat;font-weight:900;font-size:15px;margin:0 auto}
 .d-el .mini-tf{display:flex;gap:8px}
-.d-el .mini-tf span{padding:14px 18px;border-radius:12px;color:#fff;font-family:Archivo;font-weight:900;font-size:14px}
+.d-el .mini-tf span{padding:14px 18px;border-radius:12px;color:#fff;font-family:Montserrat;font-weight:900;font-size:14px}
 .preset-row{display:flex;gap:7px;flex-wrap:wrap}
 .preset{width:52px;height:36px;border-radius:9px;border:2px solid var(--line);cursor:pointer;padding:0;min-height:36px}
 .preset.on{border-color:var(--amber)}
@@ -210,7 +220,7 @@ a{color:inherit}
 .props-panel{position:sticky;top:76px;max-height:calc(100dvh - 92px);overflow-y:auto;background:var(--card2);border:1px solid var(--line);border-radius:16px;padding:6px 14px 14px;scrollbar-width:thin}
 .props-sec{padding:12px 0 4px;border-bottom:1px solid var(--line)}
 .props-sec:last-child{border-bottom:0}
-.props-sec>h4{font-family:Archivo;font-size:13px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;margin:0 0 4px}
+.props-sec>h4{font-family:Montserrat;font-size:13px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;margin:0 0 4px}
 .props-sec>p{font-size:12.5px;color:var(--muted);line-height:1.5;margin:0 0 10px}
 .props-panel .row2,.props-panel .row3{grid-template-columns:1fr}
 .props-panel .field{margin-bottom:10px}
@@ -245,14 +255,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .scale-presets button{border:1px solid var(--line);background:var(--bg);color:var(--muted);font-weight:800;font-size:12px;padding:7px 10px;border-radius:999px;min-height:34px;cursor:pointer}
 .scale-presets button:hover{color:var(--text);border-color:var(--amber)}
 .scale-presets button.on{background:var(--amber);color:#111;border-color:var(--amber)}
-.stage-headline{font-family:Archivo;font-weight:900;line-height:1.05;font-size:clamp(22px,3.6vw,40px);text-wrap:balance;text-shadow:0 2px 16px rgba(0,0,0,.45)}
+.stage-headline{font-family:Montserrat;font-weight:900;line-height:1.05;font-size:clamp(22px,3.6vw,40px);text-wrap:balance;text-shadow:0 2px 16px rgba(0,0,0,.45)}
 .stage-subtext{font-size:clamp(13px,1.6vw,17px);line-height:1.5;opacity:.92;text-shadow:0 2px 10px rgba(0,0,0,.5);max-width:640px}
 .timer-bar-wrap{width:min(520px,80vw);margin:0 auto}
 .timer-bar-track{height:16px;border-radius:999px;background:rgba(255,255,255,.22);overflow:hidden;border:1px solid rgba(255,255,255,.3)}
 .timer-bar-fill{height:100%;border-radius:999px;background:var(--amber);transition:width 1s linear}
-.timer-bar-num{font-family:Archivo;font-weight:900;font-size:28px;margin-top:6px}
-.timer-big{font-family:Archivo;font-weight:900;font-size:clamp(56px,9vw,96px);line-height:1;text-shadow:0 4px 24px rgba(0,0,0,.5)}
-.timer-big small{display:block;font-family:Inter;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;opacity:.85;margin-top:4px}
+.timer-bar-num{font-family:Montserrat;font-weight:900;font-size:28px;margin-top:6px}
+.timer-big{font-family:Montserrat;font-weight:900;font-size:clamp(56px,9vw,96px);line-height:1;text-shadow:0 4px 24px rgba(0,0,0,.5)}
+.timer-big small{display:block;font-family:Montserrat;font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;opacity:.85;margin-top:4px}
 .timer-min{font-weight:800;font-size:15px;padding:9px 16px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3)}
 .tf.style-pill button{border-radius:999px;height:150px}
 .tf.style-sharp button{border-radius:8px}
@@ -260,7 +270,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .tf.style-outline button.tbtn{color:var(--green)} .tf.style-outline button.fbtn{color:var(--red)}
 .tf.style-soft button{box-shadow:inset 0 -6px 0 rgba(0,0,0,.22),0 10px 28px rgba(0,0,0,.3)}
 .savebar{position:sticky;bottom:14px;z-index:30;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--text);color:var(--bg);border-radius:16px;padding:14px;margin-top:16px;margin-bottom:0;box-shadow:0 12px 34px rgba(0,0,0,.30)}
-.savebar b{font-family:Archivo;font-size:15px;margin-right:auto}
+.savebar b{font-family:Montserrat;font-size:15px;margin-right:auto}
 .savebar .btn{background:transparent;color:var(--bg);border-color:color-mix(in srgb,var(--bg) 35%,transparent)}
 .savebar .btn.primary{background:var(--amber);border-color:var(--amber);color:#111}
 .control-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -268,16 +278,16 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .btn.end{background:#7F1D1D;color:#FECACA;border-color:#991B1B}
 .btn.restart{background:var(--blue);color:#082F49;border-color:var(--blue)}
 .mini-logo{max-height:44px;max-width:130px;object-fit:contain}
-.mini-headline{font-family:Archivo;font-weight:900;font-size:16px;line-height:1.1;max-width:260px;white-space:normal}
+.mini-headline{font-family:Montserrat;font-weight:900;font-size:16px;line-height:1.1;max-width:260px;white-space:normal}
 .mini-subtext{font-size:11px;opacity:.9;max-width:240px;white-space:normal;line-height:1.4}
 /* designer previews of the timer & button styles — must mirror the real screens */
 .mini-timerbar{width:150px;margin:0 auto}
 .mini-timerbar .t{height:9px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}
 .mini-timerbar .f{height:100%;width:78%;background:var(--amber);border-radius:99px}
-.mini-timerbar .n{font-family:Archivo;font-weight:900;font-size:14px;margin-top:3px}
+.mini-timerbar .n{font-family:Montserrat;font-weight:900;font-size:14px;margin-top:3px}
 .mini-timerbar .n small{font-size:8.5px;font-weight:700;letter-spacing:.1em}
-.mini-timerbig{font-family:Archivo;font-weight:900;font-size:32px;line-height:1}
-.mini-timerbig small{display:block;font-family:Inter;font-size:8.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-top:2px}
+.mini-timerbig{font-family:Montserrat;font-weight:900;font-size:32px;line-height:1}
+.mini-timerbig small{display:block;font-family:Montserrat;font-size:8.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-top:2px}
 .mini-timermin{font-size:10.5px;font-weight:800;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);display:inline-block}
 .d-el .mini-tf span.pill{border-radius:999px;padding:12px 20px}
 .d-el .mini-tf span.sharp{border-radius:3px}
@@ -290,7 +300,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 @media(max-width:480px){.live-top{grid-template-columns:1fr}}
 .live-stat{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:13px 14px}
 .live-stat small{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
-.live-stat b{font-family:Archivo;font-size:22px;line-height:1;display:block}
+.live-stat b{font-family:Montserrat;font-size:22px;line-height:1;display:block}
 .live-stat span{font-size:12.5px;color:var(--muted);line-height:1.45;display:block;margin-top:5px}
 .live-timerbar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:9px}
 .live-timerbar i{display:block;height:100%;background:var(--amber);border-radius:99px;transition:width 1s linear}
@@ -305,8 +315,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 @media(max-width:700px){.player-cards{grid-template-columns:1fr}}
 .pcard{border:1px solid var(--line);border-radius:16px;padding:15px;background:var(--card2)}
 .pcard-head{display:flex;gap:11px;align-items:center;margin-bottom:12px}
-.pavatar{width:46px;height:46px;border-radius:50%;background:var(--text);color:var(--bg);display:grid;place-items:center;font-family:Archivo;font-weight:900;font-size:16px;flex:none}
-.pcard-head b{font-family:Archivo;font-size:17px;display:block;line-height:1.1}
+.pavatar{width:46px;height:46px;border-radius:50%;background:var(--text);color:var(--bg);display:grid;place-items:center;font-family:Montserrat;font-weight:900;font-size:16px;flex:none}
+.pcard-head b{font-family:Montserrat;font-size:17px;display:block;line-height:1.1}
 .pcard-head span{font-size:12.5px;color:var(--muted)}
 .conn-pill{margin-left:auto;font-size:11.5px;font-weight:900;padding:7px 10px;border-radius:999px;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
 .conn-pill i{width:8px;height:8px;border-radius:50%;background:currentColor;display:inline-block}
@@ -317,7 +327,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .pstats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:11px}
 @media(max-width:480px){.pstats{grid-template-columns:repeat(2,1fr)}}
 .pstat{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:9px 8px;text-align:center}
-.pstat b{font-family:Archivo;font-size:19px;display:block;line-height:1}
+.pstat b{font-family:Montserrat;font-size:19px;display:block;line-height:1}
 .pstat small{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .panswer{border-radius:11px;padding:10px 11px;font-size:13.5px;line-height:1.5;border:1px dashed var(--line);background:var(--card)}
 .panswer.locked{border-style:solid;border-color:var(--amber)}
@@ -332,7 +342,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* --- Today's room (one code all day) --- */
 .day-room{border:2px solid var(--amber);background:linear-gradient(135deg,color-mix(in srgb,var(--amber) 13%, var(--card)),var(--card))}
 .day-room .dr-kicker{font-size:11.5px;font-weight:900;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
-.day-room .dr-code{font-family:Archivo;font-weight:900;font-size:clamp(38px,7vw,56px);letter-spacing:.05em;line-height:1.05;color:var(--text)}
+.day-room .dr-code{font-family:Montserrat;font-weight:900;font-size:clamp(38px,7vw,56px);letter-spacing:.05em;line-height:1.05;color:var(--text)}
 .day-room .dr-code b{color:var(--amber)}
 .day-room .dr-meta{font-size:13.5px;color:var(--muted);line-height:1.55;margin-top:4px}
 .day-room .dr-status{font-size:14px;line-height:1.55;margin-top:10px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:11px 13px}
@@ -345,12 +355,12 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* --- v28: game sessions (Admin → Sessions) --- */
 .sess-card{border:1px solid var(--line);border-radius:16px;padding:15px;background:var(--card2);margin-bottom:12px}
 .sess-head{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
-.sess-head b{font-family:Archivo;font-size:15.5px}
+.sess-head b{font-family:Montserrat;font-size:15.5px}
 .sess-meta{font-size:12.5px;color:var(--muted);line-height:1.55;margin-top:3px}
 .sess-scores{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .sess-score{flex:1 1 150px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px 12px}
 .sess-score small{display:block;font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
-.sess-score b{font-family:Archivo;font-size:21px}
+.sess-score b{font-family:Montserrat;font-size:21px}
 .sess-badge{font-size:11px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;padding:6px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card)}
 .sess-badge.fin{background:rgba(34,197,94,.16);color:#16A34A;border-color:rgba(34,197,94,.45)}
 .sess-badge.play{background:rgba(255,176,32,.16);color:#B45309;border-color:rgba(255,176,32,.5)}
@@ -360,18 +370,18 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 @media(max-width:560px){.qa-players{grid-template-columns:1fr}}
 .qa-p{border:1px solid var(--line);border-radius:11px;padding:9px 11px;background:var(--card);font-size:13px;line-height:1.55}
 .qa-p.good{border-color:var(--green)} .qa-p.bad{border-color:var(--red)}
-.qa-p b{font-family:Archivo}
+.qa-p b{font-family:Montserrat}
 /* --- v61: all-time leaderboard (Admin only) --- */
 .lb-table{width:100%;border-collapse:collapse;font-size:14px}
 .lb-table th{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
 .lb-table th.num,.lb-table td.num{text-align:right;font-variant-numeric:tabular-nums}
 .lb-table td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 .lb-table tr:last-child td{border-bottom:0}
-.lb-rank{font-family:Archivo;font-weight:900;font-size:17px;width:38px}
+.lb-rank{font-family:Montserrat;font-weight:900;font-size:17px;width:38px}
 .lb-rank.top{color:var(--amber)}
 .lb-name{font-weight:800;line-height:1.2}
 .lb-name small{display:block;font-weight:600;color:var(--muted);font-size:12px;margin-top:2px}
-.lb-avg{font-family:Archivo;font-weight:900;font-size:17px}
+.lb-avg{font-family:Montserrat;font-weight:900;font-size:17px}
 @media(max-width:640px){
   .lb-table thead{display:none}
   .lb-table,.lb-table tbody,.lb-table tr,.lb-table td{display:block;width:100%}
@@ -395,7 +405,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .lbtv-card.place-1{order:2;padding-top:clamp(28px,4vw,46px);padding-bottom:clamp(26px,3.6vw,40px)}
 .lbtv-card.place-2{order:1}
 .lbtv-card.place-3{order:3}
-.lbtv-medal{width:clamp(64px,8vw,96px);height:clamp(64px,8vw,96px);border-radius:50%;display:grid;place-items:center;font-family:Archivo;font-weight:900;font-size:clamp(30px,4vw,46px);color:#231a04;box-shadow:0 10px 26px rgba(0,0,0,.28),inset 0 -6px 0 rgba(0,0,0,.18)}
+.lbtv-medal{width:clamp(64px,8vw,96px);height:clamp(64px,8vw,96px);border-radius:50%;display:grid;place-items:center;font-family:Montserrat;font-weight:900;font-size:clamp(30px,4vw,46px);color:#231a04;box-shadow:0 10px 26px rgba(0,0,0,.28),inset 0 -6px 0 rgba(0,0,0,.18)}
 .lbtv-card.place-1 .lbtv-medal{width:clamp(80px,10vw,120px);height:clamp(80px,10vw,120px);font-size:clamp(38px,5vw,58px)}
 .medal-gold{background:linear-gradient(145deg,#FFE27A,#F5B921 55%,#D9940D)}
 .medal-silver{background:linear-gradient(145deg,#F4F6F9,#C3CAD4 55%,#9AA3B2);color:#23272e}
@@ -404,14 +414,14 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .place-1 .lbtv-place{color:#D9940D}
 .place-2 .lbtv-place{color:#8A94A3}
 .place-3 .lbtv-place{color:#B96F2E}
-.lbtv-name{font-family:Archivo;font-weight:900;font-size:clamp(24px,3.4vw,42px);line-height:1.08;margin-top:7px;max-width:100%;overflow-wrap:break-word}
+.lbtv-name{font-family:Montserrat;font-weight:900;font-size:clamp(24px,3.4vw,42px);line-height:1.08;margin-top:7px;max-width:100%;overflow-wrap:break-word}
 .place-1 .lbtv-name{font-size:clamp(30px,4.4vw,54px)}
-.lbtv-avg{font-family:Archivo;font-weight:900;font-size:clamp(34px,4.6vw,58px);line-height:1;margin-top:16px}
+.lbtv-avg{font-family:Montserrat;font-weight:900;font-size:clamp(34px,4.6vw,58px);line-height:1;margin-top:16px}
 .place-1 .lbtv-avg{font-size:clamp(42px,5.8vw,74px)}
-.lbtv-avg small{display:block;font-family:Inter;font-size:clamp(11px,1.3vw,14px);font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.lbtv-avg small{display:block;font-family:Montserrat;font-size:clamp(11px,1.3vw,14px);font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-top:6px}
 .lbtv-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;margin-top:20px;border-top:1px solid var(--line);padding-top:16px}
 .lbtv-stats div{min-width:0}
-.lbtv-stats b{font-family:Archivo;font-size:clamp(16px,2vw,24px);display:block;line-height:1.1}
+.lbtv-stats b{font-family:Montserrat;font-size:clamp(16px,2vw,24px);display:block;line-height:1.1}
 .lbtv-stats small{font-size:clamp(10px,1.2vw,12px);font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
 .lbtv-empty{font-size:clamp(17px,2.4vw,26px);color:var(--muted);line-height:1.6;max-width:640px;margin:34px auto 0}
 @media(max-width:700px){
@@ -461,8 +471,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
   <div class="room"><span class="conn-dot" id="connDot"></span>ROOM <i id="roomCodeDisplay">—</i> · <span id="connStatus">Demo mode</span></div>
   <nav class="tabs" id="viewTabs" aria-label="Screens">
     <a data-view="host" id="nav-host" href="/host">🖥 Host</a>
-    <a data-view="p1" id="nav-p1" href="/player1">Player 1</a>
-    <a data-view="p2" id="nav-p2" href="/player2">Player 2</a>
+    <a data-view="p1" id="nav-p1" href="/player1">Team 1</a>
+    <a data-view="p2" id="nav-p2" href="/player2">Team 2</a>
     <a data-view="join" id="nav-join" href="/join">Join</a>
     <a data-view="leaderboard" id="nav-leaderboard" href="/leaderboard">🏆 Leaderboard</a>
     <a data-view="admin" id="nav-admin" href="/admin">⚙ Admin</a>
@@ -503,7 +513,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
   </div>
 </section>
 
-<!-- ================= PLAYER 1 / 2 — full screen ================= -->
+<!-- ================= TEAM 1 / 2 — full screen ================= -->
 <section id="view-p1" hidden><div class="build-version version-fixed version-fixed--right" data-version-label aria-label="Build version"></div><div class="stage" id="p1Stage"></div><div class="join-dock" id="p1Dock" hidden></div><div class="conn-pill-fixed" id="p1ConnPill">○ Not connected</div><button class="mute-btn stage-mute left" id="muteBtnP1" onclick="toggleMute()" aria-label="Sound on — tap to mute" title="Sound on">🔊</button></section>
 <section id="view-p2" hidden><div class="build-version version-fixed version-fixed--right" data-version-label aria-label="Build version"></div><div class="stage" id="p2Stage"></div><div class="join-dock" id="p2Dock" hidden></div><div class="conn-pill-fixed" id="p2ConnPill">○ Not connected</div><button class="mute-btn stage-mute left" id="muteBtnP2" onclick="toggleMute()" aria-label="Sound on — tap to mute" title="Sound on">🔊</button></section>
 
@@ -590,8 +600,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
         <p id="publishStatus" style="font-weight:700;font-size:13px;margin:0 0 10px"></p>
         <div class="design-tabs" id="designTabs">
           <button data-dt="host" class="on">🖥 Host screen</button>
-          <button data-dt="player1">Player 1 screen</button>
-          <button data-dt="player2">Player 2 screen</button>
+          <button data-dt="player1">Team 1 screen</button>
+          <button data-dt="player2">Team 2 screen</button>
         </div>
         <div class="designer-layout">
           <div class="canvas-col">
@@ -780,16 +790,16 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
       <!-- PLAYERS -->
       <div class="panel">
         <h3>Players — names, scores &amp; resets</h3>
-        <div class="field"><label id="nameLabel1">Player 1 name</label><input id="name1" maxlength="18"></div>
-        <div class="field"><label id="nameLabel2">Player 2 name</label><input id="name2" maxlength="18"></div>
-        <div class="kv"><span id="scoreLabel1">Player 1 score</span><span class="scoreadj"><button data-adj="0,-10" aria-label="Player 1 minus points per answer">−</button><b id="scoreVal1">0</b><button data-adj="0,10" aria-label="Player 1 plus points per answer">+</button></span></div>
-        <div class="kv"><span id="scoreLabel2">Player 2 score</span><span class="scoreadj"><button data-adj="1,-10" aria-label="Player 2 minus points per answer">−</button><b id="scoreVal2">0</b><button data-adj="1,10" aria-label="Player 2 plus points per answer">+</button></span></div>
+        <div class="field"><label id="nameLabel1">Team 1 name</label><input id="name1" maxlength="18"></div>
+        <div class="field"><label id="nameLabel2">Team 2 name</label><input id="name2" maxlength="18"></div>
+        <div class="kv"><span id="scoreLabel1">Team 1 score</span><span class="scoreadj"><button data-adj="0,-10" aria-label="Team 1 minus points per answer">−</button><b id="scoreVal1">0</b><button data-adj="0,10" aria-label="Team 1 plus points per answer">+</button></span></div>
+        <div class="kv"><span id="scoreLabel2">Team 2 score</span><span class="scoreadj"><button data-adj="1,-10" aria-label="Team 2 minus points per answer">−</button><b id="scoreVal2">0</b><button data-adj="1,10" aria-label="Team 2 plus points per answer">+</button></span></div>
         <p style="font-size:12.5px;color:var(--muted);margin:8px 0 0" id="scoreStepHint">− / + step: 10 pts</p>
         <div class="divider"></div>
         <div class="stack">
           <button class="btn" id="resetScoresBtn">↺ Reset scores only</button>
-          <button class="btn" id="resetP1Btn">Reset Player 1 score</button>
-          <button class="btn" id="resetP2Btn">Reset Player 2 score</button>
+          <button class="btn" id="resetP1Btn">Reset Team 1 score</button>
+          <button class="btn" id="resetP2Btn">Reset Team 2 score</button>
           <button class="btn danger" id="resetPlayersBtn">Reset both scores</button>
         </div>
       </div>
@@ -851,7 +861,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v63";
+var BUILD_VERSION="Build v66";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -975,7 +985,23 @@ document.addEventListener("click",function(ev){
 },false);
 
 /* ================= DESIGN (customisable screens) ================= */
-var HOST_ELS={badge:{label:"Live badge / title",x:14,y:10,s:100,show:true},timer:{label:"Timer",x:88,y:12,s:100,show:true},logo:{label:"Logo image",x:50,y:20,s:100,show:false},headline:{label:"Headline text",x:50,y:31,s:100,show:false},question:{label:"Question",x:50,y:48,s:100,show:true},subtext:{label:"Sub-text / tagline",x:50,y:66,s:100,show:false},score1:{label:"Player 1 — name & score",x:23,y:85,s:100,show:true},score2:{label:"Player 2 — name & score",x:77,y:85,s:100,show:true}};
+var HOST_ELS={badge:{label:"Live badge / title",x:14,y:10,s:100,show:true},timer:{label:"Timer",x:88,y:12,s:100,show:true},logo:{label:"Logo image",x:50,y:20,s:100,show:false},headline:{label:"Headline text",x:50,y:31,s:100,show:false},question:{label:"Question",x:50,y:48,s:100,show:true},terms:{label:"Terms & conditions",x:50,y:71,s:75,show:true},subtext:{label:"Sub-text / tagline",x:50,y:66,s:100,show:false},score1:{label:"Team 1 — name & score",x:23,y:85,s:100,show:true},score2:{label:"Team 2 — name & score",x:77,y:85,s:100,show:true}};
+/* v66: the terms & conditions shown on the Host screen before the game
+   starts — the exact GAME PLAY / RULES text. It is the Host design
+   element “terms” above: shown/hidden and moved from the designer like
+   any other element, and rendered only while the game is in the lobby. */
+var TERMS_HTML='<div class="terms-cols"><div class="terms-col"><h3>GAME PLAY</h3><ul>'
+ +'<li>Two teams. 10 statements.</li>'
+ +'<li>Enter your team name to begin.</li>'
+ +'<li>10 seconds to answer each statement.</li>'
+ +'<li>Discuss and tap MYTH or FACT.</li>'
+ +'<li>Fastest correct answer earns 10 points.</li>'
+ +'<li>Incorrect or missed answers earn 0 points.</li>'
+ +'<li>Be the fastest team to answer correctly and win a gift!</li></ul></div>'
+ +'<div class="terms-col"><h3>RULES</h3><ul>'
+ +'<li>Pre-registered teams only.</li>'
+ +'<li>3–5 members per team.</li>'
+ +'<li>Any team member can operate the tablet.</li></ul></div></div>';
 var PLAYER_ELS={logo:{label:"Logo image",x:50,y:6,s:70,show:false},headline:{label:"Headline text",x:50,y:24,s:80,show:false},header:{label:"Name & score header",x:50,y:13,s:100,show:true},buttons:{label:"MYTH / FACT buttons",x:50,y:52,s:100,show:true},subtext:{label:"Sub-text / tagline",x:50,y:74,s:90,show:false},status:{label:"Status message",x:50,y:88,s:100,show:true}};
 var DEFAULT_DESIGN={
  host:{bgMode:"gradient",bg1:"#0F172A",bg2:"#312E81",bgColor:"#0F172A",bgImage:"",overlay:55,accent:"#FFB020",text:"#FFFFFF",logoUrl:"",headline:"",subtext:"",globalScale:100,els:clone(HOST_ELS)},
@@ -1019,7 +1045,7 @@ function applyAccent(stageEl,d){stageEl.style.setProperty("--amber",d.accent);st
 /* ================= GAME STATE ================= */
 var state={
   questions:clone(DEFAULT_QS), active:[],
-  players:[{name:"Player 1",score:0,streak:0,correct:0},{name:"Player 2",score:0,streak:0,correct:0}],
+  players:[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}],
   phase:"lobby", idx:0, answers:[null,null], pAns:[null,null], lastGain:[0,0],
   answerTimes:[null,null], answerSeq:[null,null], seqCounter:0, questionStartedAt:0, answerLog:[],
   timerDur:10, timeLeft:10, points:10, orderMode:"random", roundSize:10, newAnswer:true,
@@ -1248,7 +1274,7 @@ function normalizeRoomState(pl){
   pl.lastGain=fbArr(pl.lastGain,2,0);
   pl.pAns=fbArr(pl.pAns,2,null);
   if(pl.players!==undefined&&!Array.isArray(pl.players)&&pl.players&&typeof pl.players==="object"){
-    var arr=[];for(var i=0;i<2;i++)arr.push(pl.players[i]||{name:"Player "+(i+1),score:0,correct:0,streak:0});
+    var arr=[];for(var i=0;i<2;i++)arr.push(pl.players[i]||{name:"Team "+(i+1),score:0,correct:0,streak:0});
     pl.players=arr;
   }
   if(pl.questionText===undefined)pl.questionText=null;
@@ -1422,8 +1448,8 @@ function copyScreenLink(v,btn){var u=screenURL(v);copyTextGeneric(u,"Copied ✓ 
 function copyAllScreenLinks(btn){
   var lines=[
     "Host: "+screenURL("host"),
-    "Player 1: "+screenURL("p1"),
-    "Player 2: "+screenURL("p2"),
+    "Team 1: "+screenURL("p1"),
+    "Team 2: "+screenURL("p2"),
     "Join: "+screenURL("join"),
     "Leaderboard TV: "+screenURL("leaderboard"),
     "Admin: "+screenURL("admin")
@@ -1467,8 +1493,8 @@ function renderAdminRoomPanel(){
        “Open” is a real link to that screen's own path. */
     var litems=[
       ["🖥 Host — main screen","host"],
-      ["📱 Player 1","p1"],
-      ["📱 Player 2","p2"],
+      ["📱 Team 1","p1"],
+      ["📱 Team 2","p2"],
       ["📱 Join","join"],
       ["🏆 Leaderboard — TV","leaderboard"],
       ["⚙ Admin","admin"]
@@ -1482,7 +1508,7 @@ function renderAdminRoomPanel(){
   var note=$("joinRememberedNote");
   if(note){
     var sess=getPlayerDaySession();
-    if(sess){note.hidden=false;note.innerHTML="✓ Code <b>QUIZ-"+esc(sess.code)+"</b> remembered"+(sess.slot===0||sess.slot===1?(" · <b>Player "+(sess.slot+1)+"</b>"):"")+" — just enter your name. <button class='btn small' style='margin-top:8px' onclick='forgetTodaysRoom()'>Forget code</button>";}
+    if(sess){note.hidden=false;note.innerHTML="✓ Code <b>QUIZ-"+esc(sess.code)+"</b> remembered"+(sess.slot===0||sess.slot===1?(" · <b>Team "+(sess.slot+1)+"</b>"):"")+" — just enter your name. <button class='btn small' style='margin-top:8px' onclick='forgetTodaysRoom()'>Forget code</button>";}
     else note.hidden=true;
   }
 }
@@ -1874,7 +1900,7 @@ function hostRowChanged(row){
         live.ready[i]=!!(pl.ready&&pl.ready[i]);
         
         changed=true;
-        toast(state.players[i].name+" joined 📱 — waiting for them to tap I'm Ready");
+        toast(state.players[i].name+" joined 📱 — waiting for them to set their name");
       } else if(!occ[i]&&live.occupied[i]){
         live.occupied[i]=null; live.ready[i]=false; live.lastSeen[i]=0; 
         changed=true;
@@ -2290,10 +2316,10 @@ function playerJoinFrom(prefix){
       ns.occupied=ns.occupied||[null,null];
       if(ns.occupied[slot]&&ns.occupied[slot]!==live.clientId)return false; /* taken between the read and the write */
       ns.occupied[slot]=live.clientId;
-      ns.players=ns.players||[{name:"Player 1"},{name:"Player 2"}];
+      ns.players=ns.players||[{name:"Team 1"},{name:"Team 2"}];
       ns.players[slot].name=live.myName;
       ns.ready=ns.ready||[false,false];
-      ns.ready[slot]=false; /* a fresh claim is never "ready" until they tap I'm Ready */
+      ns.ready[slot]=false; /* a fresh claim is never "ready" — ready is set only when they tap Set name (v66: name + ready in one action) */
       return true;
     }).then(function(ok){
       if(live.mode!=="player"||live.code!==code||!live.joinPending)return;
@@ -2425,7 +2451,7 @@ function playerSeatCheck(pl){
     savePlayerDaySession(live.code,live.mySlot);
     var st=$("joinStatus2"); if(st)st.textContent="";
     updateLiveUI();
-    toast("You're in as "+dispName(live.mySlot)+" 🎉 — now tap I'm Ready on your screen");
+    toast("You're in as "+dispName(live.mySlot)+" 🎉 — now tap Set name on your screen");
     switchView(live.mySlot===1?"p2":"p1");
   } else if(live.assigned&&(live.mySlot===0||live.mySlot===1)&&pl.occupied[live.mySlot]!==live.clientId){
     var myView=live.mySlot===1?"p2":"p1";
@@ -2505,8 +2531,8 @@ function playerReconcile(pl){
         playerPatchState(function(ns){
           ns.ready=ns.ready||[false,false]; ns.ready[ss]=false;
           ns.pAns=ns.pAns||[null,null]; ns.pAns[ss]=null;
-          ns.players=ns.players||[{name:"Player 1"},{name:"Player 2"}];
-          if(ns.players[ss])ns.players[ss].name="Player "+(ss+1);
+          ns.players=ns.players||[{name:"Team 1"},{name:"Team 2"}];
+          if(ns.players[ss])ns.players[ss].name="Team "+(ss+1);
           return true;
         });
       }
@@ -2523,7 +2549,7 @@ function playerReconcile(pl){
         ns.occupied=ns.occupied||[null,null];
         if(ns.occupied[slot])return false;
         ns.occupied[slot]=live.clientId;
-        ns.players=ns.players||[{name:"Player 1"},{name:"Player 2"}];
+        ns.players=ns.players||[{name:"Team 1"},{name:"Team 2"}];
         ns.players[slot].name=live.myName;
         ns.ready=ns.ready||[false,false]; ns.ready[slot]=false;
         return true;
@@ -2791,7 +2817,7 @@ function applyRemoteState(pl){
   if(pl.answerSeq)state.answerSeq=pl.answerSeq.slice();
   if(pl.roundSize)state.roundSize=pl.roundSize;
   if(pl.phase==="playing"&&pl.idx!==undefined) { /* question start approximated on phase change */ }
-  if(Array.isArray(pl.players)&&pl.players.length)state.players=pl.players.map(function(p,pi){p=p||{};return{name:(typeof p.name==="string"&&p.name)?p.name:("Player "+(pi+1)),score:(typeof p.score==="number"&&isFinite(p.score))?p.score:0,correct:(typeof p.correct==="number"&&isFinite(p.correct))?p.correct:0,streak:(typeof p.streak==="number"&&isFinite(p.streak))?p.streak:0};});
+  if(Array.isArray(pl.players)&&pl.players.length)state.players=pl.players.map(function(p,pi){p=p||{};return{name:(typeof p.name==="string"&&p.name)?p.name:("Team "+(pi+1)),score:(typeof p.score==="number"&&isFinite(p.score))?p.score:0,correct:(typeof p.correct==="number"&&isFinite(p.correct))?p.correct:0,streak:(typeof p.streak==="number"&&isFinite(p.streak))?p.streak:0};});
   if(pl.ready)live.ready=[!!pl.ready[0],!!pl.ready[1]]; /* v30: Ready flags ride along with every state room-row write */
   /* v37: the host's answer to THIS iPad's Ready tap. The pending flag
      clears only when a state room-row write shows the wanted Ready state for
@@ -2880,7 +2906,7 @@ function disconnectLive(silent){
   detachRoomListener();
   live.mode="offline";live.code=null;live.connected=false;live.mySlot=null;live.wantSlot=null;live.assigned=false;live.occupied=[null,null];live.ready=[false,false];live.startPending=false;lastHostState=null;liveMyAnswer=null;hostBlocked=null;live.lastWriteOkAt=0;live.lastWriteFailedAt=0;live.lastReadOkAt=0;live.claimDone=false;live.claimStamp=0;live.readyStamp=null;live.answerStamp=null;live.lastRowHostSeq=null;live.lastRowTs=null;live.lastSentHost=null;live.claimAt=0;live.claimPending=false;live.seenSessionId=null;
   live.hasValidState=false; live.emptyRoom=false;
-  if(wasPlayer){state.questions=clone(DEFAULT_QS);state.active=[];state.phase="lobby";state.idx=0;state.answers=[null,null];state.lastGain=[0,0];state.players=[{name:"Player 1",score:0,streak:0,correct:0},{name:"Player 2",score:0,streak:0,correct:0}];}
+  if(wasPlayer){state.questions=clone(DEFAULT_QS);state.active=[];state.phase="lobby";state.idx=0;state.answers=[null,null];state.lastGain=[0,0];state.players=[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}];}
   updateLiveUI(); render();
   if(!silent)toast("Left the live room — demo mode is on");
   /* A Host screen whose room closed goes back to watching for the next room,
@@ -2901,8 +2927,8 @@ function hostPanelStatus(){
 }
 function countReady(){return live.ready.filter(function(x){return !!x}).length}
 /* v30: once a player has set a name, every screen shows THAT name — the
-   “Player 1 / Player 2” slot labels only appear before a name exists. */
-function dispName(i){var n=state.players[i].name;return n&&n!=="Player "+(i+1)?n:"Player "+(i+1);}
+   “Team 1 / Team 2” slot labels only appear before a name exists. */
+function dispName(i){var n=state.players[i].name;return n&&n!=="Team "+(i+1)?n:"Team "+(i+1);}
 /* v32: one short line on every full-screen stage — Live, or Waiting —
    so a connection problem is visible on the screen itself instead of
    only inside Admin (v31 removed the old diagnostics block, and with it
@@ -3003,7 +3029,7 @@ function scoreTile(i,e){
 function brandingHTML(d){
   var h="";
   if(d.els.logo&&d.els.logo.show&&d.logoUrl)h+='<div class="stage-el" style="'+elStyle(d.els.logo)+'"><div class="stage-logo" style="transform:scale('+(d.els.logo.s/100)+')"><img src="'+esc(d.logoUrl)+'" alt="Screen logo"></div></div>';
-  else if(d.els.logo&&d.els.logo.show)h+='<div class="stage-el" style="'+elStyle(d.els.logo)+'"><div class="stage-logo" style="transform:scale('+(d.els.logo.s/100)+');font-family:Archivo;font-weight:900;font-size:22px;opacity:.7">YOUR LOGO</div></div>';
+  else if(d.els.logo&&d.els.logo.show)h+='<div class="stage-el" style="'+elStyle(d.els.logo)+'"><div class="stage-logo" style="transform:scale('+(d.els.logo.s/100)+');font-family:Montserrat;font-weight:900;font-size:22px;opacity:.7">YOUR LOGO</div></div>';
   if(d.els.headline&&d.els.headline.show&&d.headline)h+='<div class="stage-el" style="'+elStyle(d.els.headline)+'"><div class="stage-headline" style="transform:scale('+(d.els.headline.s/100)+')">'+esc(d.headline)+'</div></div>';
   if(d.els.subtext&&d.els.subtext.show&&d.subtext)h+='<div class="stage-el" style="'+elStyle(d.els.subtext)+'"><div class="stage-subtext" style="transform:scale('+(d.els.subtext.s/100)+')">'+esc(d.subtext)+'</div></div>';
   return h;
@@ -3068,10 +3094,10 @@ function hostStageHTML(){
          for a slot nobody has joined yet. */
       /* v45 SIMPLE: the chips show the host's own seats — the same
          occupied[] / ready[] this tab writes into the room row. */
-      var chips=""; for(var i=0;i<2;i++){var sOcc=live.occupied[i];var sReady=sOcc&&live.ready[i];chips+='<span class="slot-chip '+(sOcc?(sReady?"ready":"filled"):"")+'">'+(sOcc?(esc(state.players[i].name)+(sReady?" — ✅ Ready":" — ⏳ Not ready")):("○ Player "+(i+1)+" — waiting to join…"))+'</span>';}
+      var chips=""; for(var i=0;i<2;i++){var sOcc=live.occupied[i];var sReady=sOcc&&live.ready[i];chips+='<span class="slot-chip '+(sOcc?(sReady?"ready":"filled"):"")+'">'+(sOcc?(esc(state.players[i].name)+(sReady?" — ✅ Ready":" — ⏳ Not ready")):("○ Team "+(i+1)+" — waiting to join…"))+'</span>';}
       liveBit='<div style="margin-top:16px"><div>'+chips+'</div><div class="statusline '+(hostWriteFresh()?"ok":"wait")+'">'+(hostWriteFresh()?("● Live — "+countJoined()+" of 2 joined · "+countReady()+" of 2 ready"):"◌ Not live yet — the room save has not landed on the server")+'</div>'+autoStartNote+'</div>';
     } else if(live.mode==="viewer"){
-      var vchips=""; for(var i=0;i<2;i++){var named=state.players[i].name!=="Player "+(i+1);vchips+='<span class="slot-chip '+(named?(live.ready[i]?"ready":"filled"):"")+'">'+(named?(esc(state.players[i].name)+(live.ready[i]?" — ✅ Ready":" — ⏳ Not ready")):("○ Player "+(i+1)+" — waiting…"))+'</span>';}
+      var vchips=""; for(var i=0;i<2;i++){var named=state.players[i].name!=="Team "+(i+1);vchips+='<span class="slot-chip '+(named?(live.ready[i]?"ready":"filled"):"")+'">'+(named?(esc(state.players[i].name)+(live.ready[i]?" — ✅ Ready":" — ⏳ Not ready")):("○ Team "+(i+1)+" — waiting…"))+'</span>';}
       /* v37: freshness line — a viewer that joined a room but hears nothing
          must LOOK different from one that is hearing the game. It shows the
          time the last room state actually arrived on THIS screen (stamped
@@ -3097,6 +3123,11 @@ function hostStageHTML(){
     centre='<div><div class="q-kicker">Statement '+(state.idx+1)+' of '+roundTotal+' — Myth or Fact?</div><div class="q-text">'+esc(q.text)+'</div>'+banner+'</div>';
   }
   h+='<div class="stage-el" style="'+elStyle(d.els.question)+'"><div style="transform:scale('+(d.els.question.s/100)+')">'+centre+'</div></div>';
+  /* v66: terms & conditions — Host screen only, lobby only. The moment
+     the game starts the game screen takes over and this is gone. Its
+     visibility/position/size are the designer's “Terms & conditions”
+     element, so it can be hidden or shown from the designer. */
+  if(state.phase==="lobby"&&d.els.terms&&d.els.terms.show)h+='<div class="stage-el" style="'+elStyle(d.els.terms)+'"><div class="terms-panel" style="transform:scale('+(d.els.terms.s/100)+')">'+TERMS_HTML+'</div></div>';
   h+=scoreTile(0,d.els.score1)+scoreTile(1,d.els.score2);
   /* No tabs, no buttons on the Host screen — Admin controls the game. */
   return h;
@@ -3113,47 +3144,40 @@ function playerJoinAs(i){
   playerJoinFrom("join2");
 }
 function playerUpdateName(i){
-  /* Per-session name entry from an iPad that is already in today's room:
-     ONE patch of the room row (this seat's name; Ready clears, as
-     before). The room code is not involved — it stays remembered for
-     the whole day. */
+  /* v66: Set name IS the ready action — there is no separate Ready
+     button any more. ONE patch of the room row writes this seat's name
+     AND its ready flag together: a team with a set name is ready.
+     Ready stays ROW-CONFIRMED (the v37 rule): the tap only writes;
+     live.ready for a player changes solely from room rows that come
+     back (applyRemoteState), so "You're ready" shows only once the
+     row itself holds the name + ready. If a host write in flight
+     overwrites the patch, playerReconcile re-issues it once when the
+     next row arrives (readyWant/readyPending below). No re-send loop.
+     Tapping Set name again before the game starts just updates the
+     name — the team stays ready. The room code is not involved — it
+     stays remembered for the whole day. A name is required: an empty
+     field sets nothing and readies nothing. */
   var inp=$("pNameEdit"+i), v=inp?inp.value.trim():"";
-  if(!v){toast("Type the player's name for this session first");if(inp)inp.focus();return;}
+  if(!v){toast("Type your team name first — setting it also marks you ready");if(inp)inp.focus();return;}
   v=v.slice(0,18); sessionNameDraft[i]=null;
-  state.players[i].name=v; live.ready[i]=false; /* a (re)set name means not ready yet — the Ready button below is the next tap */
-  live.readyPending=false; live.readyWant=null; 
+  state.players[i].name=v;
   if(live.mode==="player"&&live.mySlot===i){
+    live.readyWant=true; live.readyPending=true; live.readyStamp=null;
     playerPatchState(function(ns){
-      ns.players=ns.players||[{name:"Player 1"},{name:"Player 2"}];
+      ns.players=ns.players||[{name:"Team 1"},{name:"Team 2"}];
       ns.players[i].name=v;
-      ns.ready=ns.ready||[false,false]; ns.ready[i]=false;
+      ns.ready=ns.ready||[false,false]; ns.ready[i]=true;
       return true;
-    }).then(function(ok){toast(ok?("Name set: "+v+" — now tap I'm Ready ✓"):("⚠ The name could not be written to the room — check the connection and tap Set name again"));});
-  } else {
-    toast("Name set: "+v+" — now tap I'm Ready ✓");
-  }
-  render();
-}
-function playerSetReady(i,val){
-  /* v37 rule, kept: Ready is ROW-CONFIRMED. The tap only WRITES the
-     word into the room row; live.ready for a player changes solely
-     from room rows that come back (applyRemoteState), so "You're
-     ready" shows only once the row itself says so. v47: one patch per
-     tap — if a host write in flight overwrites it, playerReconcile
-     re-issues it once when the next row arrives. No re-send loop. */
-  if(live.mode==="player"&&live.mySlot===i){
-    live.readyWant=!!val; live.readyPending=true; live.readyStamp=null;
-    var rv=!!val;
-    playerPatchState(function(ns){ns.ready=ns.ready||[false,false];ns.ready[i]=rv;return true;}).then(function(ok){
-      if(!ok&&live.readyPending){live.readyPending=false;live.readyWant=null;render();toast("⚠ Ready could not be written to the room — check the connection and tap again");}
+    }).then(function(ok){
+      if(!ok&&live.readyPending){live.readyPending=false;live.readyWant=null;render();toast("⚠ The name could not be written to the room — check the connection and tap Set name again");}
     });
     render();
-    toast(val?"Telling the host you're ready…":"Telling the host you're not ready…");
+    toast("Name set: "+v+" — telling the host you're ready…");
     return;
   }
-  live.ready[i]=!!val;
-  render(); toast(val?("You're ready, "+state.players[i].name+" ✅ — the host can see it"):"Not ready — tap I'm Ready when you are");
-  if(val)maybeAutoStart(); /* v52: same-tab Ready — if that was the second player, Automatic mode starts by itself */
+  live.ready[i]=true;
+  render(); toast("Name set: "+v+" — you're ready ✅, the host can see it");
+  maybeAutoStart(); /* v52/v66: same-tab Set name — if that was the second team, Automatic mode starts by itself */
 }
 
 /* ================= PLAYER JOIN DOCK (v22) =================
@@ -3186,7 +3210,7 @@ function renderJoinDocks(){
       var dock=$("p"+(i+1)+"Dock"); if(!dock)return;
       var mode=dockMode(i);
       var rem=mode==="join"?getPlayerDaySession():null;
-      var isDefaultName=(state.players[i].name==="Player "+(i+1));
+      var isDefaultName=(state.players[i].name==="Team "+(i+1));
       var sig=mode+"|"+(rem?rem.code:"")+"|"+(isDefaultName?"d":"n")+"|"+state.players[i].name+"|"+state.sessionId+"|"+(live.ready[i]?"R":"-")+"|"+((live.readyPending&&live.mySlot===i)?"P":"-")+"|"+(live.joinPending?"J":"-")+"|"+(live.joinError||"")+"|"+(stateFresh()?"F":"S")+"|"+(live.seatTaken[i]?"T":"-"); /* v38: the unconfirmed-join state is in the signature too, so the dock flips to “joining” the moment Join is tapped and back when the host confirms or the join stops */ /* v30: Ready state is part of the signature so the dock flips between the Ready button and the “You're ready” state · v37: the unconfirmed (pending) state is in the signature too, so the dock flips to “waiting for the host” the moment Ready is tapped */
       if(sig===dockSig[i]&&dock.hidden===(mode==="hidden"))return; /* unchanged — leave the live inputs exactly as they are */
       dockSig[i]=sig;
@@ -3202,7 +3226,7 @@ function renderJoinDocks(){
            code, then a code carried in this screen's own link (?room=) —
            v21 never offered the link's code to this form at all. */
         var codeVal=joinDraft["c"+i]||(rem?rem.code:"")||earlyRoomCode||"";
-        dock.innerHTML='<h3>Join — Player '+(i+1)+'</h3>'
+        dock.innerHTML='<h3>Join — Team '+(i+1)+'</h3>'
           +'<div class="join-mini" style="text-align:left"><input id="pJoinCode'+i+'" placeholder="ROOM CODE" maxlength="10" autocapitalize="characters" autocomplete="off" value="'+esc(codeVal)+'"><input id="pJoinName'+i+'" placeholder="Your name" maxlength="18" autocomplete="off" value="'+esc(joinDraft["n"+i]||"")+'"><button class="btn primary join-go-btn" onclick="playerJoinAs('+i+')">Join →</button></div>'
           +(live.joinError?'<div class="jd-note" style="color:#FCA5A5;font-weight:700">✕ '+esc(live.joinError)+'</div>':"")
           +(rem?'<div style="margin-top:8px"><button class="btn small" onclick="forgetTodaysRoom()">Forget today\'s code</button></div>':"");
@@ -3211,7 +3235,7 @@ function renderJoinDocks(){
            Before, it simply vanished the moment Join was tapped (the mode was
            no longer “offline” and no slot was assigned yet), so the tap looked
            like it did nothing at all. */
-        dock.innerHTML='<h3>Joining — Player '+(i+1)+'</h3>'
+        dock.innerHTML='<h3>Joining — Team '+(i+1)+'</h3>'
           +'<div class="jd-note">⏳ Connected — waiting for the host to confirm your seat…<br><b>You are not in yet.</b> This screen moves to your player screen by itself the moment the host confirms.</div>'
           +(live.joinError?'<div class="jd-note" style="color:#FCA5A5;font-weight:700">✕ '+esc(live.joinError)+'</div>':"")
           +'<div style="margin-top:10px"><button class="btn" onclick="cancelJoin()">Cancel — stop trying</button></div>';
@@ -3223,15 +3247,20 @@ function renderJoinDocks(){
            Session the host name resets to “Player N”, so this field shows
            blank again on its own. */
         var nameVal=sessionNameDraft[i]!==null?sessionNameDraft[i]:(isDefaultName?"":state.players[i].name);
-        /* v30: once the name is set, the big Ready button appears under the
-           name bar. Tapping it marks this player ready on the Host screen
-           and in Admin — by name, not “Player N”. Ready can be undone. */
+        /* v66: no Ready button and no “Not ready” undo — Set name above
+           is the only action, and it readies the team in the same tap.
+           What shows under the name bar is only the state of that one
+           action: while its write is unconfirmed, a “telling the host”
+           line; once the room row itself holds this seat's name +
+           ready, the confirmed “You're ready” line. A named team whose
+           ready flag is not in the row yet (e.g. it joined with a name
+           but never tapped Set name) gets a plain hint to tap it. */
         var readyBit="";
-        if(!isDefaultName&&live.readyPending&&live.mySlot===i)readyBit='<div class="jd-ready-done">⏳ '+(live.readyWant?("Telling the host… — “You're ready” shows here only when the host confirms it."):("Telling the host you're not ready…"))+'</div>';
-        else if(!isDefaultName&&!live.ready[i])readyBit='<button class="btn primary jd-ready-btn" onclick="playerSetReady('+i+',true)">✓ I\'m Ready</button>';
-        else if(!isDefaultName&&live.ready[i]&&stateFresh())readyBit='<div class="jd-ready-done">✅ You\'re ready, '+esc(state.players[i].name)+'! <span style="font-weight:600;opacity:.85">(confirmed by the host)</span></div><div style="margin-top:8px"><button class="btn small" onclick="playerSetReady('+i+',false)">Not ready</button></div>';
-        else if(!isDefaultName&&live.ready[i])readyBit='<div class="jd-ready-done">⏳ Checking your seat with the room — “You\'re ready” shows again the moment the room confirms it.</div><div style="margin-top:8px"><button class="btn small" onclick="playerSetReady('+i+',false)">Not ready</button></div>';
-        dock.innerHTML='<div class="jd-label">✎ '+(isDefaultName?("Your name — Player "+(i+1)):("You are "+esc(state.players[i].name)))+'</div>'
+        if(!isDefaultName&&live.readyPending&&live.mySlot===i)readyBit='<div class="jd-ready-done">⏳ Telling the host… — “You\'re ready” shows here only when the host confirms it.</div>';
+        else if(!isDefaultName&&live.ready[i]&&stateFresh())readyBit='<div class="jd-ready-done">✅ You\'re ready, '+esc(state.players[i].name)+'! <span style="font-weight:600;opacity:.85">(confirmed by the host)</span></div>';
+        else if(!isDefaultName&&live.ready[i])readyBit='<div class="jd-ready-done">⏳ Checking your seat with the room — “You\'re ready” shows again the moment the room confirms it.</div>';
+        else if(!isDefaultName)readyBit='<div class="jd-note">Tap <b>Set name</b> to confirm this name — that also marks your team ready.</div>';
+        dock.innerHTML='<div class="jd-label">✎ '+(isDefaultName?("Your name — Team "+(i+1)):("You are "+esc(state.players[i].name)))+'</div>'
           +'<div class="join-mini"><input id="pNameEdit'+i+'" placeholder="Your name" maxlength="18" autocomplete="off" value="'+esc(nameVal)+'"><button class="btn primary" onclick="playerUpdateName('+i+')">Set name ✓</button></div>'
           +readyBit;
       }
@@ -3279,7 +3308,7 @@ function playerStageHTML(i){
        on THIS screen (isLiveMine). Before, any tab in player mode showed
        “You're in” on both player stages — including one whose join the host
        had never confirmed. An unconfirmed device is told it is not in yet. */
-    var lobbyHead=isLiveMine?(stateFresh()?("You're in, "+esc(p.name)+" 👋"):"Checking your seat…"):((live.mode==="player"&&!live.assigned)?"Joining…":"Player "+(i+1));
+    var lobbyHead=isLiveMine?(stateFresh()?("You're in, "+esc(p.name)+" 👋"):"Checking your seat…"):((live.mode==="player"&&!live.assigned)?"Joining…":"Team "+(i+1));
     var lobbySub=isLiveMine?(stateFresh()?"Waiting for Start…":"Waiting for the room to confirm your seat — you are not shown as in until it does."):((live.mode==="player"&&!live.assigned&&!isLiveMine)?"Waiting for the host to confirm your seat — you are not in yet.":"Waiting for Start…");
     body='<div class="p-wait"><b style="font-size:18px">'+lobbyHead+'</b><br>'+lobbySub+joinBit+'</div>';
   } else if(state.phase==="finished"){
@@ -3397,7 +3426,7 @@ function maybeAutoStart(){
   if(live.mode==="host"&&!live.connected)return; /* the host must actually be connected to its room */
   if(!(live.ready[0]&&live.ready[1]))return; /* both players Ready, as the room state shows them */
   for(var i=0;i<2;i++){
-    if(!state.players[i].name||state.players[i].name==="Player "+(i+1))return; /* both names set */
+    if(!state.players[i].name||state.players[i].name==="Team "+(i+1))return; /* both names set */
     if(live.mode==="host"&&!live.occupied[i])return; /* both seated in the room */
   }
   var key=(live.code||"offline")+"|"+state.sessionId;
@@ -3405,7 +3434,7 @@ function maybeAutoStart(){
   autoStartFiredKey=key;
   /* A short beat so the second player's confirmed “You're ready”
      lands on every screen first. Everything is re-checked when the
-     beat ends, so a switch to Manual, a Not-ready tap or the game
+     beat ends, so a switch to Manual, a session reset or the game
      leaving the lobby inside the beat cancels the start (and frees
      the latch, so a later genuine both-Ready moment can still fire).
      This is one scheduled start, not a poll — nothing retries. */
@@ -3468,7 +3497,7 @@ function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()
 /* ================= v54: START GATE =================
    The game cannot start — Manual Start or Automatic auto-start —
    until both seats hold REAL joined players: a seat taken in the room
-   row (occupied) AND a real name set, not the “Player 1” / “Player 2”
+   row (occupied) AND a real name set, not the “Team 1” / “Team 2”
    placeholders. A game that started with empty seats played only on
    the Admin tab while the Host and iPads saw nothing. */
 function bothRealPlayersSeated(){
@@ -3476,7 +3505,7 @@ function bothRealPlayersSeated(){
   for(var i=0;i<2;i++){
     if(live.occupied[i])joined++;
     var nm=String(state.players[i].name||"").trim();
-    if(live.occupied[i]&&nm&&nm!=="Player "+(i+1))named++;
+    if(live.occupied[i]&&nm&&nm!=="Team "+(i+1))named++;
   }
   return {ok:joined===2&&named===2, joined:joined, named:named};
 }
@@ -3632,7 +3661,7 @@ function resetPlayer(i){
      its score goes back to 0, via the host's normal delta publish. */
   state.answerLog=state.answerLog.filter(function(en){return en.player!==i;}); if(state.answers)state.answerTimes[i]=null;
   state.players[i].score=0;state.players[i].streak=0;state.players[i].correct=0;if(state.answers)state.answers[i]=null;if(state.answerSeq)state.answerSeq[i]=null;
-  render(); toast("Player "+(i+1)+" score reset to 0 — their seat and name stay theirs");
+  render(); toast("Team "+(i+1)+" score reset to 0 — their seat and name stay theirs");
 }
 function adminFreeSeat(i){
   /* v58: Admin-only — free ONE player seat so another device can join
@@ -3651,7 +3680,7 @@ function adminFreeSeat(i){
   var freedName=dispName(i);
   var wasSeated=!!live.occupied[i];
   live.occupied[i]=null; live.ready[i]=false; live.lastSeen[i]=0;
-  state.players[i]={name:"Player "+(i+1),score:0,streak:0,correct:0};
+  state.players[i]={name:"Team "+(i+1),score:0,streak:0,correct:0};
   if(state.answers)state.answers[i]=null;
   if(state.answerTimes)state.answerTimes[i]=null;
   if(state.answerSeq)state.answerSeq[i]=null;
@@ -3665,14 +3694,14 @@ function adminFreeSeat(i){
       var upd={};
       upd["occupied/"+i]=null;
       upd["ready/"+i]=false;
-      upd["players/"+i+"/name"]="Player "+(i+1);
+      upd["players/"+i+"/name"]="Team "+(i+1);
       upd["pAns/"+i]=null;
       upd["lastWriter"]=tabId;
       r.update(fbClean(upd)).then(function(){markRoomsOk();}).catch(function(err){noteRoomsError(err);});
     }
   }
   render();
-  toast(wasSeated?("Player "+(i+1)+" seat freed — "+freedName+" is out; another device can join as Player "+(i+1)+" with the link"):("Player "+(i+1)+" seat is free — a device can join as Player "+(i+1)+" with the link"));
+  toast(wasSeated?("Team "+(i+1)+" seat freed — "+freedName+" is out; another device can join as Team "+(i+1)+" with the link"):("Team "+(i+1)+" seat is free — a device can join as Team "+(i+1)+" with the link"));
 }
 
 /* ================= LIVE MONITOR ================= */
@@ -3737,7 +3766,7 @@ function renderLiveMonitor(){
         ansBox="<b>Finished:</b> "+p.score+" pts · "+p.correct+" correct of "+total+"<br><b>Questions answered (revealed):</b> "+answeredCount; ansCls="";
       } else {
         /* v30 lobby card: name + Ready state, by name once one is set */
-        var named=p.name!=="Player "+(i+1);
+        var named=p.name!=="Team "+(i+1);
         ansBox=named
           ?("<b>"+esc(p.name)+"</b> — "+(live.ready[i]?"✅ Ready":"⏳ Not ready"))
           :("No name yet"); ansCls="";
@@ -3747,9 +3776,9 @@ function renderLiveMonitor(){
       if(hist.length){
         histHtml='<div class="phistory"><b>Recent answers</b>'+hist.map(function(en){return '<div><span>Q'+en.qNum+': '+(en.answer===null?"No answer":(en.answer?"FACT":"MYTH"))+(en.isCorrect?" ✓":" ✕")+'</span><span>'+fmtSecs(en.time)+(en.gain?" · +"+en.gain:(en.isCorrect?" · slower, +0":""))+'</span></div>';}).join("")+'</div>';
       } else histHtml='';
-      var namedCard=p.name!=="Player "+(i+1);
+      var namedCard=p.name!=="Team "+(i+1);
       var readyPill=(state.phase==="lobby"&&namedCard)?('<span class="ready-pill '+(live.ready[i]?"on":"off")+'">'+(live.ready[i]?"✅ Ready":"⏳ Not ready")+'</span>'):"";
-      h+='<div class="pcard"><div class="pcard-head"><div class="pavatar">'+esc(initials(p.name))+'</div><div><b>'+esc(p.name)+'</b><span>'+(namedCard?((i===0?"First iPad":"Second iPad")):("Player "+(i+1)+" · no name set yet"))+'</span></div><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="conn-pill '+conn.cls+'"><i></i>'+esc(conn.label)+'</span>'+readyPill+'</span></div>'
+      h+='<div class="pcard"><div class="pcard-head"><div class="pavatar">'+esc(initials(p.name))+'</div><div><b>'+esc(p.name)+'</b><span>'+(namedCard?((i===0?"First iPad":"Second iPad")):("Team "+(i+1)+" · no name set yet"))+'</span></div><span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="conn-pill '+conn.cls+'"><i></i>'+esc(conn.label)+'</span>'+readyPill+'</span></div>'
         +'<div class="pstats"><div class="pstat"><b>'+p.score+'</b><small>Score</small></div><div class="pstat"><b>'+p.correct+'</b><small>Correct</small></div><div class="pstat"><b>'+p.streak+'</b><small>Streak</small></div><div class="pstat"><b>'+fmtSecs(at)+'</b><small>Answer time</small></div></div>'
         +'<div class="panswer '+ansCls+'">'+ansBox+(conn.detail?'<div style="margin-top:6px;color:var(--muted);font-size:12.5px">'+esc(conn.detail)+'</div>':"")+'</div>'
         +histHtml
@@ -3771,7 +3800,7 @@ function renderAdmin(){
   var psEl=$("pointsInput"); if(psEl&&document.activeElement!==psEl)psEl.value=String(state.points);
   var pvEl=$("pointsVal"); if(pvEl)pvEl.textContent=state.points+" point"+(state.points===1?"":"s");
   document.querySelectorAll("[data-points-preset]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-points-preset")===state.points);});
-  document.querySelectorAll("[data-adj]").forEach(function(b){var parts=b.getAttribute("data-adj").split(",");var pi=+parts[0];var dir=(+parts[1])<0?-1:1;var step=state.points===0?10:state.points;b.setAttribute("data-adj",pi+","+(dir*step));b.setAttribute("aria-label","Player "+(pi+1)+(dir<0?" minus ":" plus ")+step+" points");b.title=(dir<0?"−":"+")+step+" points";});
+  document.querySelectorAll("[data-adj]").forEach(function(b){var parts=b.getAttribute("data-adj").split(",");var pi=+parts[0];var dir=(+parts[1])<0?-1:1;var step=state.points===0?10:state.points;b.setAttribute("data-adj",pi+","+(dir*step));b.setAttribute("aria-label","Team "+(pi+1)+(dir<0?" minus ":" plus ")+step+" points");b.title=(dir<0?"−":"+")+step+" points";});
   var sshEl=$("scoreStepHint"); if(sshEl)sshEl.textContent="− / + step: "+(state.points===0?10:state.points)+" pts";
   var plEl=$("phaseLabel"); if(plEl)plEl.textContent="Phase: "+state.phase.charAt(0).toUpperCase()+state.phase.slice(1)+(state.paused?" · ⏸ Paused":"")+" · "+(state.gameMode==="manual"?"✋ Manual":"▶▶ Automatic")+" · Q "+(state.phase==="lobby"?0:Math.min(state.idx+1,getTotal()))+" / "+getTotal();
   var cpEl=$("ctlPause"); if(cpEl)cpEl.textContent=state.paused?"▶ Resume Game":"⏸ Pause Game";
@@ -3841,6 +3870,7 @@ function miniElHTML(screen,key,e){
       else sample='<div class="mini-timer">15</div>';
     }
     else if(key==="question")sample='<div class="mini-q">'+esc((getQ()&&state.phase!=="lobby"?getQ().text:"Your question appears here"))+'</div>';
+    else if(key==="terms")sample='<div class="mini-terms"><b>GAME PLAY</b> — Two teams. 10 statements. 10 seconds to answer each statement…<br><b>RULES</b> — Pre-registered teams only. 3–5 members per team…</div>';
     else sample='<div class="mini-score"><small>'+esc(state.players[key==="score1"?0:1].name)+'</small><b>'+state.players[key==="score1"?0:1].score+'</b></div>';
   } else {
     var idx=screen==="player1"?0:1;
@@ -3896,12 +3926,12 @@ function renderDesigner(){
   document.querySelectorAll("[data-preset]").forEach(function(b){b.addEventListener("click",function(){var p=PRESETS[+b.getAttribute("data-preset")];var dd=design[designTab];dd.bg1=p.bg1;dd.bg2=p.bg2;dd.bgColor=p.bg1;if(dd.bgMode==="color")dd.bgMode="gradient";designChanged();toast(p.name+" background applied to "+designTabLabel());});});
   renderInspector();
 }
-function designTabLabel(){return designTab==="host"?"Host screen":designTab==="player1"?"Player 1 screen":"Player 2 screen"}
+function designTabLabel(){return designTab==="host"?"Host screen":designTab==="player1"?"Team 1 screen":"Team 2 screen"}
 function renderInspector(){
   var box=$("elInspector"), d=design[designTab];
   if(!selectedEl||!d.els[selectedEl]){box.innerHTML='<p class="inspector-empty">No layer selected.</p>';return;}
   var e=d.els[selectedEl];
-  box.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="font-family:Archivo;font-size:15px;flex:1;min-width:0">'+esc(e.label)+'</b>'
+  box.innerHTML='<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="font-family:Montserrat;font-size:15px;flex:1;min-width:0">'+esc(e.label)+'</b>'
    +'<button type="button" class="eye-toggle '+(e.show?"":"off")+'" id="elVisToggle" role="switch" aria-checked="'+(e.show?"true":"false")+'" aria-label="Toggle layer visibility" title="'+(e.show?"Hide layer":"Show layer")+'">'+(e.show?EYE_ON:EYE_OFF)+'</button>'
    +'<span style="font-size:12px;font-weight:800;color:var(--muted)">'+(e.show?"Visible":"Hidden")+'</span></div>'
    +(e.show?"":'<p style="font-size:12.5px;color:var(--muted);line-height:1.5;margin:0 0 10px">Hidden layer.</p>')
@@ -4009,7 +4039,7 @@ function switchView(v){
   if(state.strict2p&&live.mode==="player"&&live.assigned&&(live.mySlot===0||live.mySlot===1)){
     var myView=live.mySlot===1?"p2":"p1";
     if(v!==myView&&v!=="join"){
-      toast("🔒 Strict 2-Player — this device is locked to Player "+(live.mySlot+1)+". Admin must reset your slot to release it.");
+      toast("🔒 Strict 2-Player — this device is locked to Team "+(live.mySlot+1)+". Admin must reset your slot to release it.");
       v=myView;
     }
   }
@@ -4089,8 +4119,8 @@ function routeFromURL(){
    a name in any other tab changed it locally and silently — the Host TV
    never saw it. Now a non-host tab says so out loud. */
 function adminNameGuard(){if(live.mode==="host")return;toast("⚠ This tab isn't the room host — the name changed on this tab only. Set names on the iPads, or in the Admin tab that created the room.");}
-$("name1").addEventListener("change",function(e){state.players[0].name=e.target.value.trim()||"Player 1";if(live.mode==="host"){live.extraDelta=live.extraDelta||{};live.extraDelta["players/0/name"]=state.players[0].name;}render();adminNameGuard();});
-$("name2").addEventListener("change",function(e){state.players[1].name=e.target.value.trim()||"Player 2";if(live.mode==="host"){live.extraDelta=live.extraDelta||{};live.extraDelta["players/1/name"]=state.players[1].name;}render();adminNameGuard();});
+$("name1").addEventListener("change",function(e){state.players[0].name=e.target.value.trim()||"Team 1";if(live.mode==="host"){live.extraDelta=live.extraDelta||{};live.extraDelta["players/0/name"]=state.players[0].name;}render();adminNameGuard();});
+$("name2").addEventListener("change",function(e){state.players[1].name=e.target.value.trim()||"Team 2";if(live.mode==="host"){live.extraDelta=live.extraDelta||{};live.extraDelta["players/1/name"]=state.players[1].name;}render();adminNameGuard();});
 $("timerRange").addEventListener("input",function(e){state.timerDur=+e.target.value;if(state.phase!=="playing")state.timeLeft=state.timerDur;$("timerVal").textContent=state.timerDur===0?"off (no timer)":state.timerDur+"s";render();});
 $("timerRange").addEventListener("change",function(){render();toast("Timer set to "+(state.timerDur===0?"off":state.timerDur+"s"));});
 function setPoints(v,announce){
@@ -4146,7 +4176,7 @@ $("ctlPause").addEventListener("click",function(){togglePause();});
 document.querySelectorAll("#gameModeSeg button").forEach(function(b){b.addEventListener("click",function(){setGameMode(b.getAttribute("data-gamemode"),true);});});
 $("ctlReveal").addEventListener("click",function(){if(state.phase==="playing")revealAnswer();else toast("Reveal works while a question is live");});
 $("ctlNext").addEventListener("click",function(){clearAutoAdvance();if(state.phase==="reveal"){if(state.idx<getTotal()-1)nextQuestion();else finishGame();}else if(state.phase==="finished"){toast("Game finished — Start or Restart to play again");}else toast("Next works after Reveal");});
-$("ctlHardReset").addEventListener("click",function(){if(curSess&&state.answerLog.length){saveSessionRecord(state.phase==="finished"?"finished":"ended");}curSess=null;clearAutoAdvance();stopTimer();state.paused=false;state.sessionId++;live.ready=[false,false];state.players=[{name:"Player 1",score:0,streak:0,correct:0},{name:"Player 2",score:0,streak:0,correct:0}];state.answers=[null,null];state.answerTimes=[null,null];state.answerLog=[];state.active=[];state.phase="lobby";state.idx=0;render();toast("Everything reset — scores, players and game back to lobby");});
+$("ctlHardReset").addEventListener("click",function(){if(curSess&&state.answerLog.length){saveSessionRecord(state.phase==="finished"?"finished":"ended");}curSess=null;clearAutoAdvance();stopTimer();state.paused=false;state.sessionId++;live.ready=[false,false];state.players=[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}];state.answers=[null,null];state.answerTimes=[null,null];state.answerLog=[];state.active=[];state.phase="lobby";state.idx=0;render();toast("Everything reset — scores, players and game back to lobby");});
 document.querySelectorAll("#timerStyleSeg button").forEach(function(b){b.addEventListener("click",function(){state.timerStyle=b.getAttribute("data-tstyle");render();renderDesigner();toast("Timer style: "+b.textContent.trim()+" — preview is on the designer canvas");});});
 document.querySelectorAll("#timeoutSeg button").forEach(function(b){b.addEventListener("click",function(){state.timeoutMode=b.getAttribute("data-timeout");render();toast(state.timeoutMode==="reveal"?"Time-up will auto-reveal the answer":"Time-up will wait for Admin to reveal");});});
 document.querySelectorAll("#strictSeg button").forEach(function(b){b.addEventListener("click",function(){state.strict2p=b.getAttribute("data-strict")==="on";render();toast(state.strict2p?"🔒 Strict 2-Player ON — exactly 2 players, each iPad locked to its own player screen":"Strict mode OFF — screens can be switched freely on this link");});});
@@ -4357,7 +4387,7 @@ function sessionAnswersHTML(answers,names){
     h+='<div class="qa-block"><div class="qa-q">Q'+qn+'. '+esc(first.text)+' <span class="sess-badge '+(first.correctAnswer?"fin":"play")+'" style="margin-left:6px">Correct: '+(first.correctAnswer?"✓ FACT":"✕ MYTH")+'</span></div><div class="qa-players">';
     for(var pi=0;pi<2;pi++){
       var en=null; for(var j=0;j<entries.length;j++){if(entries[j].player===pi)en=entries[j];}
-      var nm=names&&names[pi]?names[pi]:("Player "+(pi+1));
+      var nm=names&&names[pi]?names[pi]:("Team "+(pi+1));
       if(!en)h+='<div class="qa-p"><b>'+esc(nm)+'</b> — no record</div>';
       else h+='<div class="qa-p '+(en.isCorrect?"good":"bad")+'"><b>'+esc(nm)+'</b> — answered <b>'+ansLabel(en.answer)+'</b> · '+(en.isCorrect?"✓ Correct":"✕ Wrong")+'<br>Answered in: '+fmtSecs(en.time)+' · Points: '+(en.gain?("+"+en.gain):(en.isCorrect?"0 (slower — fastest only)":"0"))+'</div>';
     }
@@ -4375,7 +4405,7 @@ function renderCurrentSession(){
   var names=[state.players[0].name,state.players[1].name];
   box.innerHTML='<div class="sess-head"><b>'+esc(names[0])+' vs '+esc(names[1])+'</b><span class="sess-badge '+(state.phase==="finished"?"fin":"play")+'">'+(state.phase==="finished"?"Finished":"● Recording")+'</span></div>'
     +'<div class="sess-meta">Started '+fmtDateTime(row?row.started_at:null)+' · Room QUIZ-'+esc(row?row.room_code:"")+(sessSource==="local"?" · this device only":"")+'</div>'
-    +'<div class="sess-scores"><div class="sess-score"><small>'+esc(names[0])+' — Player 1</small><b>'+state.players[0].score+' pts</b><span style="font-size:12.5px;color:var(--muted)"> · '+state.players[0].correct+' correct</span></div><div class="sess-score"><small>'+esc(names[1])+' — Player 2</small><b>'+state.players[1].score+' pts</b><span style="font-size:12.5px;color:var(--muted)"> · '+state.players[1].correct+' correct</span></div></div>'
+    +'<div class="sess-scores"><div class="sess-score"><small>'+esc(names[0])+' — Team 1</small><b>'+state.players[0].score+' pts</b><span style="font-size:12.5px;color:var(--muted)"> · '+state.players[0].correct+' correct</span></div><div class="sess-score"><small>'+esc(names[1])+' — Team 2</small><b>'+state.players[1].score+' pts</b><span style="font-size:12.5px;color:var(--muted)"> · '+state.players[1].correct+' correct</span></div></div>'
     +(sessWinnerName()?'<p style="font-size:13.5px;margin:10px 0 0">🏆 Winner: <b>'+esc(sessWinnerName())+'</b></p>':"")
     +sessionAnswersHTML(state.answerLog,names)
     +(state.answerLog.length?'<div style="margin-top:12px"><button class="btn small" type="button" onclick="downloadSessionCSV(\'current\')">⬇ Download this session (CSV)</button></div>':"");
@@ -4394,11 +4424,11 @@ function renderSessionsList(){
   if(sessBusy){box.innerHTML='<p style="font-size:13px;color:var(--muted)">Loading sessions…</p>';return;}
   if(!sessList.length){box.innerHTML='<p style="font-size:13px;color:var(--muted);line-height:1.55;margin:0">No saved sessions yet.</p>';return;}
   box.innerHTML=sessList.map(function(r){
-    var names=[r.player1_name||"Player 1",r.player2_name||"Player 2"];
+    var names=[r.player1_name||"Team 1",r.player2_name||"Team 2"];
     var open=sessOpenId===r.id;
     return '<div class="sess-card"><div class="sess-head"><b>'+esc(names[0])+' vs '+esc(names[1])+'</b><span class="sess-badge '+(r.status==="finished"?"fin":"play")+'">'+esc(r.status||"playing")+'</span></div>'
       +'<div class="sess-meta">'+fmtDateTime(r.started_at)+' · Room QUIZ-'+esc(r.room_code||"—")+' · '+(r.total_questions||0)+' statements'+(r.winner?' · 🏆 <b style="color:var(--text)">'+esc(r.winner)+'</b>':"")+'</div>'
-      +'<div class="sess-scores"><div class="sess-score"><small>'+esc(names[0])+' — Player 1</small><b>'+(r.player1_score||0)+' pts</b><span style="font-size:12.5px;color:var(--muted)"> · '+(r.player1_correct||0)+' correct</span></div><div class="sess-score"><small>'+esc(names[1])+' — Player 2</small><b>'+(r.player2_score||0)+' pts</b><span style="font-size:12.5px;color:var(--muted)"> · '+(r.player2_correct||0)+' correct</span></div></div>'
+      +'<div class="sess-scores"><div class="sess-score"><small>'+esc(names[0])+' — Team 1</small><b>'+(r.player1_score||0)+' pts</b><span style="font-size:12.5px;color:var(--muted)"> · '+(r.player1_correct||0)+' correct</span></div><div class="sess-score"><small>'+esc(names[1])+' — Team 2</small><b>'+(r.player2_score||0)+' pts</b><span style="font-size:12.5px;color:var(--muted)"> · '+(r.player2_correct||0)+' correct</span></div></div>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:11px"><button class="btn small" type="button" data-sess-view="'+esc(r.id)+'">'+(open?"Hide answers":"View answers")+'</button><button class="btn small" type="button" data-sess-csv="'+esc(r.id)+'">⬇ CSV</button><button class="btn small danger" type="button" data-sess-del="'+esc(r.id)+'">Delete</button></div>'
       +(open?sessionAnswersHTML(r.answers,names):"")
       +'</div>';
@@ -4482,7 +4512,7 @@ function computeLeaderboard(sessions){
   }
   (sessions||[]).forEach(function(r){
     if(!r||typeof r!=="object")return;
-    var names=[String(r.player1_name||"Player 1"),String(r.player2_name||"Player 2")];
+    var names=[String(r.player1_name||"Team 1"),String(r.player2_name||"Team 2")];
     var correctCounts=[(typeof r.player1_correct==="number"?r.player1_correct:null),(typeof r.player2_correct==="number"?r.player2_correct:null)];
     /* fall back to counting the saved answers if the totals are missing */
     if(correctCounts[0]===null||correctCounts[1]===null){
@@ -4571,12 +4601,12 @@ function downloadSessionCSV(id){
   if(id==="current")row=buildSessionRow(state.phase==="finished"?"finished":"playing");
   else{for(var i=0;i<sessList.length;i++){if(sessList[i].id===id)row=sessList[i];}}
   if(!row){toast("That session isn't available to download");return;}
-  var names=[row.player1_name||"Player 1",row.player2_name||"Player 2"];
+  var names=[row.player1_name||"Team 1",row.player2_name||"Team 2"];
   var lines=[["session_id","started_at","room_code","status","winner","question_number","statement","correct_answer","player","player_answer","result","answer_time_seconds","points_gained","player_final_score"].map(csvCell).join(",")];
   var finals=[row.player1_score||0,row.player2_score||0];
   var sorted=(row.answers||[]).slice().sort(function(a,b){return (a.qNum-b.qNum)||(a.player-b.player);});
   sorted.forEach(function(en){
-    lines.push([row.id,row.started_at||"","QUIZ-"+(row.room_code||""),row.status||"",row.winner||"",en.qNum,en.text,en.correctAnswer?"FACT":"MYTH",names[en.player]||("Player "+(en.player+1)),ansLabel(en.answer),en.isCorrect?"Correct":"Wrong",en.time===null||en.time===undefined?"":en.time,en.gain||0,finals[en.player]].map(csvCell).join(","));
+    lines.push([row.id,row.started_at||"","QUIZ-"+(row.room_code||""),row.status||"",row.winner||"",en.qNum,en.text,en.correctAnswer?"FACT":"MYTH",names[en.player]||("Team "+(en.player+1)),ansLabel(en.answer),en.isCorrect?"Correct":"Wrong",en.time===null||en.time===undefined?"":en.time,en.gain||0,finals[en.player]].map(csvCell).join(","));
   });
   if(!sorted.length)lines.push([row.id,row.started_at||"","QUIZ-"+(row.room_code||""),row.status||"",row.winner||"","","","",names.join(" vs "),"","",  "", "", finals.join(" – ")].map(csvCell).join(","));
   var blob=new Blob([lines.join("\n")],{type:"text/csv"});
