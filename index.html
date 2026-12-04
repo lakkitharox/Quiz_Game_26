@@ -200,7 +200,7 @@ a{color:inherit}
 .canvas-shade{position:absolute;inset:0;background:#000}
 .d-el{position:absolute;transform:translate(-50%,-50%);cursor:grab;user-select:none;-webkit-user-select:none;text-align:center;padding:6px;border-radius:10px;outline:2px dashed transparent;outline-offset:3px;white-space:nowrap;font-size:10px}
 .d-el:active{cursor:grabbing}
-.d-el.sel{outline-color:#FF9E1B;outline-style:dashed;outline-offset:4px}
+.d-el.sel{outline-color:#FF9E1B;outline-style:dashed;outline-offset:4px;z-index:60}
 .d-el .mini-badge{font-size:.9em;font-weight:800;letter-spacing:.12em;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35)}
 .d-el .mini-q{font-family:Montserrat;font-weight:900;font-size:1.5em;line-height:1.1;max-width:230px;white-space:normal}
 .d-el .mini-score{padding:8px 14px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);font-family:Montserrat}
@@ -258,7 +258,13 @@ a{color:inherit}
    from the element's own scale) so they stay the same grabbable size
    whatever size the element is. No mode buttons. --- */
 .field textarea{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:10px 11px;resize:vertical;min-height:64px;line-height:1.5;font:inherit}
-.d-el .gz{position:absolute;z-index:6;touch-action:none;width:calc(26px*var(--gzi,1));height:calc(26px*var(--gzi,1));border-radius:50%;background:#FF9E1B;border:2px solid #FFF7E8;box-shadow:0 2px 8px rgba(0,0,0,.5);display:grid;place-items:center;color:#fff;font-size:calc(14px*var(--gzi,1));font-weight:900;line-height:1}
+.d-el .gz{position:absolute;z-index:6;touch-action:none;pointer-events:auto;width:calc(26px*var(--gzi,1));height:calc(26px*var(--gzi,1));border-radius:50%;background:#FF9E1B;border:2px solid #FFF7E8;box-shadow:0 2px 8px rgba(0,0,0,.5);display:grid;place-items:center;color:#fff;font-size:calc(14px*var(--gzi,1));font-weight:900;line-height:1}
+/* v71: the visible handle is 26px, but its grab area is ~44px (a transparent
+   halo around it) so a finger actually lands on the handle, not beside it.
+   The halo belongs to the handle itself, so the press still targets the
+   handle — and the selected element sits at z-index 60 (see .d-el.sel), so
+   no neighbouring element can cover a handle that sticks out past the box. */
+.d-el .gz::after{content:"";position:absolute;inset:calc(-9px*var(--gzi,1));border-radius:50%}
 .d-el .gz-tl{left:calc(-13px*var(--gzi,1));top:calc(-13px*var(--gzi,1));cursor:nwse-resize}
 .d-el .gz-tr{right:calc(-13px*var(--gzi,1));top:calc(-13px*var(--gzi,1));cursor:nesw-resize}
 .d-el .gz-bl{left:calc(-13px*var(--gzi,1));bottom:calc(-13px*var(--gzi,1));cursor:nesw-resize}
@@ -884,7 +890,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v70";
+var BUILD_VERSION="Build v71";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -3990,7 +3996,7 @@ function gizmoHTML(e){
   +'<div class="gz gz-r" data-gz="scaleX" title="Box width">↔</div>'
   +'<div class="gz gz-t" data-gz="scaleY" title="Box height">↕</div>'
   +'<div class="gz gz-b" data-gz="scaleY" title="Box height">↕</div>'
-  +'<div class="gz gz-c" title="Move">✥</div>';
+  +'<div class="gz gz-c" data-gz="move" title="Move">✥</div>';
 }
 function miniElHTML(screen,key,e){
   var sample="", d=design[screen];
@@ -4059,10 +4065,25 @@ function selectEl(key){
     x.classList.toggle("sel",on);
     /* v69: put the gizmo on the selected element and take it off the
        rest — in place, on the live nodes, so a drag already starting on
-       this node (attachDrag's pointerdown runs first) keeps working. */
-    var old=x.querySelectorAll(".gz,.gz-line,.gz-deg");
-    for(var i=0;i<old.length;i++){if(old[i].parentNode)old[i].parentNode.removeChild(old[i]);}
-    if(on){var e=design[designTab]&&design[designTab].els?design[designTab].els[k]:null; if(e)x.insertAdjacentHTML("beforeend",gizmoHTML(e));}
+       this node (attachDrag's pointerdown runs first) keeps working.
+       v71: if this element ALREADY wears a correct gizmo, leave its
+       nodes exactly as they are. Rebuilding them here used to remove
+       the very handle the user's press had just landed on, mid-event:
+       the press target fell out of the document, the canvas's own
+       pointerdown handler then read the press as an empty-canvas tap,
+       and it deselected + rebuilt the whole canvas in the middle of
+       the gesture — the drag went on painting a detached node the user
+       could not see, and the gizmo vanished the instant a point was
+       pressed. That was the “can't touch the gizmo points” bug. */
+    var e=on&&design[designTab]&&design[designTab].els?design[designTab].els[k]:null;
+    var rot=x.querySelector(".gz-rot");
+    var wantB=e?((e.y||50)<24):false;
+    var gizmoOk=!!(e&&rot&&rot.classList.contains("b")===wantB);
+    if(!gizmoOk){
+      var old=x.querySelectorAll(".gz,.gz-line,.gz-deg");
+      for(var i=0;i<old.length;i++){if(old[i].parentNode)old[i].parentNode.removeChild(old[i]);}
+      if(e)x.insertAdjacentHTML("beforeend",gizmoHTML(e));
+    }
   });
   renderElList(); renderInspector();
 }
@@ -4231,7 +4252,7 @@ function attachDrag(el,cv){
       }
       paintCanvasEl(el,e);
     }
-    function up(){window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);renderInspector();render();queueRoomWrite();publishDesignSoon(true);}
+    function up(){window.removeEventListener("pointermove",move);window.removeEventListener("pointerup",up);renderDesigner();render();queueRoomWrite();publishDesignSoon(true);} /* v71: rebuild the canvas from the final values on release, so what the drag painted and what every screen shows are provably the same thing */
     window.addEventListener("pointermove",move); window.addEventListener("pointerup",up);
   });
 }
@@ -4248,6 +4269,11 @@ document.querySelectorAll("#designTabs button").forEach(function(b){b.addEventLi
    panel disappear, leaving the clean canvas + Layers view. */
 $("designCanvas").addEventListener("pointerdown",function(ev){
   if(ev.target.closest&&ev.target.closest(".d-el"))return;
+  /* v71: the event's composed path is captured when the press starts, so
+     it still names the element even if a node on it was swapped during
+     this same dispatch — a press that began on an element or one of its
+     gizmo handles is NEVER an empty-canvas tap. */
+  if(ev.composedPath){var p=ev.composedPath();for(var i=0;i<p.length;i++){if(p[i]&&p[i].classList&&p[i].classList.contains("d-el"))return;}}
   if(selectedEl!==null){selectedEl=null;renderDesigner();}
 });
 /* Admin left menu — one section at a time: Screens / Admin / Questions / Live / About */
