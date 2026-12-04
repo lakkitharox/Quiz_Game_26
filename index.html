@@ -787,7 +787,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
            again instead of waiting for a message that may never come. -->
       <div class="panel">
         <h3>☁️ Game server — Firebase</h3>
-        <p>One entry at <b style="color:var(--text)">rooms/&lt;code&gt;</b> in the Firebase Realtime Database is the game itself: room code, players, Ready states, question, scores and winner. The screen designs live in their own entry at <b style="color:var(--text)">designs/&lt;code&gt;</b> — every screen reads that once and only re-downloads it when Admin actually changes it, so the room entry stays a few KB. Every screen follows its entries with one listener each — changes arrive live. Player taps (join, name, Ready, answer) are written straight into the room entry by the player, and the Host adopts them from it. When nobody is doing anything, no screen calls the server at all.</p>
+        <p>One entry at <b style="color:var(--text)">rooms/&lt;code&gt;</b> in the Firebase Realtime Database is the game itself: room code, players, Ready states, question, scores and winner. The screen designs live in their own entry at <b style="color:var(--text)">designs/&lt;code&gt;</b> — each screen saves the design on its own device the first time it downloads it, and from then on only checks a tiny version stamp (a few bytes): while a game is on the design never changes, so nothing is downloaded again, and only an actual Admin publish (Go Live) makes a screen fetch the new design once. Uploaded pictures are resized and saved as JPEG, so the design itself is small too. The room entry stays a few KB. Every screen follows its entries with one listener each — changes arrive live. Player taps (join, name, Ready, answer) are written straight into the room entry by the player, and the Host adopts them from it. When nobody is doing anything, no screen calls the server at all.</p>
         <div id="roomsStatus" style="font-size:13px;line-height:1.55;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:0 0 14px;background:var(--card2)">☁️ Checking…</div>
         
       </div>
@@ -930,7 +930,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v89";
+var BUILD_VERSION="Build v91";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1237,8 +1237,9 @@ function elapsedNow(){ if(state.questionStartedAt) return Math.max(0,(Date.now()
 function fmtSecs(v){ return v===null||v===undefined?"—":(Math.round(v*10)/10)+"s"; }
 var timerId=null;
 var revealStartedAt=0; /* v51: when the current reveal began ON THIS SCREEN (local clock) — drives the player screens' corner countdown through the dwell; display only, the advance itself still arrives as a room-row change */
-var localRevealIdx=-1; /* v89 FALLBACK REVEAL: the question idx this follower screen (Host TV viewer / player iPad) has revealed on its OWN local countdown because the host's reveal row had not arrived by the time the countdown reached 0 — display only, never written to Firebase; the authoritative reveal (scores, winner, the 15-second break) still arrives as a room-row change and simply takes over, since the reveal rendering is identical either way */
+var localRevealIdx=-1; /* v89 FALLBACK REVEAL: the question idx this follower screen (Host TV viewer / player iPad) has revealed on its OWN local countdown because the host's reveal row had not arrived by the time the countdown reached 0 — display only, never written to Firebase; the authoritative reveal (scores, winner, the 10-second break) still arrives as a room-row change and simply takes over, since the reveal rendering is identical either way */
 var localAnswerIdx=-1; /* v89: the question idx whose REAL answer + Why this follower already holds locally — the host publishes them with the question itself (see hostOwnedState), so the fallback never has to guess an answer; -1 while no answer is held for the current question */
+var localRevealStartedAt=0; /* v90: when THIS screen's own fallback reveal began (local clock) — the 10-second Automatic dwell ("Next question in…") now starts from THIS stamp on a fallback reveal, instead of waiting for the host's reveal row to stamp revealStartedAt: the answer no longer sits in a dead wait before the countdown starts. When the authoritative reveal row lands, applyRemoteState adopts this stamp as revealStartedAt, so the countdown continues from where the local one had reached — no restart, no double count, no second dwell. Display only, like the fallback itself; the advance still arrives as a room-row change. */
 function localRevealActive(){return state.phase==="playing"&&localRevealIdx===state.idx&&localAnswerIdx===state.idx;}
 function showingReveal(){return state.phase==="reveal"||localRevealActive();}
 function getTotal(){return state.active.length||state.questions.length}
@@ -1319,6 +1320,119 @@ function expandDesignFromStore(stored){
   if(stored&&stored.host&&!stored.hostGame){out.hostGame=clone(out.host);if(out.hostGame.els&&out.hostGame.els.terms)out.hostGame.els.terms.show=false;}
   return out;
 }
+/* ================= v91: DEVICE DESIGN CACHE + SMALLER PICTURES =================
+   While a game is on, the design does not change — so a screen does
+   NOT download it again. The published design (images included) is
+   saved on the device itself (localStorage, DESIGN_STORE_KEY via
+   persistPublishedDesign) the first time it is downloaded. Later
+   loads check ONLY the tiny publish stamps at designs/<code>/screenTs
+   (a few bytes): a stamp that matches the saved copy means the saved
+   copy IS the current design — it is used as-is and the images are
+   not downloaded at all. A stamp that changed (Admin published via
+   Go Live) fetches just that screen's design, once, and the new copy
+   replaces the cache. A missing or corrupt cache falls back to that
+   same one-time download. Only the DESIGN is cached this way — the
+   room row (names, scores, questions, answers, reveal, rounds) stays
+   live-synced exactly as before and is never served from the cache.
+   PICTURES ARE SMALLER TOO: an uploaded background is resized to the
+   size the TV actually shows (at most 1920×1080) and saved as JPEG
+   (quality ~80) instead of PNG; a logo is resized to the size it is
+   shown at (at most 960×480) and stays PNG only when it really has
+   transparency, otherwise JPEG. Images already saved in a design are
+   compressed the same way the first time a screen meets them (see
+   compressScreenImagesInPlace) and the shrunk copy is written back
+   with the SAME stamp, so designs/<code> itself gets smaller without
+   forcing any screen to re-download mid-game. SVG and GIF keep their
+   original bytes (vector / animation would be lost by re-encoding). */
+var designCacheCode=null; /* v91: the room code the localStorage design cache belongs to — a cache saved for a different code never satisfies this code's stamp check */
+var designFetchPending={}; /* v91: per screen key, the stamp a one-time design fetch is already in flight for — a stamp delivery never starts a second fetch for the same stamp */
+var designLegacyFetched={}; /* v91: per code+key, a stamp-less legacy design has been fetched once this load */
+var designCompressBusy={}, designCompressDone={}; /* v91: existing-image compression guards — busy per key, write-back at most once per code+key+stamp */
+function isDataImageUrl(s){return typeof s==="string"&&s.indexOf("data:image/")===0;}
+function loadImg(src){return new Promise(function(res,rej){var im=new Image();im.onload=function(){res(im);};im.onerror=function(e){rej(e||new Error("image load failed"));};im.src=src;});}
+function encodeCompressedImage(im,kind){
+  var maxW=kind==="logo"?960:1920, maxH=kind==="logo"?480:1080;
+  var w=im.naturalWidth||im.width||0, h=im.naturalHeight||im.height||0;
+  if(!w||!h)return null;
+  var sc=Math.min(1,maxW/w,maxH/h);
+  var cw=Math.max(1,Math.round(w*sc)), ch=Math.max(1,Math.round(h*sc));
+  var cv=document.createElement("canvas"); cv.width=cw; cv.height=ch;
+  var cx=cv.getContext("2d"); if(!cx)return null;
+  cx.drawImage(im,0,0,cw,ch);
+  if(kind==="bg")return cv.toDataURL("image/jpeg",0.8); /* a background is a photo — JPEG at the TV's own size */
+  var hasAlpha=false;
+  try{
+    var data=cx.getImageData(0,0,cw,ch).data, step=Math.max(1,Math.floor(Math.max(cw,ch)/80));
+    for(var y=0;y<ch&&!hasAlpha;y+=step)for(var x=0;x<cw;x+=step){if(data[((y*cw+x)*4)+3]<250){hasAlpha=true;break;}}
+  }catch(e){}
+  return hasAlpha?cv.toDataURL("image/png"):cv.toDataURL("image/jpeg",0.85); /* PNG only when the logo really needs its transparency */
+}
+function compressDataUrl(dataUrl,kind){
+  if(!isDataImageUrl(dataUrl)||dataUrl.indexOf("data:image/svg")===0||dataUrl.indexOf("data:image/gif")===0)return Promise.resolve(null);
+  return loadImg(dataUrl).then(function(im){
+    var out=null; try{out=encodeCompressedImage(im,kind);}catch(e){}
+    return (out&&out.length<dataUrl.length)?out:null; /* keep the original when re-encoding would not actually shrink it */
+  }).catch(function(){return null;});
+}
+function compressImageFile(file,kind){
+  /* An upload in the designer: read the file, resize + re-encode it
+     (see the v91 note above) and hand back the SMALL data URL. Any
+     failure — or a vector/animated file — keeps the original bytes. */
+  return new Promise(function(resolve){
+    if(file&&(file.type==="image/svg+xml"||file.type==="image/gif")){
+      var rg=new FileReader(); rg.onload=function(){resolve(String(rg.result||""));}; rg.onerror=function(){resolve("");}; rg.readAsDataURL(file); return;
+    }
+    var r=new FileReader();
+    r.onload=function(){
+      var orig=String(r.result||"");
+      if(!orig){resolve(orig);return;}
+      loadImg(orig).then(function(im){
+        var out=null; try{out=encodeCompressedImage(im,kind);}catch(e){}
+        resolve(out&&out.length<orig.length?out:orig);
+      }).catch(function(){resolve(orig);});
+    };
+    r.onerror=function(){resolve("");};
+    r.readAsDataURL(file);
+  });
+}
+function compressScreenImagesInPlace(k,codeForWriteBack){
+  /* v91: shrink the ALREADY-SAVED pictures of one screen design, in
+     place — the ~5.7 MB of PNG photos a design could hold become a
+     few hundred KB of right-sized JPEG. Runs when a design is first
+     met (downloaded or restored from the device cache); the size
+     gate means a small or already-JPEG image is never even decoded.
+     The shrunk copy replaces the device cache (persistPublishedDesign)
+     and is written back to designs/<code> ONCE with the same publish
+     stamp, so the stored design itself shrinks while no screen is
+     forced to download anything again. */
+  if(designCompressBusy[k])return;
+  var d=liveDesign[k]; if(!d)return;
+  var bg=d.bgImage, logo=d.logoUrl;
+  var shared=isDataImageUrl(bg)&&bg===logo;
+  var bgBig=isDataImageUrl(bg)&&(bg.length>120000||bg.indexOf("data:image/png")===0);
+  var logoBig=!shared&&isDataImageUrl(logo)&&(logo.length>120000||logo.indexOf("data:image/png")===0);
+  if(!bgBig&&!logoBig)return;
+  designCompressBusy[k]=true;
+  var jobs=[];
+  if(shared&&bgBig)jobs.push(compressDataUrl(bg,"bg").then(function(out){if(out){d.bgImage=out;d.logoUrl=out;return true;}return false;}));
+  else{
+    if(bgBig)jobs.push(compressDataUrl(bg,"bg").then(function(out){if(out)d.bgImage=out;return !!out;}));
+    if(logoBig)jobs.push(compressDataUrl(logo,"logo").then(function(out){if(out)d.logoUrl=out;return !!out;}));
+  }
+  Promise.all(jobs).then(function(results){
+    designCompressBusy[k]=false;
+    if(!results.some(function(x){return !!x;}))return;
+    persistPublishedDesign();
+    render(); if(!$("view-admin").hidden)renderDesigner();
+    var code=codeForWriteBack||currentDesignCode(); if(!code)return;
+    var guard=code+"|"+k+"|"+designScreenTs[k];
+    if(designCompressDone[guard])return; designCompressDone[guard]=true;
+    writeDesignToFirebase(k); /* same stamp, smaller bytes — designs/<code> shrinks in place */
+  }).catch(function(){designCompressBusy[k]=false;});
+}
+function compressAllExistingDesignImages(code){
+  DESIGN_KEYS.forEach(function(k){try{compressScreenImagesInPlace(k,code);}catch(e){}});
+}
 function currentDesignCode(){return live.code||todayRoomCache||getDailyRoomCode();}
 function applyOneScreenDesign(k,raw,incTs){
   /* The publish-stamp rule for ONE screen: adopted only when its stamp
@@ -1333,7 +1447,8 @@ function applyOneScreenDesign(k,raw,incTs){
 }
 function designMergedRender(){
   ensureDesign(); /* v70: design IS liveDesign (same object) — a design adopted here is already the designer's design too */
-  persistPublishedDesign();
+  persistPublishedDesign(); /* v91: this write IS the device cache — the design (images included) now lives on this device, so the next load can serve it from here after only the tiny stamp check */
+  try{compressAllExistingDesignImages(designFbCode);}catch(e){} /* v91: a freshly downloaded design carrying the old big PNG pictures is shrunk in place (and written back once, same stamp) */
   render();
   if(!$("view-admin").hidden)renderDesigner();
 }
@@ -1390,14 +1505,46 @@ function detachDesignListener(){
   designListeners=[];
   if(designFbRefObj&&designFbHandler){try{designFbRefObj.off("value",designFbHandler);}catch(e){}}
   else if(designFbRefObj){try{designFbRefObj.off("value");}catch(e){}}
-  designFbRefObj=null; designFbHandler=null; designFbCode=null; designFbMode=""; designPending={};
+  designFbRefObj=null; designFbHandler=null; designFbCode=null; designFbMode=""; designPending={}; designFetchPending={};
+}
+function fetchOneScreenDesign(base,code,k,remoteTs){
+  /* v91: ONE one-time download of ONE screen's design — run only when
+     that screen's publish stamp says the design on this device is not
+     the current one. The result replaces the device cache through
+     designMergedRender → persistPublishedDesign. */
+  designFetchPending[k]=remoteTs;
+  base.child(k).once("value").then(function(snap){
+    if(designFetchPending[k]===remoteTs)delete designFetchPending[k];
+    if(designFbCode!==code)return; /* the screen re-pointed at another room while this was in flight — the old code's design must not land here */
+    var val=snap.val(); if(val===null||val===undefined)return;
+    if(applyOneScreenDesign(k,val,remoteTs))designMergedRender();
+    else if(remoteTs>designScreenTs[k]){designScreenTs[k]=remoteTs;persistPublishedDesign();}
+  }).catch(function(){if(designFetchPending[k]===remoteTs)delete designFetchPending[k];});
 }
 function followDesign(code){
-  /* This screen's design listeners — attached when the screen points
-     at a room, re-pointed when today's code or the visible screen
-     changes, never stacked, never polled. Admin follows the whole
-     designs/<code> node; every other screen follows ONLY its own
-     screen keys under it (v82 — see the note above). */
+  /* v91 DEVICE CACHE — this screen follows ONLY the tiny publish
+     stamps at designs/<code>/screenTs: ONE listener on that small
+     node (a few bytes), attached when the screen points at a room and
+     re-pointed when today's code or the visible screen changes, never
+     stacked, never polled. This replaces the v82 per-key design
+     listeners, which made Firebase deliver the full design payload
+     (megabytes of images) on every single load.
+     On each stamp delivery, every screen THIS view renders (v82's
+     per-screen rule, kept: Admin = all screens, a player iPad = only
+     its own) is decided by its stamp alone:
+       • stamp MATCHES the copy saved on this device → the saved copy
+         is used and NOTHING is downloaded — while a game is on the
+         design never changes, so a screen in play downloads nothing;
+       • stamp CHANGED (Admin published via Go Live) → that one
+         screen's design is fetched ONCE (fetchOneScreenDesign) and
+         becomes the new saved copy;
+       • no stamp at all (a design stored before stamps existed, or
+         no design yet) → fetched once per load, as before; real
+         publishes always carry stamps, so this cannot loop.
+     A cache saved for a DIFFERENT room code never satisfies the check
+     (its stamps are compared as 0), and a missing/corrupt cache has
+     stamps of 0, so both fall back to the one-time download. The room
+     row is untouched by all of this — game data stays live-synced. */
   if(!code)return;
   code=normalizeCode(code); if(code.length<3)return;
   var keys=designKeysForView();
@@ -1406,40 +1553,28 @@ function followDesign(code){
   var base=designRef(code); if(!base)return;
   detachDesignListener();
   designFbCode=code; designFbMode=mode;
-  if(keys==="all"){
-    var r=base;
-    var handler=function(snap){
-      if(designFbRefObj!==r)return;
-      var val=snap.val();
-      if(val===null||val===undefined)return; /* no design published for this room yet — the local copy stands; a legacy in-room design, if any, is migrated by migrateLegacyDesign */
-      applyRemoteDesign(val);
-    };
-    designFbRefObj=r; designFbHandler=handler;
-    designListeners.push({r:r,h:handler});
-    r.on("value",handler,function(){});
-    return;
-  }
-  keys.forEach(function(k){
-    var pend={val:null,ts:null,hasTs:false};
-    designPending[k]=pend;
-    function tryApply(){
-      if(pend.val===null||pend.val===undefined)return;
-      /* No stamp node (a design stored before stamps) — accept the
-         value once without advancing the stamp; real publishes always
-         carry screenTs, so they still win by the stamp rule. */
-      var ts=pend.hasTs?pend.ts:designScreenTs[k];
-      if(applyOneScreenDesign(k,pend.val,ts))designMergedRender();
-    }
-    var kr=base.child(k);
-    var kh=function(snap){if(designPending[k]!==pend)return;pend.val=snap.val();tryApply();};
-    designListeners.push({r:kr,h:kh});
-    kr.on("value",kh,function(){});
-    var tr=base.child("screenTs").child(k);
-    var th=function(snap){if(designPending[k]!==pend)return;var v=snap.val();if(typeof v==="number"){pend.ts=v;pend.hasTs=true;tryApply();}};
-    designListeners.push({r:tr,h:th});
-    tr.on("value",th,function(){});
-  });
-  if(designListeners.length)designFbRefObj=designListeners[0].r;
+  var wanted=(keys==="all")?DESIGN_KEYS.slice():keys.slice();
+  var cacheMismatch=!!(designCacheCode&&designCacheCode!==code);
+  var tsRef=base.child("screenTs");
+  var handler=function(snap){
+    if(designFbRefObj!==tsRef)return;
+    var tsMap=snap.val();
+    wanted.forEach(function(k){
+      var remoteTs=(tsMap&&typeof tsMap[k]==="number")?tsMap[k]:null;
+      if(remoteTs===null){
+        var lk=code+"|"+k;
+        if(!designLegacyFetched[lk]){designLegacyFetched[lk]=true;fetchOneScreenDesign(base,code,k,designScreenTs[k]);}
+        return; /* no design published for this room yet — the saved/default copy stands; a legacy in-room design, if any, is migrated by migrateLegacyDesign */
+      }
+      var localTs=cacheMismatch?0:designScreenTs[k];
+      if(remoteTs<=localTs)return; /* stamp match — the design saved on this device IS the current one; download nothing */
+      if(designFetchPending[k]===remoteTs)return; /* that exact new design is already being fetched */
+      fetchOneScreenDesign(base,code,k,remoteTs);
+    });
+  };
+  designFbRefObj=tsRef; designFbHandler=handler;
+  designListeners.push({r:tsRef,h:handler});
+  tsRef.on("value",handler,function(){});
 }
 function writeDesignToFirebase(screenKey){
   /* Admin's publish path (Go Live): ONE update of designs/<code> —
@@ -3115,7 +3250,7 @@ function applyRemoteState(pl){
   /* v51: stamp the moment THIS screen enters the reveal — the player
      screens' corner countdown (“Next question in 3… 2… 1…”) runs off
      this local stamp and the shared dwell length, nothing else. */
-  if(pl.phase==="reveal"&&(state.phase!=="reveal"||!revealStartedAt))revealStartedAt=Date.now();
+  if(pl.phase==="reveal"&&(state.phase!=="reveal"||!revealStartedAt))revealStartedAt=(localRevealIdx===validIdx&&localRevealStartedAt)?localRevealStartedAt:Date.now(); /* v90 TAKEOVER: if this screen's own fallback reveal already started the dwell for this same question, the authoritative row ADOPTS that local start instead of stamping now — the "Next question in…" countdown continues from where the local one had reached (no restart, no second 10-second wait, no double count); a screen that never fell back stamps now, exactly as before */
   else if(pl.phase&&pl.phase!=="reveal")revealStartedAt=0;
   if(VALID_PHASES.indexOf(pl.phase)!==-1)state.phase=pl.phase;
   if(validIdx!==null)state.idx=validIdx;
@@ -3173,8 +3308,8 @@ function applyRemoteState(pl){
      question, see hostOwnedState) arms the local fallback for that
      question; any row that is not a playing row retires a fallback
      (the authoritative reveal row takes over the identical display). */
-  if(pl.phase==="playing"&&validIdx!==null)localAnswerIdx=(pl.correctAnswer===null||pl.correctAnswer===undefined)?-1:validIdx;
-  if(pl.phase!=="playing")localRevealIdx=-1;
+  if(pl.phase==="playing"&&validIdx!==null){localAnswerIdx=(pl.correctAnswer===null||pl.correctAnswer===undefined)?-1:validIdx;if(validIdx!==localRevealIdx)localRevealStartedAt=0;} /* v90: a playing row for a question this screen has NOT fallback-revealed clears any stale local dwell stamp, so a later fallback always stamps its own fresh start */
+  if(pl.phase!=="playing"){localRevealIdx=-1;localRevealStartedAt=0;} /* v90: the local dwell stamp retires together with the fallback — on a reveal row it has already been handed over to revealStartedAt above, so clearing it here loses nothing */
   if(pl.phase==="reveal"&&live.mySlot!==null&&pl.playerAnswers){var mine=pl.playerAnswers[live.mySlot];if(mine!==null&&mine!==undefined)liveMyAnswer=mine;}
   if(pl.phase==="lobby"){liveMyAnswer=null;live.answerPending=false;}
   state.answers=[(pl.answersLocked&&pl.answersLocked[0])?true:null,(pl.answersLocked&&pl.answersLocked[1])?true:null];
@@ -3403,11 +3538,19 @@ function timerHTML(){
 function cornerTimerHTML(){
   /* v51: the player screens' small top-left timer. While the question is
      open it shows the seconds left; during the Automatic reveal dwell it
-     counts the wait down (“Next question in 15… 14… 1…” — “Winner in …” on
+     counts the wait down (“Next question in 10… 9… 1…” — “Winner in …” on
      the last statement) so moving between questions never feels dead.
      Purely local display: it reads this screen's own clock and the
      shared dwell length, and never touches Firebase. */
-  if(localRevealActive())return ""; /* v89: while this screen is showing its own fallback reveal there is no countdown left to show — the corner stays clear until the host's reveal row lands and the normal dwell countdown takes over */
+  if(localRevealActive()){
+    /* v90: while this screen is showing its own fallback reveal, the corner runs the SAME dwell countdown the authoritative reveal runs — counted from this screen's own fallback moment (localRevealStartedAt), so "Next question in 10…" starts the moment the answer appears instead of after a dead wait for the host's delayed reveal row. When that row lands, applyRemoteState hands this same start to revealStartedAt and the branch below continues the identical countdown — no restart. Manual mode and Pause show no dwell countdown, exactly as on the authoritative reveal. */
+    if(state.gameMode==="auto"&&!state.paused&&localRevealStartedAt){
+      var lremain=AUTO_REVEAL_DWELL_MS-(Date.now()-localRevealStartedAt);
+      var ln=Math.ceil(lremain/1000); var lnMax=Math.ceil(AUTO_REVEAL_DWELL_MS/1000); if(ln>lnMax)ln=lnMax; if(ln<1)ln=1;
+      return ((state.round>=3&&state.idx>=getTotal()-1)?"🏆 Winner in ":state.idx>=getTotal()-1?("Round "+(state.round+1)+" in "):"Next question in ")+ln+"…";
+    }
+    return "";
+  }
   if(state.phase==="playing"){
     if(state.timerDur===0)return "";
     var left=safeTimeLeft(); if(left===null)return "";
@@ -3415,7 +3558,7 @@ function cornerTimerHTML(){
   }
   if(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused&&revealStartedAt){
     var remain=AUTO_REVEAL_DWELL_MS-(Date.now()-revealStartedAt);
-    var n=Math.ceil(remain/1000); var nMax=Math.ceil(AUTO_REVEAL_DWELL_MS/1000); if(n>nMax)n=nMax; if(n<1)n=1; /* v62: counts the full 15-second break down, not just the last 3 seconds */
+    var n=Math.ceil(remain/1000); var nMax=Math.ceil(AUTO_REVEAL_DWELL_MS/1000); if(n>nMax)n=nMax; if(n<1)n=1; /* v62: counts the full 10-second break down, not just the last 3 seconds */
     return ((state.round>=3&&state.idx>=getTotal()-1)?"🏆 Winner in ":state.idx>=getTotal()-1?("Round "+(state.round+1)+" in "):"Next question in ")+n+"…"; /* v82: at a round's last statement the wait leads into the NEXT round — the winner only follows Round 3 */
   }
   return "";
@@ -3774,7 +3917,7 @@ function render(){
 function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
 /* ================= AUTO / MANUAL GAME MODE (v36) =================
    Automatic: the game plays itself — the timer reveals each answer,
-   the revealed answer stays up for 15 seconds (v62), then the game moves
+   the revealed answer stays up for 10 seconds (v62 set 15, v91 set 10), then the game moves
    to the next question by itself, and after the last question it shows
    the winner by itself. Pause, Stop, Start and Restart still work at
    any moment and override the automatic flow.
@@ -3804,7 +3947,7 @@ function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
    is no auto-start; switching to Automatic afterwards starts from
    there (setGameMode calls maybeAutoStart), the same way switching
    to Automatic during a reveal already resumed the automatic flow. */
-var AUTO_REVEAL_DWELL_MS=15000; /* v62: the Automatic-mode break between questions is 15 seconds (was 4) — the answer and its Why stay on screen for the whole break; Manual mode never uses this, Admin taps Next when ready */
+var AUTO_REVEAL_DWELL_MS=10000; /* v62: the Automatic-mode break between questions was 15 seconds · v91: the user set it to 10 seconds — the answer and its Why stay on screen for the whole break so teams can read the Why, it is just shorter; everything derived from it (the corner countdown and its cap in cornerTimerHTML, the dwell tick) counts 10…1 from this one value. Manual mode never uses this, Admin taps Next when ready. This is the BREAK after the answer — the 10-second question countdown (the time to answer) is a different timer and is unchanged. */
 var autoAdvanceTimer=null;
 var autoStartFiredKey=null; /* v52: “code|sessionId” the automatic start already fired for — the fire-once latch */
 var autoStartTimer=null; /* v52: the one scheduled automatic start, while it is in its short beat */
@@ -4628,7 +4771,7 @@ function renderInspector(){
      content is edited here, on the selected layer itself, exactly like
      every other layer's properties. There is no separate section. */
   var lu=$("elLogoUrl"); if(lu)lu.addEventListener("change",function(ev){var v=ev.target.value.trim();if(v&&v!=="(uploaded logo)"){d.logoUrl=v;e.show=true;designChanged();toast("Logo set on "+designTabLabel()+" — move & scale it on the canvas");}});
-  var lf=$("elLogoFile"); if(lf)lf.addEventListener("change",function(ev){var f=ev.target.files&&ev.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){d.logoUrl=String(r.result);e.show=true;designChanged();toast("Logo uploaded for "+designTabLabel());};r.readAsDataURL(f);});
+  var lf=$("elLogoFile"); if(lf)lf.addEventListener("change",function(ev){var f=ev.target.files&&ev.target.files[0];if(!f)return;compressImageFile(f,"logo").then(function(dataUrl){if(!dataUrl)return;d.logoUrl=dataUrl;e.show=true;designChanged();toast("Logo uploaded for "+designTabLabel()+" — resized to its display size to keep the design small");});}); /* v91: the logo is resized to the size it is shown at, PNG only if it needs transparency */
   var ht=$("elHeadlineText"); if(ht)ht.addEventListener("change",function(ev){d.headline=ev.target.value.trim();if(d.headline)e.show=true;designChanged();});
   var stx=$("elSubtextText"); if(stx)stx.addEventListener("change",function(ev){d.subtext=ev.target.value.trim();if(d.subtext)e.show=true;designChanged();});
   var tp=$("elTermsPlay"); if(tp)tp.addEventListener("input",function(ev){d.termsPlay=ev.target.value;e.show=true;mirrorTerms(d);designChangedSoft();publishTermsSoon();});
@@ -4885,9 +5028,10 @@ $("bgOverlay").addEventListener("input",function(e){design[designTab].overlay=+e
 $("bgImage").addEventListener("change",function(e){var v=e.target.value.trim();if(v&&v!=="(uploaded image)"){design[designTab].bgImage=v;design[designTab].bgMode="image";designChanged();toast("Background image set — check the Host/Player screen");}});
 $("bgFile").addEventListener("change",function(e){
   var f=e.target.files&&e.target.files[0]; if(!f)return;
-  var r=new FileReader();
-  r.onload=function(){design[designTab].bgImage=String(r.result);design[designTab].bgMode="image";designChanged();toast("Background image uploaded for "+designTabLabel());};
-  r.readAsDataURL(f);
+  compressImageFile(f,"bg").then(function(dataUrl){ /* v91: resized to the TV's size and saved as JPEG (~80) instead of the raw PNG — the design stays small */
+    if(!dataUrl)return;
+    design[designTab].bgImage=dataUrl;design[designTab].bgMode="image";designChanged();toast("Background image uploaded for "+designTabLabel()+" — resized & saved as JPEG to keep the design small");
+  });
 });
 var softTimer=null;
 function designChangedSoft(){if(softTimer)clearTimeout(softTimer);softTimer=setTimeout(function(){renderDesigner();render();queueRoomWrite();publishDesignSoon(false);},200);}
@@ -5550,13 +5694,15 @@ var lastDesignStoreStr="";
 function persistPublishedDesign(){
   try{
     if(!window.localStorage)return;
-    var str=JSON.stringify({design:dedupeDesignForStore(liveDesign),screenTs:designScreenTs,style:{timerStyle:state.timerStyle,timeoutMode:state.timeoutMode,buttonStyle:state.buttonStyle,buttonScale:state.buttonScale,trueColor:state.trueColor,falseColor:state.falseColor,trueLabel:state.trueLabel,falseLabel:state.falseLabel,strict2p:state.strict2p,gameMode:state.gameMode},ts:Date.now()}); /* v60: the stored copy is deduped too — a screen whose logo IS its background image stores that image once, here and in Firebase */
+    try{designCacheCode=currentDesignCode();}catch(e){} /* v91: the cache records WHICH room it belongs to — followDesign only trusts a stamp match for that same code */
+    var str=JSON.stringify({code:designCacheCode,design:dedupeDesignForStore(liveDesign),screenTs:designScreenTs,style:{timerStyle:state.timerStyle,timeoutMode:state.timeoutMode,buttonStyle:state.buttonStyle,buttonScale:state.buttonScale,trueColor:state.trueColor,falseColor:state.falseColor,trueLabel:state.trueLabel,falseLabel:state.falseLabel,strict2p:state.strict2p,gameMode:state.gameMode},ts:Date.now()}); /* v60: the stored copy is deduped too — a screen whose logo IS its background image stores that image once, here and in Firebase · v91: this localStorage copy is the DEVICE DESIGN CACHE — on the next load it is restored before first paint and re-downloaded only when designs/<code>/screenTs says it changed */
     if(str===lastDesignStoreStr)return;
     lastDesignStoreStr=str;
     localStorage.setItem(DESIGN_STORE_KEY,str);
   }catch(e){}
 }
 function applyStoredDesign(saved,keyUsed){
+  if(saved&&typeof saved.code==="string"&&saved.code)designCacheCode=saved.code; /* v91: remember which room this restored cache belongs to (older caches carry no code — their stamps are trusted as before) */
   liveDesign=expandDesignFromStore(saved.design); design=liveDesign; ensureDesign(); /* v60: expand the deduped stored form back to the full design (a v59 stored copy has no dedupe flags and expands unchanged) · v70: design and liveDesign stay the same object */
   if(saved.screenTs){DESIGN_KEYS.forEach(function(k){if(typeof saved.screenTs[k]==="number")designScreenTs[k]=saved.screenTs[k];});}
   else if(saved.ts){designScreenTs={};DESIGN_KEYS.forEach(function(k){designScreenTs[k]=saved.ts;});}
@@ -5630,14 +5776,15 @@ $("saveScreenBtn").addEventListener("click",function(){ensureDesign();render();r
    like /Admin#host must never route again. Keep path + query only. */
 try{if(location.hash){history.replaceState(null,"",location.pathname+location.search);}}catch(e){}
 refreshNavLinks();
-restorePublishedDesign(); /* last Go Live design, restored before first paint so a reload keeps it */
+restorePublishedDesign(); /* last Go Live design, restored before first paint so a reload keeps it — v91: this restored copy is the device cache; followDesign below only checks its tiny stamps against the server */
+try{compressAllExistingDesignImages(earlyRoomCode||getDailyRoomCode());}catch(e){} /* v91: a cache saved by an older build can still hold the big PNG pictures — shrink them in place now (async, never blocks first paint or the live room) */
 restoreQuestionBank(); /* instant paint from this browser's cache — Firebase load below overrides it with the shared bank */
 render(); updateLiveUI(); syncMuteBtns(); /* v53: paint this device's remembered sound choice on every mute toggle */
 loadBankFromFirebase(); /* v50: the shared bank lives in Firebase at /questions — read once over the cache as soon as it answers; seeded from DEFAULT_QS if empty */
 renderCurrentSession(); renderSessionsStatus(); loadSessionsFromFirebase(); /* v28: saved game sessions, loaded from the same Firebase project */
 renderRoomsStatus(); probeGameServer(); /* v50: ONE read of rooms/<today's code> up front — so Admin → Live shows Firebase's real state before anyone tries to connect. If it fails, nothing retries in the background. */
 followTodayRoom(); /* v54: ONE listener on the shared /todayRoom node — today's code is followed from there first, so a fresh code reaches this screen by itself */
-followDesign(todayRoomCache||earlyRoomCode||getDailyRoomCode()); /* v60: ONE listener on designs/<code> — the shared design is read once here and re-downloaded only when Admin publishes a change; onTodayRoomCode re-points it if today's code changes */
+followDesign(todayRoomCache||earlyRoomCode||getDailyRoomCode()); /* v60: the shared design is read once here and re-downloaded only when Admin publishes a change; onTodayRoomCode re-points it if today's code changes · v91: “read once” is now literal — the listener sits on the tiny designs/<code>/screenTs stamps only, the design itself is served from this device's cache whenever the stamps match, and a changed stamp fetches just that screen, once */
 watchSocketReconnect(); /* v55: ONE local listener on Firebase's connection state — a seated player re-checks its seat once when the socket comes back */
 var initialView=routeFromURL();
 switchView(initialView||"host");
@@ -5655,17 +5802,23 @@ maybeHostViewer();
    screen shows the answer it already holds (see the fallback in the
    tick below) instead of sitting on a dead countdown while the reveal
    row is delayed; scores and everything else still arrive as room-row
-   changes. */
+   changes. v90: the fallback also starts the 10-second dwell countdown
+   locally (localRevealStartedAt), so the answer is never followed by a
+   dead wait before “Next question in…” begins; the authoritative row
+   adopts that same start when it lands — the countdown continues, it
+   never restarts. */
 setInterval(function(){
   try{
-    if(state.phase!=="reveal")lastDwellN=null; /* v53: re-arm the dwell tick for the next reveal */
-    if(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused){
+    var dwellOn=(state.phase==="reveal"||localRevealActive()); /* v90: the dwell runs on the authoritative reveal AND on this screen's own v89 fallback reveal — the fallback starts the same 10-second dwell locally instead of leaving a dead wait until the host's reveal row lands */
+    if(!dwellOn)lastDwellN=null; /* v53: re-arm the dwell tick for the next reveal */
+    if(dwellOn&&state.gameMode==="auto"&&!state.paused){
       /* v53: tick each second of the “Next question in 3… 2… 1…” dwell
          countdown on this screen (lastDwellN keeps it to one tick per
          second). Runs on host tabs too — the dwell is shown there as
          “Next statement coming up…”. */
-      if(revealStartedAt){
-        var dn=Math.ceil((AUTO_REVEAL_DWELL_MS-(Date.now()-revealStartedAt))/1000); if(dn>3)dn=3; if(dn<1)dn=1;
+      var dwellStart=state.phase==="reveal"?revealStartedAt:localRevealStartedAt; /* v90: whichever reveal THIS screen is showing sets the dwell's start — the host's row stamp, or this screen's own fallback stamp; on takeover applyRemoteState makes them the same value, so the tick never restarts */
+      if(dwellStart){
+        var dn=Math.ceil((AUTO_REVEAL_DWELL_MS-(Date.now()-dwellStart))/1000); if(dn>3)dn=3; if(dn<1)dn=1;
         if(dn!==lastDwellN){lastDwellN=dn;sfxTick(dn);}
       }
       /* v51: during the reveal dwell, re-render the player stage on view
@@ -5680,7 +5833,7 @@ setInterval(function(){
     if(state.phase!=="playing"||state.paused||state.timerDur===0)return;
     if(state.timeLeft>0)state.timeLeft--;
     if(state.timeLeft>0)sfxTick(state.timeLeft); /* v53: follower countdown tick — same rule as the host's timer (firm last 3s, soft before) */
-    else if(localRevealIdx!==state.idx&&localAnswerIdx===state.idx){localRevealIdx=state.idx;sfxReveal();} /* v89 FALLBACK REVEAL: this screen's own countdown just reached 0 and the host's reveal row has NOT arrived (it can sit queued behind a big design download on the same single Firebase connection) — reveal HERE, now, from the answer this screen already holds locally: the stage repaints below show the FACT/MYTH banner + Why at once. Display only — nothing is written to Firebase, answers stay locked by tap time, and scores/winner still arrive with the host's row; when that row lands it takes over the identical reveal display (applyRemoteState retires localRevealIdx), so there is no double reveal and no conflict. Armed only when the real answer is already on this screen (localAnswerIdx), so a screen that somehow never received it keeps waiting for the host's row exactly as before. */
+    else if(localRevealIdx!==state.idx&&localAnswerIdx===state.idx){localRevealIdx=state.idx;localRevealStartedAt=Date.now();sfxReveal();} /* v90: the fallback stamps its own dwell start in the same moment it fires — the 10-second "Next question in…" countdown runs from here (cornerTimerHTML + the dwell branch above), not from whenever the host's reveal row eventually lands · v89 FALLBACK REVEAL: this screen's own countdown just reached 0 and the host's reveal row has NOT arrived (it can sit queued behind a big design download on the same single Firebase connection) — reveal HERE, now, from the answer this screen already holds locally: the stage repaints below show the FACT/MYTH banner + Why at once. Display only — nothing is written to Firebase, answers stay locked by tap time, and scores/winner still arrive with the host's row; when that row lands it takes over the identical reveal display (applyRemoteState retires localRevealIdx), so there is no double reveal and no conflict. Armed only when the real answer is already on this screen (localAnswerIdx), so a screen that somehow never received it keeps waiting for the host's row exactly as before. */
     var hs=$("hostStage"); if(hs&&currentView==="host"){hs.innerHTML=hostStageHTML();applyAccent(hs,hostDesign());}
     var s1=$("p1Stage"); if(s1&&currentView==="p1"){s1.innerHTML=playerStageHTML(0);applyAccent(s1,liveDesign.player1);}
     var s2=$("p2Stage"); if(s2&&currentView==="p2"){s2.innerHTML=playerStageHTML(1);applyAccent(s2,liveDesign.player2);}
