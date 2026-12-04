@@ -85,7 +85,7 @@ a{color:inherit}
 .terms-col li{font-size:14.5px;line-height:1.5;padding:2.5px 0 2.5px 16px;position:relative;opacity:.96}
 .terms-col li::before{content:"–";position:absolute;left:0;opacity:.75;font-weight:800}
 @media (max-width:640px){.terms-cols{flex-direction:column;gap:16px}}
-.d-el .mini-terms{max-width:250px;white-space:normal;font-size:10.5px;line-height:1.45;text-align:left;padding:9px 12px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3)}
+.d-el .mini-terms{max-width:100%;white-space:normal;line-height:1.45;text-align:left;padding:9px 12px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3)}
 .d-el .mini-terms b{letter-spacing:.1em}
 .codebig{font-family:Montserrat;font-weight:900;font-size:44px;letter-spacing:.06em;color:var(--amber);line-height:1.1}
 .slot-chip{display:inline-flex;padding:7px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.3);font-size:12.5px;font-weight:700;margin:6px 6px 0 0;background:rgba(255,255,255,.08)}
@@ -198,17 +198,17 @@ a{color:inherit}
 .canvas.portrait{aspect-ratio:4/5;max-width:380px;margin:0 auto}
 .canvas-bg{position:absolute;inset:0;background-size:cover;background-position:center}
 .canvas-shade{position:absolute;inset:0;background:#000}
-.d-el{position:absolute;transform:translate(-50%,-50%);cursor:grab;user-select:none;-webkit-user-select:none;text-align:center;padding:6px;border-radius:10px;outline:2px dashed transparent;outline-offset:3px;white-space:nowrap}
+.d-el{position:absolute;transform:translate(-50%,-50%);cursor:grab;user-select:none;-webkit-user-select:none;text-align:center;padding:6px;border-radius:10px;outline:2px dashed transparent;outline-offset:3px;white-space:nowrap;font-size:10px}
 .d-el:active{cursor:grabbing}
-.d-el.sel{outline-color:var(--amber);outline-style:solid;background:rgba(255,176,32,.08)}
-.d-el .mini-badge{font-size:9px;font-weight:800;letter-spacing:.12em;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35)}
-.d-el .mini-q{font-family:Montserrat;font-weight:900;font-size:15px;line-height:1.1;max-width:230px;white-space:normal}
+.d-el.sel{outline-color:var(--amber);outline-style:solid}
+.d-el .mini-badge{font-size:.9em;font-weight:800;letter-spacing:.12em;padding:4px 8px;border-radius:999px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.35)}
+.d-el .mini-q{font-family:Montserrat;font-weight:900;font-size:1.5em;line-height:1.1;max-width:230px;white-space:normal}
 .d-el .mini-score{padding:8px 14px;border-radius:12px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);font-family:Montserrat}
-.d-el .mini-score b{font-size:20px;display:block;line-height:1}
-.d-el .mini-score small{font-size:8.5px;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
-.d-el .mini-timer{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.5);border:3px solid var(--amber);display:grid;place-items:center;font-family:Montserrat;font-weight:900;font-size:15px;margin:0 auto}
+.d-el .mini-score b{font-size:2em;display:block;line-height:1}
+.d-el .mini-score small{font-size:.85em;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
+.d-el .mini-timer{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.5);border:3px solid var(--amber);display:grid;place-items:center;font-family:Montserrat;font-weight:900;font-size:1.5em;margin:0 auto}
 .d-el .mini-tf{display:flex;gap:8px}
-.d-el .mini-tf span{padding:14px 18px;border-radius:12px;color:#fff;font-family:Montserrat;font-weight:900;font-size:14px}
+.d-el .mini-tf span{padding:14px 18px;border-radius:12px;color:#fff;font-family:Montserrat;font-weight:900;font-size:1.4em}
 .preset-row{display:flex;gap:7px;flex-wrap:wrap}
 .preset{width:52px;height:36px;border-radius:9px;border:2px solid var(--line);cursor:pointer;padding:0;min-height:36px}
 .preset.on{border-color:var(--amber)}
@@ -246,14 +246,15 @@ a{color:inherit}
 .eye-toggle svg{width:20px;height:20px;display:block}
 .el-select{flex:1;min-width:0;background:none;border:0;color:inherit;text-align:left;padding:2px 0;min-height:38px;cursor:pointer;display:flex;flex-direction:column;justify-content:center;gap:1px;font:inherit}
 .props-panel .canvas-hint{margin:0}
-/* --- v68: properties panel shows ONLY when an object is selected --- */
+/* --- v69: contextual panel, Illustrator-style — an object selected shows
+   ONLY that object's properties; nothing selected (idle) shows the
+   screen's own properties (background, colours, screen scale). --- */
 .props-panel.no-sel .props-only-sel{display:none}
-.props-hint-sec{display:none}
-.props-panel.no-sel .props-hint-sec{display:block}
-/* --- v67/v68: 2D gizmo on the canvas only — bounding box, corner scale handles, top rotate handle, drag body to move. No mode buttons. --- */
+.props-panel:not(.no-sel) .props-only-idle{display:none}
+/* --- 2D gizmo on the canvas only — bounding box, corner scale handles, top rotate handle, drag body to move. No mode buttons. --- */
 .field textarea{width:100%;border:1px solid var(--line);background:var(--bg);color:var(--text);border-radius:10px;padding:10px 11px;resize:vertical;min-height:64px;line-height:1.5;font:inherit}
 .d-el .gz{position:absolute;z-index:6;touch-action:none}
-.d-el .gz-scl{width:20px;height:20px;border-radius:5px;background:var(--amber);border:2px solid #111;box-shadow:0 2px 8px rgba(0,0,0,.45)}
+.d-el .gz-scl{width:20px;height:20px;border-radius:5px;background:#fff;border:2px solid #111;box-shadow:0 2px 8px rgba(0,0,0,.45)}
 .d-el .gz-tl{left:-10px;top:-10px;cursor:nwse-resize}
 .d-el .gz-tr{right:-10px;top:-10px;cursor:nesw-resize}
 .d-el .gz-bl{left:-10px;bottom:-10px;cursor:nesw-resize}
@@ -264,7 +265,7 @@ a{color:inherit}
 .d-el .gz-t{top:-10px;left:50%;transform:translateX(-50%);cursor:ns-resize}
 .d-el .gz-b{bottom:-10px;left:50%;transform:translateX(-50%);cursor:ns-resize}
 .mini-podium{display:flex;gap:6px;align-items:flex-end}
-.mini-podium .mp{padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);font-family:Montserrat;font-weight:800;font-size:11px}
+.mini-podium .mp{padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);font-family:Montserrat;font-weight:800;font-size:1.1em}
 .mini-podium .mp1{padding-top:16px}
 .stage-el.join-form-el{width:min(560px,94vw)}
 .stage-el.lb-podium-el{width:min(1180px,94vw)}
@@ -306,17 +307,17 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .btn.end{background:#7F1D1D;color:#FECACA;border-color:#991B1B}
 .btn.restart{background:var(--blue);color:#082F49;border-color:var(--blue)}
 .mini-logo{max-height:44px;max-width:130px;object-fit:contain}
-.mini-headline{font-family:Montserrat;font-weight:900;font-size:16px;line-height:1.1;max-width:260px;white-space:normal}
-.mini-subtext{font-size:11px;opacity:.9;max-width:240px;white-space:normal;line-height:1.4}
+.mini-headline{font-family:Montserrat;font-weight:900;font-size:1.6em;line-height:1.1;max-width:260px;white-space:normal}
+.mini-subtext{font-size:1.1em;opacity:.9;max-width:240px;white-space:normal;line-height:1.4}
 /* designer previews of the timer & button styles — must mirror the real screens */
 .mini-timerbar{width:150px;margin:0 auto}
 .mini-timerbar .t{height:9px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}
 .mini-timerbar .f{height:100%;width:78%;background:var(--amber);border-radius:99px}
-.mini-timerbar .n{font-family:Montserrat;font-weight:900;font-size:14px;margin-top:3px}
-.mini-timerbar .n small{font-size:8.5px;font-weight:700;letter-spacing:.1em}
-.mini-timerbig{font-family:Montserrat;font-weight:900;font-size:32px;line-height:1}
-.mini-timerbig small{display:block;font-family:Montserrat;font-size:8.5px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-top:2px}
-.mini-timermin{font-size:10.5px;font-weight:800;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);display:inline-block}
+.mini-timerbar .n{font-family:Montserrat;font-weight:900;font-size:1.4em;margin-top:3px}
+.mini-timerbar .n small{font-size:.85em;font-weight:700;letter-spacing:.1em}
+.mini-timerbig{font-family:Montserrat;font-weight:900;font-size:3.2em;line-height:1}
+.mini-timerbig small{display:block;font-family:Montserrat;font-size:.85em;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-top:2px}
+.mini-timermin{font-size:1.05em;font-weight:800;padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);display:inline-block}
 .d-el .mini-tf span.pill{border-radius:999px;padding:12px 20px}
 .d-el .mini-tf span.sharp{border-radius:3px}
 .d-el .mini-tf span.soft{box-shadow:inset 0 -4px 0 rgba(0,0,0,.25),0 6px 14px rgba(0,0,0,.3)}
@@ -621,31 +622,28 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
         <h3>🎨 Screen designer</h3>
         <p id="publishStatus" style="font-weight:700;font-size:13px;margin:0 0 10px"></p>
         <div class="design-tabs" id="designTabs">
-          <button data-dt="hostIdle" class="on">🖥 Host — Idle (lobby)</button>
-          <button data-dt="hostGame">🎮 Host — Game screens</button>
-          <button data-dt="player1">Team 1 screen</button>
-          <button data-dt="player2">Team 2 screen</button>
-          <button data-dt="join">📱 Join screen</button>
+          <button data-dt="hostIdle" class="on">🖥 Host — Idle</button>
+          <button data-dt="hostGame">🎮 Host — Game</button>
+          <button data-dt="player1">Team 1</button>
+          <button data-dt="player2">Team 2</button>
+          <button data-dt="join">📱 Join</button>
           <button data-dt="leaderboard">🏆 Leaderboard TV</button>
         </div>
         <div class="designer-layout">
           <div class="canvas-col">
             <div class="canvas-shell"><div class="canvas" id="designCanvas"></div></div>
-            <p class="canvas-hint">Tap an element to select it — a gizmo box appears around it, and the gizmo is the only way to transform: drag the element to move it, drag a corner handle to scale width and height together, drag a side handle to change width or height only (text re-wraps inside the new width — it never stretches), and drag the round handle on top to rotate. Hold Shift while rotating to snap to 15°. Tap empty canvas to deselect.</p>
+            <p class="canvas-hint">Drag an object to move it. Drag a corner to scale the box, a side to change width or height, the top handle to rotate. Click empty space to deselect.</p>
           </div>
           <aside class="props-panel no-sel" id="propsPanel" aria-label="Layers and properties">
             <div class="props-sec">
               <h4>Layers</h4>
               <div id="elList" class="el-list"></div>
             </div>
-            <div class="props-sec props-hint-sec">
-              <p class="inspector-empty">👆 Select an object on the canvas or in Layers to see its properties.</p>
-            </div>
             <div class="props-sec props-only-sel">
               <h4>Properties</h4>
               <div id="elInspector"></div>
             </div>
-            <div class="props-sec props-only-sel">
+            <div class="props-sec props-only-idle">
               <h4>Background &amp; colours</h4>
         <div class="row3">
           <div class="field"><label>Type</label><select id="bgMode"><option value="gradient">Gradient</option><option value="color">Solid colour</option><option value="image">Image</option></select></div>
@@ -663,22 +661,22 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
         </div>
         <div class="field"><label>Presets</label><div class="preset-row" id="presetRow"></div></div>
             </div>
-            <div class="props-sec props-only-sel">
+            <div class="props-sec props-only-idle">
               <h4>Screen scale &amp; layout</h4>
         <div class="row2">
-          <div class="field"><label>Overall screen scale — <span id="globalScaleVal"></span></label><input type="range" id="globalScale" min="25" max="300" step="5"><div class="scale-presets" id="globalScalePresets"><button type="button" data-gs="25">25%</button><button type="button" data-gs="50">50%</button><button type="button" data-gs="75">75%</button><button type="button" data-gs="100">100%</button><button type="button" data-gs="150">150%</button><button type="button" data-gs="200">200%</button><button type="button" data-gs="250">250%</button><button type="button" data-gs="300">300%</button></div></div>
+          <div class="field"><label>Screen scale — <span id="globalScaleVal"></span></label><input type="range" id="globalScale" min="25" max="300" step="5"><div class="scale-presets" id="globalScalePresets"><button type="button" data-gs="25">25%</button><button type="button" data-gs="50">50%</button><button type="button" data-gs="75">75%</button><button type="button" data-gs="100">100%</button><button type="button" data-gs="150">150%</button><button type="button" data-gs="200">200%</button><button type="button" data-gs="250">250%</button><button type="button" data-gs="300">300%</button></div></div>
           <div class="field"><label>Layout</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn small" id="resetLayoutBtn">↺ Reset this screen</button><button class="btn small" id="resetAllDesignBtn">Reset all</button></div></div>
         </div>
             </div>
-            <div class="props-sec props-only-sel">
+            <div class="props-sec props-only-idle">
               <h4>Timer &amp; button styles</h4>
-        <div class="field"><label>Timer style (on Host screen)</label>
+        <div class="field"><label>Timer style</label>
           <div class="seg" id="timerStyleSeg"><button data-tstyle="ring">◉ Ring</button><button data-tstyle="bar">▬ Bar</button><button data-tstyle="big">Big numbers</button><button data-tstyle="minimal">Minimal pill</button></div>
         </div>
-        <div class="field"><label>MYTH / FACT button style</label>
+        <div class="field"><label>MYTH / FACT buttons</label>
           <div class="seg" id="btnStyleSeg"><button data-bstyle="classic">Classic blocks</button><button data-bstyle="pill">Pill</button><button data-bstyle="soft">Soft 3D</button><button data-bstyle="outline">Outline</button><button data-bstyle="sharp">Sharp</button></div>
         </div>
-        <div class="field"><label>Button size (scale) — <span id="btnScaleVal"></span></label><input type="range" id="btnScale" min="25" max="300" step="5"><div class="scale-presets" id="btnScalePresets"><button type="button" data-bs="25">25%</button><button type="button" data-bs="50">50%</button><button type="button" data-bs="75">75%</button><button type="button" data-bs="100">100%</button><button type="button" data-bs="150">150%</button><button type="button" data-bs="200">200%</button><button type="button" data-bs="250">250%</button><button type="button" data-bs="300">300%</button></div></div>
+        <div class="field"><label>Button size — <span id="btnScaleVal"></span></label><input type="range" id="btnScale" min="25" max="300" step="5"><div class="scale-presets" id="btnScalePresets"><button type="button" data-bs="25">25%</button><button type="button" data-bs="50">50%</button><button type="button" data-bs="75">75%</button><button type="button" data-bs="100">100%</button><button type="button" data-bs="150">150%</button><button type="button" data-bs="200">200%</button><button type="button" data-bs="250">250%</button><button type="button" data-bs="300">300%</button></div></div>
         <div class="row2">
           <div class="field"><label>FACT button colour</label><input type="color" id="trueCol"></div>
           <div class="field"><label>MYTH button colour</label><input type="color" id="falseCol"></div>
@@ -884,7 +882,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v68";
+var BUILD_VERSION="Build v69";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1029,10 +1027,11 @@ var PLAYER_ELS={logo:{label:"Logo image",x:50,y:6,s:70,show:false},headline:{lab
 /* v67: every element carries rotation (r, degrees), a text-size
    multiplier (fs, %) and an optional text colour (c, "" = inherit the
    screen's text colour). Older saved designs have none of these —
-   ensureDesign backfills them (r 0, fs 100, c ""). Scaling is a single
-   proportional factor everywhere (transform scale + the gizmo's
-   distance-based scale handle), so width and height always change
-   together and nothing is ever stretched. */
+   ensureDesign backfills them (r 0, fs 100, c ""). v69: the gizmo scales
+   the element's BOX only (w/h, % of the screen) — the text reflows
+   inside it and the font size (fs) never changes from a gizmo drag;
+   fs changes only from the inspector's Text size control. (e.s is the
+   older whole-element scale, still honoured for designs saved with it.) */
 function withElDefaults(els){Object.keys(els).forEach(function(k){var e=els[k];if(e.r===undefined)e.r=0;if(e.fs===undefined)e.fs=100;if(e.c===undefined)e.c="";});return els;}
 withElDefaults(HOST_ELS); withElDefaults(PLAYER_ELS);
 /* v68: EVERY screen has a design — the Join screen and the Leaderboard
@@ -3967,12 +3966,29 @@ function renderAdmin(){
 }
 
 /* ================= DESIGNER ================= */
+/* v69: the gizmo markup lives in ONE helper — miniElHTML uses it when the
+   canvas is rebuilt, and selectEl() inserts it into the live DOM node the
+   moment an element is clicked, so the handles always appear on selection
+   (v68 only baked them in at render time, so a plain click — which never
+   re-rendered the canvas — showed just the outline and no handles). */
+function gizmoHTML(e){
+  return '<div class="gz-deg">'+Math.round(e.r||0)+'°</div><div class="gz-line"></div>'
+  +'<div class="gz gz-rot" data-gz="rotate" title="Rotate"></div>'
+  +'<div class="gz gz-scl gz-tl" data-gz="scale" title="Scale"></div>'
+  +'<div class="gz gz-scl gz-tr" data-gz="scale" title="Scale"></div>'
+  +'<div class="gz gz-scl gz-bl" data-gz="scale" title="Scale"></div>'
+  +'<div class="gz gz-scl gz-br" data-gz="scale" title="Scale"></div>'
+  +'<div class="gz gz-edge gz-l" data-gz="scaleX" title="Width"></div>'
+  +'<div class="gz gz-edge gz-r" data-gz="scaleX" title="Width"></div>'
+  +'<div class="gz gz-edge gz-t" data-gz="scaleY" title="Height"></div>'
+  +'<div class="gz gz-edge gz-b" data-gz="scaleY" title="Height"></div>';
+}
 function miniElHTML(screen,key,e){
   var sample="", d=design[screen];
   var isHost=screen==="host"||screen==="hostIdle"||screen==="hostGame";
   if(key==="logo")sample=d.logoUrl?'<img class="mini-logo" src="'+esc(d.logoUrl)+'" alt="Logo preview">':'<span class="mini-badge">🖼 LOGO — select this layer to add one</span>';
-  else if(key==="headline")sample='<div class="mini-headline" style="'+(e.c?('color:'+e.c+';'):'')+'font-size:'+((e.fs||100)/100)+'em">'+esc(d.headline||(screen==="leaderboard"?"Fastest Players — All Time":"Headline text"))+'</div>';
-  else if(key==="subtext")sample='<div class="mini-subtext" style="'+(e.c?('color:'+e.c+';'):'')+'font-size:'+((e.fs||100)/100)+'em">'+esc(d.subtext||"Sub-text / tagline")+'</div>';
+  else if(key==="headline")sample='<div class="mini-headline">'+esc(d.headline||(screen==="leaderboard"?"Fastest Players — All Time":"Headline text"))+'</div>';
+  else if(key==="subtext")sample='<div class="mini-subtext">'+esc(d.subtext||"Sub-text / tagline")+'</div>';
   else if(isHost){
     if(key==="badge")sample='<span class="mini-badge">● LIVE · Q1</span>';
     else if(key==="timer"){
@@ -3985,21 +4001,27 @@ function miniElHTML(screen,key,e){
     else if(key==="terms"){var tp=(d.termsPlay||DEFAULT_TERMS_PLAY).split("\n")[0];var tr=(d.termsRules||DEFAULT_TERMS_RULES).split("\n")[0];sample='<div class="mini-terms" style="font-size:'+(((d.termsSize||100)/100)*10.5)+'px;'+(d.termsColor?('color:'+d.termsColor+';'):'')+'"><b>GAME PLAY</b> — '+esc(tp)+'…<br><b>RULES</b> — '+esc(tr)+'…</div>';}
     else sample='<div class="mini-score"><small>'+esc(state.players[key==="score1"?0:1].name)+'</small><b>'+state.players[key==="score1"?0:1].score+'</b></div>';
   } else if(screen==="join"){
-    sample='<div class="mini-score"><small>JOIN FORM</small><b style="font-size:15px">📱 Join the game</b></div>';
+    sample='<div class="mini-score"><small>JOIN FORM</small><b style="font-size:1.5em">📱 Join the game</b></div>';
   } else if(screen==="leaderboard"){
     if(key==="status")sample='<span class="mini-badge">All-time · ranked by fastest average correct-answer time</span>';
     else sample='<div class="mini-podium"><span class="mp">🥈 2nd</span><span class="mp mp1">🥇 1st</span><span class="mp">🥉 3rd</span></div>';
   } else {
     var idx=screen==="player1"?0:1;
-    if(key==="header")sample='<div class="mini-score"><small>'+esc(state.players[idx].name)+' · Player '+(idx+1)+'</small><b>'+state.players[idx].score+' pts</b></div>';
+    if(key==="header")sample='<div class="mini-score"><small>'+esc(state.players[idx].name)+' · Team '+(idx+1)+'</small><b>'+state.players[idx].score+' pts</b></div>';
     else if(key==="buttons"){var bc=state.buttonStyle;var bgT=bc==="outline"?"":' style="background:'+state.trueColor+'"';var bgF=bc==="outline"?"":' style="background:'+state.falseColor+'"';sample='<div style="transform:scale('+(state.buttonScale/100)+')"><div class="mini-tf"><span class="'+bc+' t"'+bgT+'>✓ '+esc(state.trueLabel)+'</span><span class="'+bc+' f"'+bgF+'>✕ '+esc(state.falseLabel)+'</span></div></div>';}
     else sample='<span class="mini-badge">Status message</span>';
   }
   var gs=((d.globalScale||100)/100)*(e.s/100);
-  var gizmo=selectedEl===key?'<div class="gz-deg">'+Math.round(e.r||0)+'°</div><div class="gz-line"></div><div class="gz gz-rot" data-gz="rotate" title="Drag to rotate"></div><div class="gz gz-scl gz-tl" data-gz="scale" title="Drag to scale — both axes together"></div><div class="gz gz-scl gz-tr" data-gz="scale" title="Drag to scale — both axes together"></div><div class="gz gz-scl gz-bl" data-gz="scale" title="Drag to scale — both axes together"></div><div class="gz gz-scl gz-br" data-gz="scale" title="Drag to scale — both axes together"></div><div class="gz gz-edge gz-l" data-gz="scaleX" title="Drag to change width only"></div><div class="gz gz-edge gz-r" data-gz="scaleX" title="Drag to change width only"></div><div class="gz gz-edge gz-t" data-gz="scaleY" title="Drag to change height only"></div><div class="gz gz-edge gz-b" data-gz="scaleY" title="Drag to change height only"></div>':"";
+  var gizmo=selectedEl===key?gizmoHTML(e):"";
   var boxCss="";
   if(e.w)boxCss+="width:"+e.w+"%;white-space:normal;";
   if(e.h)boxCss+="height:"+e.h+"%;display:flex;flex-direction:column;align-items:center;justify-content:center;";
+  /* v69: Text size (e.fs) is the element's font size — the mini previews
+     are sized in em from the 10px base set here, so the inspector's Text
+     size control grows/shrinks the text of EVERY element on the canvas,
+     immediately. The gizmo never touches this: it changes the box only. */
+  boxCss+="font-size:"+(10*((e.fs||100)/100))+"px;";
+  if(e.c)boxCss+="color:"+e.c+";";
   return '<div class="d-el '+(selectedEl===key?"sel":"")+'" data-el="'+key+'" data-s="'+e.s+'" style="left:'+e.x+'%;top:'+e.y+'%;'+boxCss+'transform:translate(-50%,-50%) scale('+gs+') rotate('+(e.r||0)+'deg)">'+sample+'<div style="font-size:9px;font-weight:800;letter-spacing:.08em;margin-top:4px;color:#FFB020;text-transform:uppercase">'+esc(e.label)+'</div>'+gizmo+'</div>';
 }
 function paintCanvasEl(el,e){
@@ -4021,7 +4043,16 @@ var EYE_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 function selectEl(key){
   selectedEl=key;
   var cv=$("designCanvas");
-  if(cv)cv.querySelectorAll(".d-el").forEach(function(x){x.classList.toggle("sel",x.getAttribute("data-el")===selectedEl);});
+  if(cv)cv.querySelectorAll(".d-el").forEach(function(x){
+    var k=x.getAttribute("data-el"), on=k===selectedEl;
+    x.classList.toggle("sel",on);
+    /* v69: put the gizmo on the selected element and take it off the
+       rest — in place, on the live nodes, so a drag already starting on
+       this node (attachDrag's pointerdown runs first) keeps working. */
+    var old=x.querySelectorAll(".gz,.gz-line,.gz-deg");
+    for(var i=0;i<old.length;i++){if(old[i].parentNode)old[i].parentNode.removeChild(old[i]);}
+    if(on){var e=design[designTab]&&design[designTab].els?design[designTab].els[k]:null; if(e)x.insertAdjacentHTML("beforeend",gizmoHTML(e));}
+  });
   renderElList(); renderInspector();
 }
 function renderElList(){
@@ -4030,7 +4061,7 @@ function renderElList(){
   box.innerHTML=Object.keys(d.els).map(function(k){
     var e=d.els[k];
     return '<div class="el-row '+(selectedEl===k?"sel":"")+(e.show?"":" is-hidden")+'" data-layer="'+k+'">'
-      +'<button type="button" class="el-select" data-select-layer="'+k+'"><span class="el-name">'+esc(e.label)+'</span><span class="el-state">'+(e.show?"Visible":"Hidden — not on canvas")+'</span></button>'
+      +'<button type="button" class="el-select" data-select-layer="'+k+'"><span class="el-name">'+esc(e.label)+'</span><span class="el-state">'+(e.show?"Visible":"Hidden")+'</span></button>'
       +'<button type="button" class="eye-toggle '+(e.show?"":"off")+'" data-eye="'+k+'" role="switch" aria-checked="'+(e.show?"true":"false")+'" aria-label="'+(e.show?"Hide ":"Show ")+esc(e.label)+'" title="'+(e.show?"Hide layer":"Show layer")+'">'+(e.show?EYE_ON:EYE_OFF)+'</button></div>';
   }).join("");
   box.querySelectorAll("[data-select-layer]").forEach(function(b){b.addEventListener("click",function(){selectEl(b.getAttribute("data-select-layer"));});});
@@ -4065,12 +4096,12 @@ function renderInspector(){
      Nothing selected = clean designer: canvas + Layers + a short hint. */
   var pp=$("propsPanel");
   if(pp){var hasSel=!!(selectedEl&&d&&d.els&&d.els[selectedEl]);pp.classList.toggle("no-sel",!hasSel);}
-  if(!selectedEl||!d.els[selectedEl]){box.innerHTML='<p class="inspector-empty">Select an object to see its properties.</p>';return;}
+  if(!selectedEl||!d.els[selectedEl]){box.innerHTML='<p class="inspector-empty">Select an object.</p>';return;}
   /* Never rebuild the inspector under the user's fingers while they are
-     typing in the terms text boxes — the soft re-render retries once
-     they pause/leave the field. */
+     typing in the terms text boxes or dragging the Text size / colour
+     controls — the soft re-render retries once they pause/leave. */
   var ae=document.activeElement;
-  if(ae&&(ae.id==="elTermsPlay"||ae.id==="elTermsRules")){
+  if(ae&&(ae.id==="elTermsPlay"||ae.id==="elTermsRules"||ae.id==="elFs"||ae.id==="elC")){
     clearTimeout(window.__termsInspRetry); window.__termsInspRetry=setTimeout(function(){try{renderInspector();}catch(err){}},700); return;
   }
   var e=d.els[selectedEl];
@@ -4087,12 +4118,11 @@ function renderInspector(){
    +'<button type="button" class="eye-toggle '+(e.show?"":"off")+'" id="elVisToggle" role="switch" aria-checked="'+(e.show?"true":"false")+'" aria-label="Toggle layer visibility" title="'+(e.show?"Hide layer":"Show layer")+'">'+(e.show?EYE_ON:EYE_OFF)+'</button>'
    +'<span style="font-size:12px;font-weight:800;color:var(--muted)">'+(e.show?"Visible":"Hidden")+'</span></div>'
    +(e.show?"":'<p style="font-size:12.5px;color:var(--muted);line-height:1.5;margin:0 0 10px">Hidden layer.</p>')
-   +'<p style="font-size:12.5px;color:var(--muted);line-height:1.55;margin:0 0 12px">Move, scale and rotate happen on the canvas only — drag the element, its side handles (width or height only), its corner handles (both together), or the round handle on top.</p>'
-   +(selectedEl==="logo"?'<div class="field"><label>Logo image — this layer</label><input id="elLogoUrl" placeholder="https://…" value="'+esc(d.logoUrl&&d.logoUrl.indexOf("data:")===0?"(uploaded logo)":(d.logoUrl||""))+'"><div style="margin-top:8px"><input type="file" id="elLogoFile" accept="image/*" aria-label="Upload logo"></div></div>':"")
-   +(selectedEl==="headline"?'<div class="field"><label>Headline text — this layer</label><input id="elHeadlineText" maxlength="60" placeholder="e.g. Grand Quiz Night" value="'+esc(d.headline||"")+'"></div>':"")
-   +(selectedEl==="subtext"?'<div class="field"><label>Sub-text — this layer</label><input id="elSubtextText" maxlength="90" placeholder="e.g. Myth or Fact — fastest finger takes the points!" value="'+esc(d.subtext||"")+'"></div>':"")
-   +(isTerms?'<div class="field"><label>GAME PLAY — one line per bullet</label><textarea id="elTermsPlay" rows="7">'+esc(d.termsPlay||DEFAULT_TERMS_PLAY)+'</textarea></div>'
-   +'<div class="field"><label>RULES — one line per bullet</label><textarea id="elTermsRules" rows="4">'+esc(d.termsRules||DEFAULT_TERMS_RULES)+'</textarea><p style="font-size:12px;color:var(--muted);margin:6px 0 0">Shown on the Host screen while the teams are getting ready. The box on screen grows or shrinks to fit the text and the text size by itself — it is never stretched.</p></div>':"")
+   +(selectedEl==="logo"?'<div class="field"><label>Logo image</label><input id="elLogoUrl" placeholder="https://…" value="'+esc(d.logoUrl&&d.logoUrl.indexOf("data:")===0?"(uploaded logo)":(d.logoUrl||""))+'"><div style="margin-top:8px"><input type="file" id="elLogoFile" accept="image/*" aria-label="Upload logo"></div></div>':"")
+   +(selectedEl==="headline"?'<div class="field"><label>Headline text</label><input id="elHeadlineText" maxlength="60" placeholder="e.g. Grand Quiz Night" value="'+esc(d.headline||"")+'"></div>':"")
+   +(selectedEl==="subtext"?'<div class="field"><label>Sub-text</label><input id="elSubtextText" maxlength="90" placeholder="e.g. Myth or Fact — fastest finger takes the points!" value="'+esc(d.subtext||"")+'"></div>':"")
+   +(isTerms?'<div class="field"><label>Game play — one line each</label><textarea id="elTermsPlay" rows="7">'+esc(d.termsPlay||DEFAULT_TERMS_PLAY)+'</textarea></div>'
+   +'<div class="field"><label>Rules — one line each</label><textarea id="elTermsRules" rows="4">'+esc(d.termsRules||DEFAULT_TERMS_RULES)+'</textarea><p style="font-size:12px;color:var(--muted);margin:6px 0 0">Shows on the Host screen before the game starts.</p></div>':"")
    +'<div class="field"><label>Text size — <span id="elFsVal">'+fsVal+'%</span></label><input type="range" id="elFs" min="40" max="250" step="5" value="'+fsVal+'"><div class="scale-presets" id="elFsPresets"><button type="button" data-efs="50">50%</button><button type="button" data-efs="75">75%</button><button type="button" data-efs="100">100%</button><button type="button" data-efs="150">150%</button><button type="button" data-efs="200">200%</button><button type="button" data-efs="250">250%</button></div></div>'
    +'<div class="field"><label>Text colour</label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="elC" value="'+(cVal||d.text||"#FFFFFF")+'" style="flex:1"><button type="button" class="btn small" id="elCClear">Use screen colour</button></div><p style="font-size:12px;color:var(--muted);margin:6px 0 0">'+(cVal?("Custom colour "+esc(cVal)):"Using the screen's text colour")+'</p></div>';
   /* v68: the Headline, Sub-text, Terms and Logo are normal layers — their
@@ -4106,11 +4136,21 @@ function renderInspector(){
   var tr=$("elTermsRules"); if(tr)tr.addEventListener("input",function(ev){d.termsRules=ev.target.value;e.show=true;designChangedSoft();});
   function getFs(){return isTerms?(d.termsSize||100):(e.fs||100);}
   function setFs(v){if(isTerms)d.termsSize=v;else e.fs=v;}
-  $("elFs").addEventListener("input",function(ev){setFs(+ev.target.value);var lv=$("elFsVal");if(lv)lv.textContent=getFs()+"%";markFsPresets();designChangedSoft();});
+  /* v69: paint the size/colour on the canvas node in place, the moment
+     the control moves — the full re-render follows on the debounce, so
+     the change is visible immediately and never waits for a rebuild. */
+  function canvasNode(){var cv=$("designCanvas");return cv?cv.querySelector('.d-el[data-el="'+selectedEl+'"]'):null;}
+  function paintFsPreview(){var node=canvasNode(); if(!node)return;
+    if(isTerms){var mt=node.querySelector(".mini-terms"); if(mt)mt.style.fontSize=(((d.termsSize||100)/100)*10.5)+"px";}
+    else node.style.fontSize=(10*((e.fs||100)/100))+"px";}
+  function paintColorPreview(v){var node=canvasNode(); if(!node)return;
+    if(isTerms){var mt=node.querySelector(".mini-terms"); if(mt)mt.style.color=v;}
+    else node.style.color=v;}
+  $("elFs").addEventListener("input",function(ev){setFs(+ev.target.value);var lv=$("elFsVal");if(lv)lv.textContent=getFs()+"%";markFsPresets();paintFsPreview();designChangedSoft();});
   function markFsPresets(){document.querySelectorAll("#elFsPresets [data-efs]").forEach(function(b){b.classList.toggle("on",+b.getAttribute("data-efs")===getFs());});}
-  document.querySelectorAll("#elFsPresets [data-efs]").forEach(function(b){b.addEventListener("click",function(){setFs(+b.getAttribute("data-efs"));var s=$("elFs");if(s)s.value=getFs();var lv=$("elFsVal");if(lv)lv.textContent=getFs()+"%";markFsPresets();designChangedSoft();});});
+  document.querySelectorAll("#elFsPresets [data-efs]").forEach(function(b){b.addEventListener("click",function(){setFs(+b.getAttribute("data-efs"));var s=$("elFs");if(s)s.value=getFs();var lv=$("elFsVal");if(lv)lv.textContent=getFs()+"%";markFsPresets();paintFsPreview();designChangedSoft();});});
   markFsPresets();
-  $("elC").addEventListener("input",function(ev){if(isTerms)d.termsColor=ev.target.value;else e.c=ev.target.value;designChangedSoft();});
+  $("elC").addEventListener("input",function(ev){if(isTerms)d.termsColor=ev.target.value;else e.c=ev.target.value;paintColorPreview(ev.target.value);designChangedSoft();});
   $("elCClear").addEventListener("click",function(){if(isTerms)d.termsColor="";else e.c="";designChanged();toast(e.label+" uses the screen's text colour");});
   $("elVisToggle").addEventListener("click",function(){e.show=!e.show;designChanged();});
 }
@@ -4125,17 +4165,17 @@ function attachDrag(el,cv){
     ev.preventDefault();
     var rect=cv.getBoundingClientRect();
     var cx=rect.left+(e.x/100)*rect.width, cy=rect.top+(e.y/100)*rect.height;
-    /* v68 2D gizmo — direct manipulation only, no modes, no buttons:
+    /* 2D gizmo — direct manipulation only, no modes, no buttons:
        drag the body to move, the round top handle rotates, the corner
-       handles scale BOTH axes together (and the text size with them),
-       and the edge handles scale ONE axis only — left/right change the
-       box width (e.w, % of canvas width), top/bottom change the box
-       height (e.h, % of canvas height). Per-axis scaling changes the
-       real layout box, never a non-uniform transform, so text reflows
-       and re-wraps inside the new width instead of stretching glyphs,
-       and the font size stays put. Axis drags project the pointer onto
-       the element's own rotated axes, so they stay correct when the
-       element is rotated. */
+       handles scale the BOX on both axes together, and the edge handles
+       scale ONE axis only — left/right change the box width (e.w, % of
+       canvas width), top/bottom change the box height (e.h, % of canvas
+       height). v69: scaling writes ONLY the box (e.w / e.h) — never e.s
+       and never the font size. The text moves with the box and reflows
+       inside it; the font size changes only from the inspector's Text
+       size control. Axis drags project the pointer onto the element's
+       own rotated axes, so they stay correct when the element is
+       rotated. */
     var gzEl=ev.target&&ev.target.closest?ev.target.closest("[data-gz]"):null;
     var mode=gzEl?gzEl.getAttribute("data-gz"):"move";
     var startDist=Math.max(1,Math.hypot(ev.clientX-cx,ev.clientY-cy));
@@ -4143,10 +4183,16 @@ function attachDrag(el,cv){
     var ss=e.s, sr=e.r||0;
     var gsF=((design[designTab].globalScale||100)/100)*(ss/100);
     var rad=sr*Math.PI/180, cosR=Math.cos(rad), sinR=Math.sin(rad);
+    /* Corner scaling starts from the box as it is now: the saved w/h if
+       set, otherwise the element's current rendered size as % of canvas. */
+    var startW=e.w?e.w:(el.offsetWidth/Math.max(1,rect.width))*100;
+    var startH=e.h?e.h:(el.offsetHeight/Math.max(1,rect.height))*100;
     function move(me){
       if(mode==="scale"){
         var dist=Math.max(1,Math.hypot(me.clientX-cx,me.clientY-cy));
-        e.s=Math.max(10,Math.min(400,Math.round(ss*(dist/startDist)/5)*5));
+        var ratio=dist/startDist;
+        e.w=Math.max(4,Math.min(100,Math.round(startW*ratio)));
+        e.h=Math.max(4,Math.min(100,Math.round(startH*ratio)));
       } else if(mode==="scaleX"){
         var dxp=me.clientX-cx, dyp=me.clientY-cy;
         var lx=dxp*cosR+dyp*sinR; /* pointer offset along the element's own X axis, displayed px */
