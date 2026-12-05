@@ -930,7 +930,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v92";
+var BUILD_VERSION="Build v93";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -2184,18 +2184,57 @@ function failJoin(msg){
    or a timer tick that changes nothing writes nothing. */
 var CLAIM_STALE_MS=10*60*1000; /* a host claim in the room row older than this no longer blocks a new host; Take over bypasses it at any time */
 /* v85: THE WINNER'S NAME — resolved from the players list this screen
-   holds: the higher scorer's SET name (the name that team typed with
+   holds: the winning team's SET name (the name that team typed with
    Set name), falling back to that team's default “Team N” label only
    when no name was ever set. The host computes this the moment the
    game finishes, stores it in state.winnerName and publishes it as a
    host-owned field (hostOwnedState), so the Host screen, both iPads
    and Admin all announce the SAME winner by the SAME name — the name
    the winning team set — never a “Team 1” / “Team 2” placeholder a
-   stale players copy on one screen might still hold. */
-function winnerNameFromPlayers(){
+   stale players copy on one screen might still hold.
+   v93: WHO the winner is comes from decideWinner() below — highest
+   score, with the session average-speed tie-break on a tied score —
+   so the name published here is already the tie-break winner's. */
+/* v93: a team's AVERAGE CORRECT-ANSWER TIME across this round's whole
+   session — the same metric the all-time fastest leaderboard ranks by
+   (v61): the mean of the answer times (en.time) over this session's
+   CORRECT answers in the answer log. Returns null when the team has
+   no timed correct answer this session — an undefined average. */
+function avgCorrectTime(i){
+  var sum=0, n=0;
+  for(var k=0;k<state.answerLog.length;k++){
+    var en=state.answerLog[k];
+    if(!en||en.player!==i||!en.isCorrect)continue;
+    var t=en.time;
+    if(typeof t!=="number"||!isFinite(t)||t<0)continue;
+    sum+=t; n++;
+  }
+  return n?sum/n:null;
+}
+/* v93: WHO WON — the higher score wins, as always. If both teams
+   finish on the SAME score, the tie-break is the average speed across
+   the whole session: the team with the faster average correct-answer
+   time (avgCorrectTime) wins. A team with no correct answers has no
+   average and loses the tie-break (treated as slowest); if NEITHER
+   team has a correct answer it stays a tie, exactly as before.
+   Returns the winning player's index, or -1 for a tie. On follower
+   screens the local answer log is empty, so a tied score reads as a
+   tie here — those screens take the host's published winnerName
+   instead (displayWinnerName checks it first). */
+function decideWinner(){
   var a=state.players[0], b=state.players[1];
-  if(a.score===b.score)return null; /* a tie has no winner name */
-  return (a.score>b.score?a.name:b.name)||null;
+  if(a.score!==b.score)return a.score>b.score?0:1;
+  var av0=avgCorrectTime(0), av1=avgCorrectTime(1);
+  if(av0===null&&av1===null)return -1; /* no correct answers on either side — still a tie */
+  if(av0===null)return 1; /* team 1 has no average — team 2 wins the tie-break */
+  if(av1===null)return 0;
+  if(av0===av1)return -1;
+  return av0<av1?0:1; /* faster average correct-answer time wins */
+}
+function winnerNameFromPlayers(){
+  var wi=decideWinner();
+  if(wi===-1)return null; /* a genuine tie has no winner name */
+  return state.players[wi].name||null;
 }
 function displayWinnerName(){
   if(typeof state.winnerName==="string"&&state.winnerName)return state.winnerName;
@@ -3653,8 +3692,15 @@ function hostStageHTML(){
     centre='<div class="lobby-panel"><h2>'+esc(state.players[0].name)+' vs '+esc(state.players[1].name)+'</h2><p>Round '+state.round+' of 3 · '+roundTotal+' statements · '+state.points+' pts — fastest correct only</p>'+liveBit+'</div>'; /* v82: the lobby names the round */
   } else if(state.phase==="finished"){
     var a=state.players[0],b=state.players[1];
-    var title=a.score===b.score?"It's a tie!":(displayWinnerName()+" wins!"); /* v85: the winner is announced by the name that team SET (state.winnerName, published by the host at the finish) — “Team 1” / “Team 2” appears only when that team never set a name */
-    centre='<div class="winner-box"><div class="trophy">'+(a.score===b.score?"🤝":"🏆")+'</div><h2>'+esc(title)+'</h2><p>'+esc(a.name)+': <b>'+a.score+' pts</b> ('+a.correct+' correct) &nbsp;·&nbsp; '+esc(b.name)+': <b>'+b.score+' pts</b> ('+b.correct+' correct)<br>Out of '+roundTotal+' statements.</p></div>';
+    var wn=displayWinnerName(); /* v93: the decided winner's name — on a tied score this is the average-speed tie-break winner (the host's published winnerName, or this screen's own decideWinner) — so level scores with a winner decided no longer read as “It's a tie!” */
+    var title=wn?(wn+" wins!"):"It's a tie!"; /* v85: the winner is announced by the name that team SET (state.winnerName, published by the host at the finish) — “Team 1” / “Team 2” appears only when that team never set a name */
+    var tieNote="";
+    if(wn&&a.score===b.score){ /* v93: level scores, winner decided on speed — say so, with the two averages, wherever this screen holds the session's answer log (the host); follower screens show the winner's name from the published winnerName */
+      var wi=decideWinner();
+      if(wi!==-1){var avW=avgCorrectTime(wi), avL=avgCorrectTime(1-wi);
+        if(avW!==null)tieNote='<br>Tied on points — '+esc(wn)+' wins on average answer speed: '+fmtSecs(avW)+' per correct answer'+(avL!==null?(' vs '+fmtSecs(avL)+'.'):' — the other team had no correct answers.');}
+    }
+    centre='<div class="winner-box"><div class="trophy">'+(wn?"🏆":"🤝")+'</div><h2>'+esc(title)+'</h2><p>'+esc(a.name)+': <b>'+a.score+' pts</b> ('+a.correct+' correct) &nbsp;·&nbsp; '+esc(b.name)+': <b>'+b.score+' pts</b> ('+b.correct+' correct)<br>Out of '+roundTotal+' statements.'+tieNote+'</p></div>';
   } else if(q){
     var autoNote=(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused)?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.idx<roundTotal-1?"Next statement coming up…":(state.round<3?("Round "+(state.round+1)+" coming up — new players, get ready…"):"Winner coming up…"))+'</div>' /* v82: a round's last reveal leads into the next round, not the winner — the winner only follows Round 3 */:(state.phase==="reveal"&&state.paused?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">⏸ Paused</div>':"");
     var whyBit=(showingReveal()&&qWhy(q))?'<div class="answer-why" style="font-size:'+whyEm(d.els.question,1)+'"><b>Why:</b> '+esc(qWhy(q))+'</div>':""; /* v62: the statement's explanation, only when it has one · v87: sized by the Question element's own Why text size (whyFs, default 140% — bigger than before) */
@@ -3883,7 +3929,8 @@ function playerStageHTML(i){
     var lobbySub=isLiveMine?(stateFresh()?"Waiting for Start…":"Waiting for the room to confirm your seat — you are not shown as in until it does."):((live.mode==="player"&&!live.assigned&&!isLiveMine)?"Waiting for the host to confirm your seat — you are not in yet.":"Waiting for Start…");
     body='<div class="p-wait"><b style="font-size:1.125em">'+lobbyHead+'</b><br>'+lobbySub+joinBit+'</div>';
   } else if(state.phase==="finished"){
-    var win=state.players[0].score===state.players[1].score?"It's a tie! 🤝":(p.score>other.score?"🏆 You win!":esc(displayWinnerName()||other.name)+" wins — good game!"); /* v85: the other team's win is announced by their SET name, as published by the host */
+    var wn=displayWinnerName(); /* v93: the decided winner by their SET name, as published by the host — on a tied score this is the average-speed tie-break winner, so a level finish is only “a tie” here when the host decided no winner */
+    var win=!wn?"It's a tie! 🤝":(wn===p.name?"🏆 You win!":esc(wn)+" wins — good game!"); /* v85: the other team's win is announced by their SET name, as published by the host */
     body='<div class="p-wait"><b style="font-size:1.19em">Game over — '+win+'</b><br>You scored <b>'+p.score+' points</b>.</div>'; /* v88: points only on the player screens — the game-over line no longer adds a count of right answers after the points */
   } else if(state.phase==="playing"&&!rev){
     qHTML=q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':""; /* v83: the statement ALONE in its own layer — the "Round · Statement N of M — Myth or Fact?" progress line that used to sit above it on the player screens is gone entirely (the Host screen and Admin still show the progress; the players just read the statement) */ /* v76: the countdown that used to sit as a fixed pill above the question now lives in the designed Timer layer above — one timer on the player screen, placed and sized in the designer */
@@ -5427,7 +5474,7 @@ var sessSource="checking"; /* checking | firebase | setup | local | error */
 var sessList=[], sessOpenId=null, sessBusy=false;
 var curSess=null; /* {id, startedAt} — the game running on THIS tab */
 var sessSaveTimer=null;
-function sessWinnerName(status){if(status!=="finished"&&state.phase!=="finished")return null;var a=state.players[0],b=state.players[1];if(a.score===b.score)return "Tie";return displayWinnerName()||(a.score>b.score?a.name:b.name);} /* v85: Admin's session record names the winner by their SET name too · v86: a record closed AS finished (status) names its winner even mid-flow — a round closed at the round change is a finished game in its own right */
+function sessWinnerName(status){if(status!=="finished"&&state.phase!=="finished")return null;var wi=decideWinner();if(wi===-1)return "Tie";return displayWinnerName()||state.players[wi].name;} /* v85: Admin's session record names the winner by their SET name too · v86: a record closed AS finished (status) names its winner even mid-flow — a round closed at the round change is a finished game in its own right · v93: decideWinner applies the average-speed tie-break, so a tied score records the tie-break winner's name, and only a genuine tie (no winner decided) records “Tie” */
 function buildSessionRow(status){
   if(!curSess)return null;
   return {id:curSess.id,room_code:live.code||getDailyRoomCode(),session_date:todayKey(),started_at:curSess.startedAt,finished_at:status==="finished"?new Date().toISOString():null,status:status||"playing",
