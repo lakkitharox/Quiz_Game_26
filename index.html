@@ -472,7 +472,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .lb-rank.top{color:var(--amber)}
 .lb-name{font-weight:800;line-height:1.2}
 .lb-name small{display:block;font-weight:600;color:var(--muted);font-size:12px;margin-top:2px}
-.lb-avg{font-family:Montserrat;font-weight:900;font-size:17px}
+.lb-avg,.lb-score{font-family:Montserrat;font-weight:900;font-size:17px}
 @media(max-width:640px){
   .lb-table thead{display:none}
   .lb-table,.lb-table tbody,.lb-table tr,.lb-table td{display:block;width:100%}
@@ -507,10 +507,10 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .place-3 .lbtv-place{color:#B96F2E}
 .lbtv-name{font-family:Montserrat;font-weight:900;font-size:2.1em;line-height:1.08;margin-top:.33em;max-width:100%;overflow-wrap:break-word}
 .place-1 .lbtv-name{font-size:2.7em}
-.lbtv-avg{font-family:Montserrat;font-weight:900;font-size:2.9em;line-height:1;margin-top:.55em}
-.place-1 .lbtv-avg{font-size:3.7em}
-.lbtv-avg small{display:block;font-family:Montserrat;font-size:.28em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.75;margin-top:.3em}
-.lbtv-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:.5em;width:100%;margin-top:1.25em;border-top:1px solid rgba(255,255,255,.25);padding-top:1em} /* v84: em, not px — the gap and spacing now scale with the layer like everything else on the stage (the px values were leftovers of the pre-stage flow layout, so the stats row changed size relative to the cards between the designer and the TV); the divider is the stage panels' light border, not the admin theme's var(--line) */
+.lbtv-score{font-family:Montserrat;font-weight:900;font-size:2.9em;line-height:1;margin-top:.55em} /* v96: the big number is the best score now — the podium ranks by highest score, average time is the tie-break shown in the stats row */
+.place-1 .lbtv-score{font-size:3.7em}
+.lbtv-score small{display:block;font-family:Montserrat;font-size:.28em;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.75;margin-top:.3em}
+.lbtv-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:.5em;width:100%;margin-top:1.25em;border-top:1px solid rgba(255,255,255,.25);padding-top:1em} /* v84: em, not px — the gap and spacing now scale with the layer like everything else on the stage (the px values were leftovers of the pre-stage flow layout, so the stats row changed size relative to the cards between the designer and the TV); the divider is the stage panels' light border, not the admin theme's var(--line) */
 .lbtv-stats div{min-width:0}
 .lbtv-stats b{font-family:Montserrat;font-size:1.2em;display:block;line-height:1.1}
 .lbtv-stats small{font-size:.6em;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.75}
@@ -913,8 +913,8 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
       <div class="admin-sec" data-sec="leaderboard" hidden>
       <!-- ALL-TIME LEADERBOARD — computed from /sessions, read once on open -->
       <div class="panel">
-        <h3>🏆 Leaderboard — fastest players, all-time</h3>
-        <p>Ranked by fastest average correct-answer time across every saved game. Fastest single correct answer, games played, wins and total correct are shown alongside. Players are ranked by the name recorded in each game — the same person under a different name appears as a separate entry. Games with no recorded answer times are left out of this speed ranking. The gold banner above the table is the <b style="color:var(--text)">overall winner</b> — the best of the three round winners from the latest completed 3-round series (highest score; a tie on score goes to the faster average correct-answer time) — the same banner the Leaderboard TV shows.</p>
+        <h3>🏆 Leaderboard — highest scores, all-time</h3>
+        <p>Ranked by each player’s <b style="color:var(--text)">best score</b> across every saved game — highest score first, and if two best scores tie, the faster average correct-answer time ranks higher. Average correct time, fastest single correct answer, games played, wins and total correct are shown alongside. Players are ranked by the name recorded in each game — the same person under a different name appears as a separate entry. A player with no recorded answer times can still rank by score; their average shows as — and loses a score tie to a player with a recorded average. The gold banner above the table is the <b style="color:var(--text)">overall winner</b> — the best of the three round winners from the latest completed 3-round series (highest score; a tie on score goes to the faster average correct-answer time) — the same banner the Leaderboard TV shows.</p>
         <div id="lbStatus" style="font-size:13px;line-height:1.55;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:0 0 14px;background:var(--card2)">Tap Leaderboard to load.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn small" id="refreshLbBtn" type="button">↻ Refresh leaderboard</button></div>
         <div id="lbList"></div>
@@ -949,7 +949,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v95";
+var BUILD_VERSION="Build v96";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -4769,7 +4769,7 @@ function miniElHTML(screen,key,e){
     return '<div class="mini-timer">'+tSecs+'</div>';
   };
   if(key==="logo")sample=d.logoUrl?'<img class="mini-logo" src="'+esc(d.logoUrl)+'" alt="Logo preview">':'<span class="mini-badge">🖼 LOGO — select this layer to add one</span>';
-  else if(key==="headline")sample=screen==="leaderboard"?'<div><div class="lbtv-kicker">🏆 Leaderboard</div><h1 class="lbtv-title">'+esc(d.headline||"Fastest Players — All Time")+'</h1></div>':'<div class="mini-headline">'+esc(d.headline||"Headline text")+'</div>'; /* v76: the leaderboard headline preview is the real headline markup (kicker + title), as leaderboardStageHTML renders it */
+  else if(key==="headline")sample=screen==="leaderboard"?'<div><div class="lbtv-kicker">🏆 Leaderboard</div><h1 class="lbtv-title">'+esc(d.headline||"Highest Scores — All Time")+'</h1></div>':'<div class="mini-headline">'+esc(d.headline||"Headline text")+'</div>'; /* v76: the leaderboard headline preview is the real headline markup (kicker + title), as leaderboardStageHTML renders it */
   else if(key==="subtext")sample='<div class="mini-subtext">'+esc(d.subtext||"Sub-text / tagline")+'</div>';
   else if(isHost){
     if(key==="badge"){var bTxt=state.phase==="lobby"?"● Lobby":state.phase==="playing"?"● Live — question open":state.phase==="reveal"?"Answer revealed":"Final result";bTxt+=" · "+(state.gameMode==="manual"?"✋ Manual":"▶▶ Auto");var bRound=state.active.length||Math.min(state.roundSize||10,getTotal());sample='<span class="stage-badge '+(state.phase==="playing"?"live":"")+'">'+bTxt+" · Statement "+(state.phase==="lobby"?0:Math.min(state.idx+1,bRound))+" / "+bRound+" · Round "+state.round+" of 3</span>";} /* v77: the badge preview is built from the REAL game state — the same text hostStageHTML() puts on the Host screen (phase, mode, statement count) — so it matches the screen in the lobby and during a game alike */
@@ -4780,17 +4780,17 @@ function miniElHTML(screen,key,e){
   } else if(screen==="join"){
     sample='<div style="background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);border-radius:1.1em;padding:1.1em 1.3em;text-align:left;min-width:17em;white-space:normal"><div style="font-family:Montserrat;font-weight:900;font-size:1.35em">Join the game 📱</div><div style="opacity:.88;font-size:.9em;margin:.35em 0 .7em">Room code + your name.</div><div style="font-size:.72em;font-weight:800;letter-spacing:.08em;opacity:.8">ROOM CODE</div><div style="border:1px solid rgba(255,255,255,.35);border-radius:.6em;padding:.45em .6em;font-weight:800;margin:.25em 0 .6em">4821</div><div style="font-size:.72em;font-weight:800;letter-spacing:.08em;opacity:.8">YOUR NAME</div><div style="border:1px solid rgba(255,255,255,.35);border-radius:.6em;padding:.45em .6em;font-weight:800;margin:.25em 0 .7em">Sample Player</div><div style="background:var(--amber);color:#111;border-radius:999px;text-align:center;font-weight:800;padding:.55em .8em">Join Game →</div></div>'; /* v76: the join preview mirrors the real join card — sample room code and sample name in the fields */
   } else if(screen==="leaderboard"){
-    if(key==="status")sample=(lbLoaded&&lbTotalSessions>0)?'<p class="lbtv-sub" style="margin:0">All-time · from '+lbTotalSessions+' saved game'+(lbTotalSessions===1?"":"s")+' · ranked by fastest average correct-answer time</p>':'<p class="lbtv-sub" style="margin:0">All-time · from 12 saved games · ranked by fastest average correct-answer time</p>'; /* v77: once the saved games are loaded this is the REAL status line — the same text lbStatusText() puts on the Leaderboard TV, real game count included; the sample count shows only until they load, or when there are no saved games at all */
-    else if(key==="headline")sample='<div><div class="lbtv-kicker">🏆 Leaderboard</div><h1 class="lbtv-title">'+esc(d.headline||"Fastest Players — All Time")+'</h1></div>';
+    if(key==="status")sample=(lbLoaded&&lbTotalSessions>0)?'<p class="lbtv-sub" style="margin:0">All-time · from '+lbTotalSessions+' saved game'+(lbTotalSessions===1?"":"s")+' · ranked by highest score (ties: faster average)</p>':'<p class="lbtv-sub" style="margin:0">All-time · from 12 saved games · ranked by highest score (ties: faster average)</p>'; /* v77: once the saved games are loaded this is the REAL status line — the same text lbStatusText() puts on the Leaderboard TV, real game count included; the sample count shows only until they load, or when there are no saved games at all */
+    else if(key==="headline")sample='<div><div class="lbtv-kicker">🏆 Leaderboard</div><h1 class="lbtv-title">'+esc(d.headline||"Highest Scores — All Time")+'</h1></div>';
     else { /* v77: the podium preview shows the REAL top 3 from the saved games — the same computeLeaderboard() rows, in the exact markup lbPodiumHTML() renders on the real Leaderboard TV (medal, place, name, average, stats grid) — so what the designer shows IS what the TV shows. Sample players remain ONLY as the fallback for when there are no saved games at all (or they have not loaded yet), so the podium's look can still be judged; when saved games exist but nobody has a timed correct answer yet, the preview shows the TV's own empty state */
       var lbPlaces=["1st place","2nd place","3rd place"], lbMedals=["medal-gold","medal-silver","medal-bronze"];
-      var lbCard=function(en,li){return '<div class="lbtv-card place-'+(li+1)+'"><div class="lbtv-medal '+lbMedals[li]+'">'+(li+1)+'</div><div class="lbtv-place">'+lbPlaces[li]+'</div><div class="lbtv-name">'+esc(en.name)+'</div><div class="lbtv-avg">'+fmtSecs(en.avg)+'<small>Avg correct time</small></div><div class="lbtv-stats"><div><b>'+fmtSecs(en.fastest)+'</b><small>Fastest</small></div><div><b>'+en.games+'</b><small>Games</small></div><div><b>'+en.wins+'</b><small>Wins</small></div><div><b>'+en.totalCorrect+'</b><small>Correct</small></div></div></div>';};
+      var lbCard=function(en,li){return '<div class="lbtv-card place-'+(li+1)+'"><div class="lbtv-medal '+lbMedals[li]+'">'+(li+1)+'</div><div class="lbtv-place">'+lbPlaces[li]+'</div><div class="lbtv-name">'+esc(en.name)+'</div><div class="lbtv-score">'+en.bestScore+'<small>Best score</small></div><div class="lbtv-stats"><div><b>'+fmtSecs(en.avg)+'</b><small>Avg time</small></div><div><b>'+fmtSecs(en.fastest)+'</b><small>Fastest</small></div><div><b>'+en.games+'</b><small>Games</small></div><div><b>'+en.wins+'</b><small>Wins</small></div><div><b>'+en.totalCorrect+'</b><small>Correct</small></div></div></div>';}; /* v96: score-ranked podium card — best score big, average in the stats row, exactly as lbPodiumHTML renders it on the TV */
       if(lbLoaded&&lbTotalSessions>0&&lbRows.length){
         sample='<div class="lb-stack" style="white-space:normal">'+lbOverallHTML()+'<div class="lbtv-podium" style="white-space:normal;margin-top:0">'+lbRows.slice(0,3).map(lbCard).join("")+'</div></div>'; /* v95: the preview stacks the REAL overall-winner banner above the podium, exactly as leaderboardStageHTML renders it on the TV */
       } else if(lbLoaded&&lbTotalSessions>0){
-        sample=lbOverallHTML()+'<p class="lbtv-empty" style="white-space:normal;margin-top:0">No timed correct answers recorded yet.<br>Play a game to the end and the three fastest players will stand here.</p>';
+        sample=lbOverallHTML()+'<p class="lbtv-empty" style="white-space:normal;margin-top:0">No scores recorded yet.<br>Play a game to the end and the three highest scores will stand here.</p>';
       } else {
-        var lbSample=[{name:"Amaya Perera",avg:2.4,fastest:1.8,games:5,wins:3,totalCorrect:24},{name:"Kasun Fernando",avg:3.1,fastest:2.2,games:5,wins:1,totalCorrect:21},{name:"Nethmi Silva",avg:3.6,fastest:2.5,games:4,wins:1,totalCorrect:18}];
+        var lbSample=[{name:"Amaya Perera",bestScore:80,avg:2.4,fastest:1.8,games:5,wins:3,totalCorrect:24},{name:"Nethmi Silva",bestScore:70,avg:3.6,fastest:2.5,games:4,wins:1,totalCorrect:18},{name:"Kasun Fernando",bestScore:60,avg:3.1,fastest:2.2,games:5,wins:1,totalCorrect:21}]; /* v96: sample podium in score order — Nethmi (70) stands above Kasun (60) even though his average is faster */
         var lbSampleOverall={name:"Amaya Perera",score:80,avg:2.4,round:1,tieBroken:false,rounds:[{name:"Amaya Perera",score:80,avg:2.4,round:1},{name:"Kasun Fernando",score:60,avg:3.1,round:2},{name:"Nethmi Silva",score:70,avg:3.6,round:3}]}; /* v95: sample overall winner for the no-saved-games fallback only, labelled as sample by the line under the podium */
         sample='<div class="lb-stack" style="white-space:normal">'+lbOverallHTML(lbSampleOverall)+'<div class="lbtv-podium" style="white-space:normal;margin-top:0">'+lbSample.map(lbCard).join("")+'</div></div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.5em">Sample leaderboard — the real players show here</div>';
       }
@@ -5707,6 +5707,9 @@ function loadSessionsFromFirebase(){
    A separate TV screen showing the same all-time ranking as the Admin
    leaderboard — the same computeLeaderboard(), the same /sessions data —
    cut down to the TOP 3 as a podium: 1st gold, 2nd silver, 3rd bronze.
+   v96: the podium ranks by HIGHEST SCORE (each player's best score
+   across all saved games), not by fastest average — a tied score goes
+   to the faster average correct-answer time (the v93/v95 rule).
    The TV stays on, so unlike Admin (one read per open) this screen
    follows /sessions with ONE value listener: it fires only when a
    session is saved or removed, i.e. when a game finishes. No polling,
@@ -5716,20 +5719,21 @@ var lbTvStarted=false, lbTvLoaded=false, lbTvRows=[], lbTvTotal=0, lbTvError="";
 function lbStatusText(){
   if(lbTvError)return lbTvError;
   if(!lbTvLoaded)return "Loading…";
-  return "All-time · from "+lbTvTotal+" saved game"+(lbTvTotal===1?"":"s")+" · ranked by fastest average correct-answer time";
+  return "All-time · from "+lbTvTotal+" saved game"+(lbTvTotal===1?"":"s")+" · ranked by highest score (ties: faster average)";
 }
 function lbPodiumHTML(){
   var top=lbTvRows.slice(0,3);
   if(!lbTvLoaded)return '<p class="lbtv-empty">Loading the leaderboard…</p>';
-  if(!top.length)return '<p class="lbtv-empty">No timed correct answers recorded yet.<br>Play a game to the end and the three fastest players will stand here.</p>';
+  if(!top.length)return '<p class="lbtv-empty">No scores recorded yet.<br>Play a game to the end and the three highest scores will stand here.</p>';
   var places=["1st place","2nd place","3rd place"], medals=["medal-gold","medal-silver","medal-bronze"];
   return top.map(function(e,i){
     return '<div class="lbtv-card place-'+(i+1)+'">'
       +'<div class="lbtv-medal '+medals[i]+'">'+(i+1)+'</div>'
       +'<div class="lbtv-place">'+places[i]+'</div>'
       +'<div class="lbtv-name">'+esc(e.name)+'</div>'
-      +'<div class="lbtv-avg">'+fmtSecs(e.avg)+'<small>Avg correct time</small></div>'
+      +'<div class="lbtv-score">'+e.bestScore+'<small>Best score</small></div>'
       +'<div class="lbtv-stats">'
+      +'<div><b>'+fmtSecs(e.avg)+'</b><small>Avg time</small></div>'
       +'<div><b>'+fmtSecs(e.fastest)+'</b><small>Fastest</small></div>'
       +'<div><b>'+e.games+'</b><small>Games</small></div>'
       +'<div><b>'+e.wins+'</b><small>Wins</small></div>'
@@ -5746,7 +5750,7 @@ function leaderboardStageHTML(){
   var h='<div class="stage-bg" style="'+stageBgStyle(d)+'"></div><div class="stage-shade" style="opacity:'+(d.overlay/100)+'"></div>';
   if(d.els.logo&&d.els.logo.show&&d.logoUrl)h+='<div class="stage-el" style="'+elStyle(d.els.logo)+'"><div class="stage-logo"><img src="'+esc(d.logoUrl)+'" alt="Screen logo"></div></div>';
   else if(d.els.logo&&d.els.logo.show)h+='<div class="stage-el" style="'+elStyle(d.els.logo)+'"><div class="stage-logo" style="font-family:Montserrat;font-weight:900;font-size:1.1em;opacity:.7">YOUR LOGO</div></div>';
-  if(d.els.headline&&d.els.headline.show)h+='<div class="stage-el" style="'+elStyle(d.els.headline)+'"><div><div class="lbtv-kicker">🏆 Leaderboard</div><h1 class="lbtv-title">'+esc(d.headline||"Fastest Players — All Time")+'</h1></div></div>';
+  if(d.els.headline&&d.els.headline.show)h+='<div class="stage-el" style="'+elStyle(d.els.headline)+'"><div><div class="lbtv-kicker">🏆 Leaderboard</div><h1 class="lbtv-title">'+esc(d.headline||"Highest Scores — All Time")+'</h1></div></div>';
   if(d.els.status&&d.els.status.show)h+='<div class="stage-el" style="'+elStyle(d.els.status)+'"><p class="lbtv-sub" id="lbTvStatus">'+esc(lbStatusText())+'</p></div>';
   if(d.els.podium&&d.els.podium.show)h+='<div class="stage-el lb-podium-el" style="'+elStyle(d.els.podium)+'"><div class="lb-stack">'+(lbTvLoaded?lbOverallHTML():"")+'<div class="lbtv-podium" id="lbTvPodium">'+lbPodiumHTML()+'</div></div></div>'; /* v95: the overall-winner banner stacks directly above the podium inside the podium layer — same position, scale and visibility as the podium it sits alongside */
   return h;
@@ -5775,11 +5779,14 @@ function startLeaderboardTV(){
 /* ================= ALL-TIME LEADERBOARD (v61, Admin only) =================
    Computed from the recorded sessions at /sessions — read ONCE each time
    this view opens (or Refresh is tapped). No listener, no polling, no
-   writes, no new fields anywhere. Timing comes only from the answer
-   times already saved in each session's answers (en.time on correct
-   answers); a player with no timed correct answer in any game is left
-   out of the speed ranking rather than guessed at. Names are per-game
-   and never carried over, so ranking is by recorded name as-is. */
+   writes, no new fields anywhere. v96: ranking is by each player's BEST
+   SCORE across every saved game (highest first); a tied best score goes
+   to the faster average correct-answer time. Timing comes only from the
+   answer times already saved in each session's answers (en.time on
+   correct answers); a player with no timed correct answer still ranks
+   by score, with no average (shown as —, and last in a score tie).
+   Names are per-game and never carried over, so ranking is by recorded
+   name as-is, one entry per recorded name. */
 var lbBusy=false, lbRows=[], lbTotalSessions=0, lbLoaded=false;
 /* ================= OVERALL WINNER (v95) =================
    The best across all 3 rounds of a full series. Each round already
@@ -5888,7 +5895,7 @@ function adminOverallHTML(){
 function computeLeaderboard(sessions){
   var byName={};
   function entryFor(name){
-    if(!byName[name])byName[name]={name:name,games:0,wins:0,totalCorrect:0,timedCorrect:0,timeSum:0,fastest:null};
+    if(!byName[name])byName[name]={name:name,games:0,wins:0,totalCorrect:0,timedCorrect:0,timeSum:0,fastest:null,bestScore:null};
     return byName[name];
   }
   (sessions||[]).forEach(function(r){
@@ -5902,11 +5909,21 @@ function computeLeaderboard(sessions){
       if(correctCounts[0]===null)correctCounts[0]=counted[0];
       if(correctCounts[1]===null)correctCounts[1]=counted[1];
     }
+    /* v96: each player's score in this game — the saved score field,
+       falling back to the points recorded on their saved answers */
+    var scores=[r.player1_score,r.player2_score].map(function(v,pi){
+      var n=(typeof v==="number"&&isFinite(v))?v:parseFloat(v);
+      if(isFinite(n))return n;
+      var gained=null;
+      (r.answers||[]).forEach(function(en){if(en&&en.player===pi&&typeof en.gain==="number"&&isFinite(en.gain))gained=(gained||0)+en.gain;});
+      return gained;
+    });
     for(var pi=0;pi<2;pi++){
       var e=entryFor(names[pi]);
       e.games++;
       e.totalCorrect+=correctCounts[pi]||0;
       if(r.winner&&r.winner===names[pi])e.wins++;
+      if(scores[pi]!==null&&(e.bestScore===null||scores[pi]>e.bestScore))e.bestScore=scores[pi];
     }
     (r.answers||[]).forEach(function(en){
       if(!en||!en.isCorrect)return;
@@ -5919,10 +5936,12 @@ function computeLeaderboard(sessions){
       if(e2.fastest===null||t<e2.fastest)e2.fastest=t;
     });
   });
-  var rows=Object.keys(byName).map(function(k){return byName[k];}).filter(function(e){return e.timedCorrect>0;});
-  rows.forEach(function(e){e.avg=e.timeSum/e.timedCorrect;});
+  var rows=Object.keys(byName).map(function(k){return byName[k];}).filter(function(e){return e.bestScore!==null;});
+  rows.forEach(function(e){e.avg=e.timedCorrect?e.timeSum/e.timedCorrect:null;});
   rows.sort(function(a,b){
-    if(a.avg!==b.avg)return a.avg-b.avg;
+    if(b.bestScore!==a.bestScore)return b.bestScore-a.bestScore; /* v96: highest best score first */
+    var avA=a.avg===null?Infinity:a.avg, avB=b.avg===null?Infinity:b.avg;
+    if(avA!==avB)return avA-avB; /* tied score — faster average correct-answer time ranks higher */
     var fa=(a.fastest===null?Infinity:a.fastest), fb=(b.fastest===null?Infinity:b.fastest);
     if(fa!==fb)return fa-fb;
     if(b.totalCorrect!==a.totalCorrect)return b.totalCorrect-a.totalCorrect;
@@ -5935,16 +5954,17 @@ function renderLeaderboard(){
   if(st){
     if(lbBusy)st.innerHTML="☁️ <b>Loading…</b> — reading saved games once.";
     else if(!lbLoaded)st.innerHTML="Tap Leaderboard to load.";
-    else st.innerHTML="☁️ <b style='color:#16A34A'>All-time</b> — from "+lbTotalSessions+" saved game"+(lbTotalSessions===1?"":"s")+" · "+lbRows.length+" player"+(lbRows.length===1?"":"s")+" with timed correct answers, fastest average first.";
+    else st.innerHTML="☁️ <b style='color:#16A34A'>All-time</b> — from "+lbTotalSessions+" saved game"+(lbTotalSessions===1?"":"s")+" · "+lbRows.length+" player"+(lbRows.length===1?"":"s")+", highest best score first.";
   }
   if(lbBusy){box.innerHTML='<p style="font-size:13px;color:var(--muted)">Loading leaderboard…</p>';return;}
   if(!lbLoaded){box.innerHTML="";return;}
-  if(!lbRows.length){box.innerHTML=adminOverallHTML()+'<p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin:0">No timed correct answers recorded yet. Play a game to the end and the fastest players will appear here.</p>';return;}
+  if(!lbRows.length){box.innerHTML=adminOverallHTML()+'<p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin:0">No scores recorded yet. Play a game to the end and the highest scores will appear here.</p>';return;}
   var medals=["🥇","🥈","🥉"];
-  var h=adminOverallHTML()+'<table class="lb-table"><thead><tr><th>#</th><th>Player</th><th class="num">Avg correct time</th><th class="num">Fastest single</th><th class="num">Games</th><th class="num">Wins</th><th class="num">Total correct</th></tr></thead><tbody>';
+  var h=adminOverallHTML()+'<table class="lb-table"><thead><tr><th>#</th><th>Player</th><th class="num">Best score</th><th class="num">Avg correct time</th><th class="num">Fastest single</th><th class="num">Games</th><th class="num">Wins</th><th class="num">Total correct</th></tr></thead><tbody>';
   lbRows.forEach(function(e,i){
     h+='<tr><td class="lb-rank-cell" data-label="Rank"><span class="lb-rank'+(i<3?" top":"")+'">'+(medals[i]||(i+1))+'</span></td>'
       +'<td data-label="Player"><span class="lb-name">'+esc(e.name)+'<small>'+e.timedCorrect+' timed correct answer'+(e.timedCorrect===1?"":"s")+'</small></span></td>'
+      +'<td class="num" data-label="Best score"><span class="lb-score">'+e.bestScore+'</span></td>'
       +'<td class="num" data-label="Avg correct time"><span class="lb-avg">'+fmtSecs(e.avg)+'</span></td>'
       +'<td class="num" data-label="Fastest single">'+fmtSecs(e.fastest)+'</td>'
       +'<td class="num" data-label="Games">'+e.games+'</td>'
