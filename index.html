@@ -515,6 +515,25 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 .lbtv-stats b{font-family:Montserrat;font-size:1.2em;display:block;line-height:1.1}
 .lbtv-stats small{font-size:.6em;font-weight:800;letter-spacing:.07em;text-transform:uppercase;opacity:.75}
 .lbtv-empty{font-size:1.3em;opacity:.8;line-height:1.6;max-width:32em;margin:1.7em auto 0}
+/* --- v95: overall winner — best across all 3 rounds of the latest
+   completed series. A gold banner stacked directly above the podium
+   inside the podium layer, so it travels with the podium's position,
+   scale and visibility and needs no new design layer. --- */
+.lb-stack{display:flex;flex-direction:column;gap:1.2em;width:59em;max-width:100%}
+.lb-stack .lbtv-podium{width:100%}
+.lbtv-overall{width:100%;background:rgba(0,0,0,.52);border:.14em solid var(--amber);border-radius:1.2em;padding:1.05em 1.4em 1em;display:flex;flex-direction:column;align-items:center;text-align:center;backdrop-filter:blur(8px)}
+.lbtv-overall .ov-kicker{font-size:.82em;font-weight:900;letter-spacing:.16em;text-transform:uppercase;color:var(--amber)}
+.lbtv-overall .ov-name{font-family:Montserrat;font-weight:900;font-size:2.5em;line-height:1.05;margin-top:.28em;max-width:100%;overflow-wrap:break-word}
+.lbtv-overall .ov-meta{font-size:1.02em;font-weight:700;line-height:1.5;margin-top:.4em;opacity:.95}
+.lbtv-overall .ov-meta b{font-family:Montserrat;font-weight:900}
+.lbtv-overall .ov-tie{font-size:.88em;font-weight:700;line-height:1.5;margin-top:.3em;opacity:.88}
+.lbtv-overall .ov-rounds{font-size:.8em;font-weight:700;line-height:1.55;margin-top:.55em;opacity:.78;border-top:1px solid rgba(255,255,255,.25);padding-top:.55em;width:100%}
+/* --- v95: the same overall winner in Admin → Leaderboard --- */
+.lb-overall-admin{border:2px solid var(--amber);background:color-mix(in srgb,var(--amber) 12%, var(--card));border-radius:16px;padding:16px 18px;margin-bottom:14px}
+.lb-overall-admin .ov-kicker{font-size:11.5px;font-weight:900;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.lb-overall-admin .ov-name{font-family:Montserrat;font-weight:900;font-size:clamp(24px,4vw,34px);line-height:1.05;margin-top:5px}
+.lb-overall-admin .ov-meta{font-size:14.5px;line-height:1.55;margin-top:5px}
+.lb-overall-admin .ov-rounds{font-size:13px;color:var(--muted);line-height:1.6;margin-top:8px;border-top:1px solid var(--line);padding-top:8px}
 @media(max-width:700px){
   .lbtv{justify-content:flex-start}
   .lbtv-podium{flex-direction:column;align-items:stretch}
@@ -895,7 +914,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
       <!-- ALL-TIME LEADERBOARD — computed from /sessions, read once on open -->
       <div class="panel">
         <h3>🏆 Leaderboard — fastest players, all-time</h3>
-        <p>Ranked by fastest average correct-answer time across every saved game. Fastest single correct answer, games played, wins and total correct are shown alongside. Players are ranked by the name recorded in each game — the same person under a different name appears as a separate entry. Games with no recorded answer times are left out of this speed ranking.</p>
+        <p>Ranked by fastest average correct-answer time across every saved game. Fastest single correct answer, games played, wins and total correct are shown alongside. Players are ranked by the name recorded in each game — the same person under a different name appears as a separate entry. Games with no recorded answer times are left out of this speed ranking. The gold banner above the table is the <b style="color:var(--text)">overall winner</b> — the best of the three round winners from the latest completed 3-round series (highest score; a tie on score goes to the faster average correct-answer time) — the same banner the Leaderboard TV shows.</p>
         <div id="lbStatus" style="font-size:13px;line-height:1.55;border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:0 0 14px;background:var(--card2)">Tap Leaderboard to load.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn small" id="refreshLbBtn" type="button">↻ Refresh leaderboard</button></div>
         <div id="lbList"></div>
@@ -930,7 +949,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v93";
+var BUILD_VERSION="Build v95";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -3032,6 +3051,22 @@ function playerReconcile(pl){
           if(ns.players[ss])ns.players[ss].name="Team "+(ss+1);
           return true;
         });
+        /* v94: show the clear on THIS screen at once. The name is this
+           device's own field and it has just reset it, so the local
+           copy, the typed draft and the Ready flag follow the patch
+           immediately instead of waiting for it to round-trip: this
+           row's applyRemoteState render (which runs BEFORE this
+           reconcile — see onRoomRow) still painted the name bar from
+           the not-yet-cleared row, and the render input snapshot then
+           preserved that old name in the draft for the whole session,
+           so a new round's bar came up pre-filled with the previous
+           teams' name. With the local clear, the bar rebuilds empty
+           right here; the patch's echo row then confirms it. */
+        state.players[ss].name="Team "+(ss+1);
+        sessionNameDraft[ss]=null;
+        live.ready[ss]=false;
+        var neClear=$("pNameEdit"+ss); if(neClear)neClear.value=""; /* the mounted field itself is emptied too — the render below snapshots live fields into the draft before it rebuilds the dock, so a field left showing the old name would re-save that name as this session's draft */
+        render();
       }
     }
   }
@@ -3630,7 +3665,7 @@ function cornerTimerHTML(){
     if(state.gameMode==="auto"&&!state.paused&&localRevealStartedAt){
       var lremain=AUTO_REVEAL_DWELL_MS-(Date.now()-localRevealStartedAt);
       var ln=Math.ceil(lremain/1000); var lnMax=Math.ceil(AUTO_REVEAL_DWELL_MS/1000); if(ln>lnMax)ln=lnMax; if(ln<1)ln=1;
-      return ((state.round>=3&&state.idx>=getTotal()-1)?"🏆 Winner in ":state.idx>=getTotal()-1?("Round "+(state.round+1)+" in "):"Next question in ")+ln+"…";
+      return ((state.round>=3&&state.idx>=getTotal()-1)?"🏆 Winner in ":state.idx>=getTotal()-1?("🏆 Round winner in "):"Next question in ")+ln+"…"; /* v94: on rounds 1–2 the last statement's wait now leads into that round's winner screen (the next round follows it) — the label says so */
     }
     return "";
   }
@@ -3642,7 +3677,7 @@ function cornerTimerHTML(){
   if(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused&&revealStartedAt){
     var remain=AUTO_REVEAL_DWELL_MS-(Date.now()-revealStartedAt);
     var n=Math.ceil(remain/1000); var nMax=Math.ceil(AUTO_REVEAL_DWELL_MS/1000); if(n>nMax)n=nMax; if(n<1)n=1; /* v62: counts the full 10-second break down, not just the last 3 seconds */
-    return ((state.round>=3&&state.idx>=getTotal()-1)?"🏆 Winner in ":state.idx>=getTotal()-1?("Round "+(state.round+1)+" in "):"Next question in ")+n+"…"; /* v82: at a round's last statement the wait leads into the NEXT round — the winner only follows Round 3 */
+    return ((state.round>=3&&state.idx>=getTotal()-1)?"🏆 Winner in ":state.idx>=getTotal()-1?("🏆 Round winner in "):"Next question in ")+n+"…"; /* v82: at a round's last statement the wait leads into the NEXT round — the winner only follows Round 3 · v94: rounds 1–2 end on their own winner screen first, so the wait leads into that round's winner (label updated to match) */
   }
   return "";
 }
@@ -3650,7 +3685,7 @@ function hostStageHTML(){
   ensureDesign();
   var d=hostDesign(), total=getTotal(), q=getQ();
   var roundTotal=state.active.length||Math.min(state.roundSize||10,total);
-  var badgeTxt=state.phase==="lobby"?"● Lobby":state.phase==="playing"?(showingReveal()?"Answer revealed":"● Live — question open"):state.phase==="reveal"?"Answer revealed":"Final result"; /* v89: a follower showing its own fallback reveal reads "Answer revealed" too */
+  var badgeTxt=state.phase==="lobby"?"● Lobby":state.phase==="playing"?(showingReveal()?"Answer revealed":"● Live — question open"):state.phase==="reveal"?"Answer revealed":(state.round>=3?"Final result":"Round "+state.round+" result"); /* v89: a follower showing its own fallback reveal reads "Answer revealed" too · v94: rounds 1–2 end on their own result screen now, so the badge names the round result — only Round 3 is the final result */
   badgeTxt+=" · "+(state.gameMode==="manual"?"✋ Manual":"▶▶ Auto");
   var h='<div class="stage-bg" style="'+stageBgStyle(d)+'"></div><div class="stage-shade" style="opacity:'+(d.overlay/100)+'"></div>';
   h+=brandingHTML(d);
@@ -3693,7 +3728,7 @@ function hostStageHTML(){
   } else if(state.phase==="finished"){
     var a=state.players[0],b=state.players[1];
     var wn=displayWinnerName(); /* v93: the decided winner's name — on a tied score this is the average-speed tie-break winner (the host's published winnerName, or this screen's own decideWinner) — so level scores with a winner decided no longer read as “It's a tie!” */
-    var title=wn?(wn+" wins!"):"It's a tie!"; /* v85: the winner is announced by the name that team SET (state.winnerName, published by the host at the finish) — “Team 1” / “Team 2” appears only when that team never set a name */
+    var title=wn?(state.round>=3?(wn+" wins!"):(wn+" wins Round "+state.round+"!")):"It's a tie!"; /* v85: the winner is announced by the name that team SET (state.winnerName, published by the host at the finish) — “Team 1” / “Team 2” appears only when that team never set a name · v94: on rounds 1–2 the box announces the ROUND winner — the series win is Round 3's alone */
     var tieNote="";
     if(wn&&a.score===b.score){ /* v93: level scores, winner decided on speed — say so, with the two averages, wherever this screen holds the session's answer log (the host); follower screens show the winner's name from the published winnerName */
       var wi=decideWinner();
@@ -3701,8 +3736,9 @@ function hostStageHTML(){
         if(avW!==null)tieNote='<br>Tied on points — '+esc(wn)+' wins on average answer speed: '+fmtSecs(avW)+' per correct answer'+(avL!==null?(' vs '+fmtSecs(avL)+'.'):' — the other team had no correct answers.');}
     }
     centre='<div class="winner-box"><div class="trophy">'+(wn?"🏆":"🤝")+'</div><h2>'+esc(title)+'</h2><p>'+esc(a.name)+': <b>'+a.score+' pts</b> ('+a.correct+' correct) &nbsp;·&nbsp; '+esc(b.name)+': <b>'+b.score+' pts</b> ('+b.correct+' correct)<br>Out of '+roundTotal+' statements.'+tieNote+'</p></div>';
+    if(state.round<3)centre+='<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.gameMode==="auto"?("Round "+(state.round+1)+" coming up — new teams, get ready…"):("Next: Round "+(state.round+1)+" — new teams will set their names"))+'</div>'; /* v94: a round winner is not the end — the note says what happens next, in the mode's own terms */
   } else if(q){
-    var autoNote=(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused)?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.idx<roundTotal-1?"Next statement coming up…":(state.round<3?("Round "+(state.round+1)+" coming up — new players, get ready…"):"Winner coming up…"))+'</div>' /* v82: a round's last reveal leads into the next round, not the winner — the winner only follows Round 3 */:(state.phase==="reveal"&&state.paused?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">⏸ Paused</div>':"");
+    var autoNote=(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused)?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.idx<roundTotal-1?"Next statement coming up…":(state.round<3?("Round "+state.round+" winner coming up…"):"Winner coming up…"))+'</div>' /* v82: a round's last reveal leads into the next round, not the winner — the winner only follows Round 3 · v94: rounds 1–2 now end on their own winner screen first, so the last reveal leads into THAT round's winner, and the next round follows it */:(state.phase==="reveal"&&state.paused?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">⏸ Paused</div>':"");
     var whyBit=(showingReveal()&&qWhy(q))?'<div class="answer-why" style="font-size:'+whyEm(d.els.question,1)+'"><b>Why:</b> '+esc(qWhy(q))+'</div>':""; /* v62: the statement's explanation, only when it has one · v87: sized by the Question element's own Why text size (whyFs, default 140% — bigger than before) */
     var banner=showingReveal()?'<div><span class="answer-banner '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+whyBit+autoNote:"";
     centre='<div><div class="q-kicker">Statement '+(state.idx+1)+' of '+roundTotal+' — Myth or Fact?</div><div class="q-text">'+esc(q.text)+'</div>'+banner+'</div>';
@@ -3789,6 +3825,7 @@ function dockMode(i){
   return "hidden";
 }
 var dockSig=["",""];
+var dockSessId=[null,null]; /* v94: the session each dock was last built for — a typed name draft belongs to its own session only (see the rebuild below) */
 function renderJoinDocks(){
   for(var i=0;i<2;i++){
     (function(i){
@@ -3799,6 +3836,16 @@ function renderJoinDocks(){
       var sig=mode+"|"+(rem?rem.code:"")+"|"+(isDefaultName?"d":"n")+"|"+state.players[i].name+"|"+state.sessionId+"|"+(live.ready[i]?"R":"-")+"|"+((live.readyPending&&live.mySlot===i)?"P":"-")+"|"+(live.joinPending?"J":"-")+"|"+(live.joinError||"")+"|"+(stateFresh()?"F":"S")+"|"+(live.seatTaken[i]?"T":"-"); /* v38: the unconfirmed-join state is in the signature too, so the dock flips to “joining” the moment Join is tapped and back when the host confirms or the join stops */ /* v30: Ready state is part of the signature so the dock flips between the Ready button and the “You're ready” state · v37: the unconfirmed (pending) state is in the signature too, so the dock flips to “waiting for the host” the moment Ready is tapped */
       if(sig===dockSig[i]&&dock.hidden===(mode==="hidden"))return; /* unchanged — leave the live inputs exactly as they are */
       dockSig[i]=sig;
+      /* v94: the first build for a NEW session drops the name draft.
+         render()'s input snapshot runs before this rebuild and copies
+         the OLD field — still showing last round's team name — back
+         into the draft, so applyRemoteState's session-change clear
+         alone never emptied the field: the new round's name bar came
+         up pre-filled with the previous teams' name. The draft is a
+         per-session thing (mid-typing protection within one session);
+         a new session's bar starts empty, as the fresh-name rule
+         requires. Within a session nothing changes. */
+      if(dockSessId[i]!==state.sessionId){dockSessId[i]=state.sessionId;sessionNameDraft[i]=null;}
       if(mode==="hidden"){dock.hidden=true;dock.innerHTML="";return;}
       dock.hidden=false;
       if(mode==="full"){
@@ -3930,8 +3977,8 @@ function playerStageHTML(i){
     body='<div class="p-wait"><b style="font-size:1.125em">'+lobbyHead+'</b><br>'+lobbySub+joinBit+'</div>';
   } else if(state.phase==="finished"){
     var wn=displayWinnerName(); /* v93: the decided winner by their SET name, as published by the host — on a tied score this is the average-speed tie-break winner, so a level finish is only “a tie” here when the host decided no winner */
-    var win=!wn?"It's a tie! 🤝":(wn===p.name?"🏆 You win!":esc(wn)+" wins — good game!"); /* v85: the other team's win is announced by their SET name, as published by the host */
-    body='<div class="p-wait"><b style="font-size:1.19em">Game over — '+win+'</b><br>You scored <b>'+p.score+' points</b>.</div>'; /* v88: points only on the player screens — the game-over line no longer adds a count of right answers after the points */
+    var win=!wn?"It's a tie! 🤝":(state.round>=3?(wn===p.name?"🏆 You win!":esc(wn)+" wins — good game!"):(wn===p.name?"🏆 You win this round!":esc(wn)+" wins this round!")); /* v85: the other team's win is announced by their SET name, as published by the host · v94: rounds 1–2 end on a ROUND winner here too — the wording says round, and only Round 3 says game over */
+    body='<div class="p-wait"><b style="font-size:1.19em">'+(state.round>=3?("Game over — "+win):("Round "+state.round+" over — "+win))+'</b><br>You scored <b>'+p.score+' points</b>.</div>'; /* v88: points only on the player screens — the game-over line no longer adds a count of right answers after the points */
   } else if(state.phase==="playing"&&!rev){
     qHTML=q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':""; /* v83: the statement ALONE in its own layer — the "Round · Statement N of M — Myth or Fact?" progress line that used to sit above it on the player screens is gone entirely (the Host screen and Admin still show the progress; the players just read the statement) */ /* v76: the countdown that used to sit as a fixed pill above the question now lives in the designed Timer layer above — one timer on the player screen, placed and sized in the designer */
     var tfCls="tf style-"+state.buttonStyle, tfScale=' style="transform:scale('+(state.buttonScale/100)+')"';
@@ -3968,7 +4015,7 @@ function playerStageHTML(i){
       else{status="Not this time — it was a "+(q.answer?"FACT":"MYTH")+". 0 points.";sCls="bad";}
     }
     else if(state.phase==="lobby"){status=dockMode(i)==="hidden"?"Waiting for the host to start…":"";} /* v22: while the join dock is up it carries the waiting message — no pill behind it */
-    else if(state.phase==="finished"){status="Game over — check the Host screen for the winner 🏆";}
+    else if(state.phase==="finished"){status=state.round>=3?"Game over — check the Host screen for the winner 🏆":"Round over — check the Host screen for the round winner 🏆";} /* v94: rounds 1–2 point at the round winner, Round 3 at the game winner */
   }
   if(status)h+='<div class="stage-el'+(d.els.status.w?" boxed":"")+'" style="'+elStyle(d.els.status)+'"><div class="p-status '+sCls+'">'+esc(status)+'</div></div>';
   /* Player screens are clean too — no nav tabs. Leave-room lives in Admin/Join. */
@@ -4083,6 +4130,38 @@ function scheduleAutoAdvance(){
     else finishGame();
   },AUTO_REVEAL_DWELL_MS);
 }
+/* ================= v94: EVERY ROUND ENDS BY SHOWING ITS WINNER =================
+   A round no longer jumps straight from its last reveal into the next
+   round's lobby. When rounds 1–2 end, finishGame first puts THAT
+   round's winner on every screen — the same “finished” winner display
+   Round 3 has always had (the winning team's set name, the v93
+   average-speed tie-break note, both scores), with the round's own
+   session record closed as finished — and only THEN does the game
+   move on to the next round's lobby (advanceToNextRound, unchanged:
+   sessionId bump, fresh scores, and every iPad clearing its own name
+   so the new round's teams type theirs fresh). In Automatic mode the
+   move happens by itself after the winner has had its dwell on
+   screen; in Manual mode Admin taps Next Question on the winner
+   screen. Round 3 keeps the old behaviour exactly: its winner is the
+   series result and stays up until Admin acts. endGame (Stop — Show
+   Winner) never sets roundWinnerPending, so an Admin-stopped game
+   never drifts into the next round by itself. */
+var ROUND_WINNER_DWELL_MS=10000; /* v94: how long a round winner stays on screen in Automatic mode before the next round's lobby — the same 10 seconds as the reveal break */
+var roundAdvanceTimer=null;
+var roundWinnerPending=false; /* v94: a round (1 or 2) has ended, its winner is on screen, and the move to the next round is still owed */
+function clearRoundAdvanceTimer(){if(roundAdvanceTimer){clearTimeout(roundAdvanceTimer);roundAdvanceTimer=null;}}
+function cancelRoundAdvance(){clearRoundAdvanceTimer();roundWinnerPending=false;}
+function scheduleRoundAdvance(){
+  clearRoundAdvanceTimer();
+  if(state.gameMode!=="auto"||!roundWinnerPending)return;
+  if(live.mode==="player")return;
+  roundAdvanceTimer=setTimeout(function(){
+    roundAdvanceTimer=null;
+    if(state.gameMode!=="auto"||!roundWinnerPending||state.phase!=="finished")return;
+    if(live.mode==="player")return;
+    advanceToNextRound();
+  },ROUND_WINNER_DWELL_MS);
+}
 function setGameMode(mode,announce){
   state.gameMode=mode==="manual"?"manual":"auto";
   clearAutoAdvance();
@@ -4090,6 +4169,11 @@ function setGameMode(mode,announce){
      automatic flow from there; switching to Manual cancels any pending
      automatic advance so the game waits for Admin. */
   if(state.gameMode==="auto"&&state.phase==="reveal"&&!state.paused)scheduleAutoAdvance();
+  /* v94: the same for a round winner on screen — switching to Manual
+     holds the move to the next round until Admin taps Next Question;
+     switching back to Automatic resumes the winner dwell from here. */
+  if(state.gameMode==="manual")clearRoundAdvanceTimer();
+  else if(state.phase==="finished"&&roundWinnerPending)scheduleRoundAdvance();
   /* v52: switching to Manual also cancels a pending automatic start
      (and frees its latch); switching to Automatic in the lobby with
      both players already Ready starts the game from here. */
@@ -4199,6 +4283,29 @@ function startGame(){
   }
   disarmStartPendingTimeout();
   clearAutoAdvance();
+  cancelRoundAdvance(); /* v94: a Start takes over from any round winner still on screen — the move it owed to the next round is cancelled */
+  /* v94: EVERY round starts with fresh team names — Round 1 of a new
+     series included. A Start pressed on a FINISHED game (a round
+     winner or the series result still on screen) therefore does not
+     start at once with the names the last teams set: it steps back
+     to the Round 1 lobby and bumps sessionId, so every seated iPad
+     clears its own name and Ready (playerReconcile) and the new
+     teams type their names fresh. The game then starts from that
+     lobby exactly like any round — Automatic starts it by itself
+     once both teams have set their names; Manual waits for Admin to
+     press Start once both names are set (the gate above refuses
+     until they are). A Start pressed in the lobby itself is
+     untouched: the names set there ARE the fresh ones. */
+  if(state.phase==="finished"){
+    state.round=1; state.sessionId++; state.inSession=false; state.winnerName=null;
+    state.idx=0; state.active=[]; state.answers=[null,null]; state.pAns=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0]; state.answerLog=[]; state.seqCounter=0;
+    state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0});
+    state.phase="lobby"; state.timeLeft=state.timerDur; state.paused=false;
+    live.ready=[false,false]; autoStartFiredKey=null;
+    render();
+    toast("🏁 Back to Round 1 — new teams, set your names on the iPads. The game starts when both teams have set theirs.");
+    return;
+  }
   /* v82: start the CURRENT round, with that round's bank slice in bank
      order (see the rounds note above). v86: EVERY round start is a
      fresh game — scores reset to 0, the answer log starts empty and a
@@ -4283,10 +4390,24 @@ function finishGame(){
   if(live.mode==="player")return;
   clearAutoAdvance();
   /* v82 + v86: the last statement of rounds 1–2 ends that round's own
-     session — advanceToNextRound closes its record as finished and the
-     game moves to the next round's lobby (below). Round 3 finishes its
-     own session here, with Round 3's winner. */
-  if(state.inSession&&state.round<3){advanceToNextRound();return;}
+     session — its record is closed as finished (below in v94's winner
+     step; advanceToNextRound then moves the game to the next round's
+     lobby). Round 3 finishes its own session here, with Round 3's
+     winner. */
+  if(state.inSession&&state.round<3){
+    /* v94: the round ends by SHOWING ITS WINNER first — the same
+       finished display Round 3 gets (winner's set name published with
+       the game fields, tie-break note, fanfare), with this round's own
+       session record closed as finished right here. The move to the
+       next round is owed, not taken: Automatic mode takes it after
+       the winner dwell (scheduleRoundAdvance), Manual mode when Admin
+       taps Next Question (ctlNext). */
+    stopTimer(); state.paused=false;
+    state.phase="finished"; state.winnerName=winnerNameFromPlayers(); sfxWinner(); render(); saveSessionRecord("finished");
+    roundWinnerPending=true;
+    scheduleRoundAdvance(); /* Automatic only — in Manual this does nothing and the winner stays up for Admin */
+    return;
+  }
   state.phase="finished"; state.inSession=false; state.winnerName=winnerNameFromPlayers(); stopTimer(); sfxWinner(); render(); saveSessionRecord("finished");
 } /* v53: winner fanfare · v85: the winner's SET name is decided HERE, from the players who actually played, before anything renders or records it */
 function advanceToNextRound(){
@@ -4300,13 +4421,15 @@ function advanceToNextRound(){
      cannot auto-start the new round on the OLD players' Ready states
      before their clears land; the new players' Set name taps set them
      again from the room rows, and only then can the round auto-start.
-     v86: the round's session record does NOT carry over — it is closed
-     below as a finished session of its own, and the next round starts
-     as a fresh game with scores at 0. */
+     v86: the round's session record does NOT carry over — finishGame
+     closed it as a finished session of its own when the round's winner
+     went up (v94), and the next round starts as a fresh game with
+     scores at 0. */
   stopTimer();
+  if(!roundWinnerPending)return; /* v94: the move to the next round is taken only from a round winner still on screen — the Automatic dwell or Admin's Next Question tap; anything else that lands here has nothing to advance */
+  roundWinnerPending=false; clearRoundAdvanceTimer();
   var doneRound=state.round;
-  saveSessionRecord("finished"); /* v86: close THIS round's own session record with this round's final scores, correct counts and winner — it saves as the Round N game session, separate from every other round */
-  curSess=null; /* the round's record is closed; the next round opens its own record at Start (beginSessionRecord in startGame) */
+  curSess=null; /* the round's record is closed (finishGame saved it as finished when the winner went up); the next round opens its own record at Start (beginSessionRecord in startGame) */
   state.round=doneRound+1;
   state.sessionId++;
   state.idx=0; state.active=[]; state.answers=[null,null]; state.pAns=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0]; state.phase="lobby"; state.timeLeft=state.timerDur; state.paused=false;
@@ -4316,8 +4439,8 @@ function advanceToNextRound(){
   render();
   toast("🏁 Round "+doneRound+" complete — saved as its own session. Round "+state.round+" of 3 is next: a fresh game, scores start again at 0. New players: add your names on the iPads to join this round.");
 }
-function endGame(){if(live.mode==="player"){toast("Only Admin / host can end the game");return;}clearAutoAdvance();stopTimer();state.paused=false;state.phase="finished";state.inSession=false;state.winnerName=winnerNameFromPlayers();sfxWinner();render();saveSessionRecord("finished");toast("Game stopped by Admin — winner is on the Host screen 🏆");} /* v53: winner fanfare · v85: same winner-name decision as a natural finish */
-function stopToLobby(){if(live.mode==="player"){toast("Only Admin / host can stop the game");return;}clearAutoAdvance();stopTimer();state.paused=false;state.phase="lobby";state.winnerName=null;state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;render();toast("■ Game stopped — back to lobby. Scores kept; press Start to play again.");}
+function endGame(){if(live.mode==="player"){toast("Only Admin / host can end the game");return;}clearAutoAdvance();cancelRoundAdvance();stopTimer();state.paused=false;state.phase="finished";state.inSession=false;state.winnerName=winnerNameFromPlayers();sfxWinner();render();saveSessionRecord("finished");toast("Game stopped by Admin — winner is on the Host screen 🏆");} /* v53: winner fanfare · v85: same winner-name decision as a natural finish · v94: an Admin stop cancels any owed round move — the winner it shows is final */
+function stopToLobby(){if(live.mode==="player"){toast("Only Admin / host can stop the game");return;}clearAutoAdvance();cancelRoundAdvance();stopTimer();state.paused=false;state.phase="lobby";state.winnerName=null;state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;render();toast("■ Game stopped — back to lobby. Scores kept; press Start to play again.");}
 function restartGame(){if(live.mode==="player"){toast("Only Admin / host can restart");return;}clearAutoAdvance();state.paused=false;state.inSession=false;startGame();} /* v30: startGame reports the outcome — no unconditional “restarted” toast · v82: a restart is a fresh session — back to Round 1 with scores reset, as a restart always was */
 function togglePause(){
   if(live.mode==="player")return;
@@ -4330,7 +4453,7 @@ function togglePause(){
   }
   render();
 }
-function resetGame(){if(live.mode==="player")return;clearAutoAdvance();stopTimer();state.sessionId++;state.round=1;state.inSession=false;state.phase="lobby";state.idx=0;state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;state.paused=false;render();toast("Back to lobby for a new session — each iPad clears its own name & Ready, so the name bar shows on both iPads again. Scores kept; Start Game resets scores.");}
+function resetGame(){if(live.mode==="player")return;clearAutoAdvance();cancelRoundAdvance();stopTimer();state.sessionId++;state.round=1;state.inSession=false;state.phase="lobby";state.idx=0;state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;state.paused=false;render();toast("Back to lobby for a new session — each iPad clears its own name & Ready, so the name bar shows on both iPads again. Scores kept; Start Game resets scores.");}
 function newSession(){
   /* Activation flow: between groups of guests, Admin taps New Session.
      Scores, answers and NAMES all clear and every iPad shows its name bar
@@ -4338,7 +4461,7 @@ function newSession(){
      nobody ever re-enters the room code during the day. */
   if(live.mode==="player"){toast("Only Admin / host can start a new session");return;}
   if(curSess&&state.answerLog.length){saveSessionRecord(state.phase==="finished"?"finished":"ended");} curSess=null; /* v28: close out the previous game's record before wiping it */
-  clearAutoAdvance(); stopTimer(); state.paused=false; state.sessionId++; /* v57: Ready and the names are the iPads' own seat fields — they clear them themselves when this new session reaches them in the lobby (playerReconcile); the host clears only the scores it owns */
+  clearAutoAdvance(); cancelRoundAdvance(); stopTimer(); state.paused=false; state.sessionId++; /* v57: Ready and the names are the iPads' own seat fields — they clear them themselves when this new session reaches them in the lobby (playerReconcile); the host clears only the scores it owns */
   state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0;});
   state.answers=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0]; state.answerLog=[]; state.active=[]; state.phase="lobby"; state.idx=0; state.timeLeft=state.timerDur;
   state.round=1; state.inSession=false; /* v82: a new session starts again at Round 1 */
@@ -4663,12 +4786,13 @@ function miniElHTML(screen,key,e){
       var lbPlaces=["1st place","2nd place","3rd place"], lbMedals=["medal-gold","medal-silver","medal-bronze"];
       var lbCard=function(en,li){return '<div class="lbtv-card place-'+(li+1)+'"><div class="lbtv-medal '+lbMedals[li]+'">'+(li+1)+'</div><div class="lbtv-place">'+lbPlaces[li]+'</div><div class="lbtv-name">'+esc(en.name)+'</div><div class="lbtv-avg">'+fmtSecs(en.avg)+'<small>Avg correct time</small></div><div class="lbtv-stats"><div><b>'+fmtSecs(en.fastest)+'</b><small>Fastest</small></div><div><b>'+en.games+'</b><small>Games</small></div><div><b>'+en.wins+'</b><small>Wins</small></div><div><b>'+en.totalCorrect+'</b><small>Correct</small></div></div></div>';};
       if(lbLoaded&&lbTotalSessions>0&&lbRows.length){
-        sample='<div class="lbtv-podium" style="white-space:normal;margin-top:0">'+lbRows.slice(0,3).map(lbCard).join("")+'</div>';
+        sample='<div class="lb-stack" style="white-space:normal">'+lbOverallHTML()+'<div class="lbtv-podium" style="white-space:normal;margin-top:0">'+lbRows.slice(0,3).map(lbCard).join("")+'</div></div>'; /* v95: the preview stacks the REAL overall-winner banner above the podium, exactly as leaderboardStageHTML renders it on the TV */
       } else if(lbLoaded&&lbTotalSessions>0){
-        sample='<p class="lbtv-empty" style="white-space:normal;margin-top:0">No timed correct answers recorded yet.<br>Play a game to the end and the three fastest players will stand here.</p>';
+        sample=lbOverallHTML()+'<p class="lbtv-empty" style="white-space:normal;margin-top:0">No timed correct answers recorded yet.<br>Play a game to the end and the three fastest players will stand here.</p>';
       } else {
         var lbSample=[{name:"Amaya Perera",avg:2.4,fastest:1.8,games:5,wins:3,totalCorrect:24},{name:"Kasun Fernando",avg:3.1,fastest:2.2,games:5,wins:1,totalCorrect:21},{name:"Nethmi Silva",avg:3.6,fastest:2.5,games:4,wins:1,totalCorrect:18}];
-        sample='<div class="lbtv-podium" style="white-space:normal;margin-top:0">'+lbSample.map(lbCard).join("")+'</div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.5em">Sample leaderboard — the real players show here</div>';
+        var lbSampleOverall={name:"Amaya Perera",score:80,avg:2.4,round:1,tieBroken:false,rounds:[{name:"Amaya Perera",score:80,avg:2.4,round:1},{name:"Kasun Fernando",score:60,avg:3.1,round:2},{name:"Nethmi Silva",score:70,avg:3.6,round:3}]}; /* v95: sample overall winner for the no-saved-games fallback only, labelled as sample by the line under the podium */
+        sample='<div class="lb-stack" style="white-space:normal">'+lbOverallHTML(lbSampleOverall)+'<div class="lbtv-podium" style="white-space:normal;margin-top:0">'+lbSample.map(lbCard).join("")+'</div></div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.5em">Sample leaderboard — the real players show here</div>';
       }
     }
   } else {
@@ -5305,8 +5429,8 @@ var ctlStopEl=$("ctlStop"); if(ctlStopEl)ctlStopEl.addEventListener("click",func
 $("ctlPause").addEventListener("click",function(){togglePause();});
 document.querySelectorAll("#gameModeSeg button").forEach(function(b){b.addEventListener("click",function(){setGameMode(b.getAttribute("data-gamemode"),true);});});
 $("ctlReveal").addEventListener("click",function(){if(state.phase==="playing")revealAnswer();else toast("Reveal works while a question is live");});
-$("ctlNext").addEventListener("click",function(){clearAutoAdvance();if(state.phase==="reveal"){if(state.idx<getTotal()-1)nextQuestion();else finishGame();}else if(state.phase==="finished"){toast("Game finished — Start or Restart to play again");}else toast("Next works after Reveal");});
-$("ctlHardReset").addEventListener("click",function(){if(curSess&&state.answerLog.length){saveSessionRecord(state.phase==="finished"?"finished":"ended");}curSess=null;clearAutoAdvance();stopTimer();state.paused=false;state.sessionId++;state.winnerName=null;live.ready=[false,false];state.players=[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}];state.answers=[null,null];state.answerTimes=[null,null];state.answerLog=[];state.active=[];state.phase="lobby";state.idx=0;state.round=1;state.inSession=false;render();toast("Everything reset — scores, players and game back to lobby");});
+$("ctlNext").addEventListener("click",function(){clearAutoAdvance();if(state.phase==="reveal"){if(state.idx<getTotal()-1)nextQuestion();else finishGame();}else if(state.phase==="finished"){if(roundWinnerPending)advanceToNextRound();else toast("Game finished — Start or Restart to play again");}else toast("Next works after Reveal");}); /* v94: on a round winner screen (rounds 1–2), Next takes the owed move to the next round — the Manual-mode counterpart of the Automatic winner dwell */
+$("ctlHardReset").addEventListener("click",function(){if(curSess&&state.answerLog.length){saveSessionRecord(state.phase==="finished"?"finished":"ended");}curSess=null;clearAutoAdvance();cancelRoundAdvance();stopTimer();state.paused=false;state.sessionId++;state.winnerName=null;live.ready=[false,false];state.players=[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}];state.answers=[null,null];state.answerTimes=[null,null];state.answerLog=[];state.active=[];state.phase="lobby";state.idx=0;state.round=1;state.inSession=false;render();toast("Everything reset — scores, players and game back to lobby");});
 /* v78: the Timer style listener moved into renderInspector() — the
    control now lives in the Timer layer's own properties. */
 document.querySelectorAll("#timeoutSeg button").forEach(function(b){b.addEventListener("click",function(){state.timeoutMode=b.getAttribute("data-timeout");render();toast(state.timeoutMode==="reveal"?"Time-up will auto-reveal the answer":"Time-up will wait for Admin to reveal");});});
@@ -5624,7 +5748,7 @@ function leaderboardStageHTML(){
   else if(d.els.logo&&d.els.logo.show)h+='<div class="stage-el" style="'+elStyle(d.els.logo)+'"><div class="stage-logo" style="font-family:Montserrat;font-weight:900;font-size:1.1em;opacity:.7">YOUR LOGO</div></div>';
   if(d.els.headline&&d.els.headline.show)h+='<div class="stage-el" style="'+elStyle(d.els.headline)+'"><div><div class="lbtv-kicker">🏆 Leaderboard</div><h1 class="lbtv-title">'+esc(d.headline||"Fastest Players — All Time")+'</h1></div></div>';
   if(d.els.status&&d.els.status.show)h+='<div class="stage-el" style="'+elStyle(d.els.status)+'"><p class="lbtv-sub" id="lbTvStatus">'+esc(lbStatusText())+'</p></div>';
-  if(d.els.podium&&d.els.podium.show)h+='<div class="stage-el lb-podium-el" style="'+elStyle(d.els.podium)+'"><div class="lbtv-podium" id="lbTvPodium">'+lbPodiumHTML()+'</div></div>';
+  if(d.els.podium&&d.els.podium.show)h+='<div class="stage-el lb-podium-el" style="'+elStyle(d.els.podium)+'"><div class="lb-stack">'+(lbTvLoaded?lbOverallHTML():"")+'<div class="lbtv-podium" id="lbTvPodium">'+lbPodiumHTML()+'</div></div></div>'; /* v95: the overall-winner banner stacks directly above the podium inside the podium layer — same position, scale and visibility as the podium it sits alongside */
   return h;
 }
 function renderLeaderboardTV(){
@@ -5643,6 +5767,7 @@ function startLeaderboardTV(){
     if(val&&typeof val==="object"){Object.keys(val).forEach(function(k){if(val[k]&&typeof val[k]==="object")list.push(val[k]);});}
     lbTvTotal=list.length;
     lbTvRows=computeLeaderboard(list);
+    lbOverallWinner=computeOverallWinner(list); /* v95: same records, same listener — the overall winner refreshes exactly when the podium does */
     lbTvLoaded=true; lbTvError="";
     renderLeaderboardTV();
   },function(){if(!lbTvLoaded){lbTvError="Couldn't reach the game server — check this screen's internet connection.";renderLeaderboardTV();}});
@@ -5656,6 +5781,110 @@ function startLeaderboardTV(){
    out of the speed ranking rather than guessed at. Names are per-game
    and never carried over, so ranking is by recorded name as-is. */
 var lbBusy=false, lbRows=[], lbTotalSessions=0, lbLoaded=false;
+/* ================= OVERALL WINNER (v95) =================
+   The best across all 3 rounds of a full series. Each round already
+   saves its own finished session record (v86) carrying its round
+   number and its winner — decided by the v93 rule (highest score,
+   tie broken by faster average correct-answer time). The overall
+   winner is the best of those three round winners: highest score
+   wins, and if two round winners tie on score, the faster average
+   correct-answer time wins — the same v93 tie-break, applied to
+   each round winner's OWN round (their score and their average in
+   the round they won; names are set fresh each round, v94, so
+   rounds are compared as rounds, never merged by name).
+   The series comes from the saved records only: the latest group of
+   finished records that holds a Round 1, a Round 2 and a Round 3
+   (grouped by room + day, with a plain latest-trio fallback when the
+   group keys do not line up). It stays the overall winner until a
+   newer series completes all three rounds. Pure computation from
+   the records already read for the leaderboard — no new reads, no
+   listeners, no writes. */
+var lbOverallWinner=null; /* {name,score,avg,round,tieBroken,rounds:[{name,score,avg,round}…]} — shared by the Leaderboard TV, Admin and the designer preview; refreshed wherever sessions are already read */
+function sessionTimeMs(r){
+  var v=r&&(r.finished_at||r.updated_at||r.started_at);
+  if(typeof v==="number"&&isFinite(v))return v;
+  var t=Date.parse(v||"");
+  return isFinite(t)?t:0;
+}
+/* One round's winner as a comparable entry — null when the round
+   had no winner (a genuine tie records "Tie") or the winner's name
+   matches neither recorded player, in which case no score can be
+   attributed and nothing is guessed. */
+function sessionWinnerEntry(r){
+  if(!r||typeof r!=="object")return null;
+  var w=typeof r.winner==="string"?r.winner.trim():"";
+  if(!w||w.toLowerCase()==="tie")return null;
+  var names=[String(r.player1_name||"Team 1"),String(r.player2_name||"Team 2")];
+  var idx=w===names[0]?0:(w===names[1]?1:-1);
+  if(idx===-1)return null;
+  var rawScore=idx===0?r.player1_score:r.player2_score;
+  var score=(typeof rawScore==="number"&&isFinite(rawScore))?rawScore:(parseFloat(rawScore)||0);
+  var sum=0,n=0;
+  (r.answers||[]).forEach(function(en){
+    if(!en||en.player!==idx||!en.isCorrect)return;
+    var t=en.time;
+    if(typeof t!=="number"||!isFinite(t)||t<0)return;
+    sum+=t; n++;
+  });
+  return {name:w,score:score,avg:n?sum/n:null,round:r.round};
+}
+function computeOverallWinner(sessions){
+  var finished=(sessions||[]).filter(function(r){return r&&typeof r==="object"&&r.status==="finished"&&(r.round===1||r.round===2||r.round===3);});
+  if(!finished.length)return null;
+  var bestSeries=null; /* {byRound:{1:r,2:r,3:r},completedMs} */
+  function consider(records){
+    var byRound={};
+    records.forEach(function(r){
+      var cur=byRound[r.round];
+      if(!cur||sessionTimeMs(r)>=sessionTimeMs(cur))byRound[r.round]=r;
+    });
+    if(!(byRound[1]&&byRound[2]&&byRound[3]))return;
+    var ms=sessionTimeMs(byRound[3]);
+    if(!bestSeries||ms>=bestSeries.completedMs)bestSeries={byRound:byRound,completedMs:ms};
+  }
+  var groups={};
+  finished.forEach(function(r){var k=String(r.room_code||"")+"|"+String(r.session_date||"");(groups[k]=groups[k]||[]).push(r);});
+  Object.keys(groups).forEach(function(k){consider(groups[k]);});
+  if(!bestSeries)consider(finished); /* fallback: the latest Round 1+2+3 trio even if room/day keys differ between records */
+  if(!bestSeries)return null;
+  var entries=[];
+  [1,2,3].forEach(function(rd){var e=sessionWinnerEntry(bestSeries.byRound[rd]);if(e)entries.push(e);});
+  if(!entries.length)return null;
+  var sorted=entries.slice().sort(function(a,b){
+    if(b.score!==a.score)return b.score-a.score; /* highest score wins */
+    var avA=a.avg===null?Infinity:a.avg, avB=b.avg===null?Infinity:b.avg;
+    if(avA!==avB)return avA-avB; /* tied score — faster average correct-answer time wins (v93) */
+    return a.round-b.round;
+  });
+  var winner=sorted[0];
+  var winnerAvg=winner.avg===null?Infinity:winner.avg;
+  var tieBroken=entries.some(function(e){return e!==winner&&e.score===winner.score&&((e.avg===null?Infinity:e.avg)!==winnerAvg);});
+  return {name:winner.name,score:winner.score,avg:winner.avg,round:winner.round,tieBroken:tieBroken,rounds:entries};
+}
+/* The TV banner — the winner's set name, their score, the round they
+   won, their average when it is known, the v93 tie-break note when
+   speed decided it, and the three round winners it was picked from. */
+function lbOverallHTML(overall){
+  var o=overall===undefined?lbOverallWinner:overall;
+  if(!o)return "";
+  var roundsLine=o.rounds.map(function(e){return "Round "+e.round+": "+esc(e.name)+" — "+e.score+" pts";}).join(" · ");
+  return '<div class="lbtv-overall" id="lbTvOverallWinner" data-overall-name="'+esc(o.name)+'" data-overall-score="'+o.score+'" data-overall-round="'+o.round+'">'
+    +'<div class="ov-kicker">🏆 Overall Winner — Best Across All 3 Rounds</div>'
+    +'<div class="ov-name">'+esc(o.name)+'</div>'
+    +'<div class="ov-meta">Won <b>Round '+o.round+'</b> · <b>'+o.score+' points</b>'+(o.avg!==null&&o.avg!==undefined?(' · Avg correct time <b>'+fmtSecs(o.avg)+'</b>'):"")+'</div>'
+    +(o.tieBroken?'<div class="ov-tie">Tied on points — wins on average answer speed</div>':"")
+    +'<div class="ov-rounds">'+roundsLine+'</div></div>';
+}
+function adminOverallHTML(){
+  var o=lbOverallWinner;
+  if(!o)return "";
+  var roundsLine=o.rounds.map(function(e){return "Round "+e.round+": "+esc(e.name)+" — "+e.score+" pts"+(e.avg!==null&&e.avg!==undefined?(" · avg "+fmtSecs(e.avg)):"");}).join(" · ");
+  return '<div class="lb-overall-admin" id="lbOverallWinnerAdmin" data-overall-name="'+esc(o.name)+'" data-overall-score="'+o.score+'" data-overall-round="'+o.round+'">'
+    +'<div class="ov-kicker">🏆 Overall Winner — Best Across All 3 Rounds</div>'
+    +'<div class="ov-name">'+esc(o.name)+'</div>'
+    +'<div class="ov-meta">Won <b>Round '+o.round+'</b> · <b>'+o.score+' points</b>'+(o.avg!==null&&o.avg!==undefined?(' · Avg correct time <b>'+fmtSecs(o.avg)+'</b>'):"")+(o.tieBroken?' · <b>Tied on points — wins on average answer speed</b>':"")+'</div>'
+    +'<div class="ov-rounds">Latest completed series — '+roundsLine+'</div></div>';
+}
 function computeLeaderboard(sessions){
   var byName={};
   function entryFor(name){
@@ -5710,9 +5939,9 @@ function renderLeaderboard(){
   }
   if(lbBusy){box.innerHTML='<p style="font-size:13px;color:var(--muted)">Loading leaderboard…</p>';return;}
   if(!lbLoaded){box.innerHTML="";return;}
-  if(!lbRows.length){box.innerHTML='<p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin:0">No timed correct answers recorded yet. Play a game to the end and the fastest players will appear here.</p>';return;}
+  if(!lbRows.length){box.innerHTML=adminOverallHTML()+'<p style="font-size:13.5px;color:var(--muted);line-height:1.6;margin:0">No timed correct answers recorded yet. Play a game to the end and the fastest players will appear here.</p>';return;}
   var medals=["🥇","🥈","🥉"];
-  var h='<table class="lb-table"><thead><tr><th>#</th><th>Player</th><th class="num">Avg correct time</th><th class="num">Fastest single</th><th class="num">Games</th><th class="num">Wins</th><th class="num">Total correct</th></tr></thead><tbody>';
+  var h=adminOverallHTML()+'<table class="lb-table"><thead><tr><th>#</th><th>Player</th><th class="num">Avg correct time</th><th class="num">Fastest single</th><th class="num">Games</th><th class="num">Wins</th><th class="num">Total correct</th></tr></thead><tbody>';
   lbRows.forEach(function(e,i){
     h+='<tr><td class="lb-rank-cell" data-label="Rank"><span class="lb-rank'+(i<3?" top":"")+'">'+(medals[i]||(i+1))+'</span></td>'
       +'<td data-label="Player"><span class="lb-name">'+esc(e.name)+'<small>'+e.timedCorrect+' timed correct answer'+(e.timedCorrect===1?"":"s")+'</small></span></td>'
@@ -5736,6 +5965,7 @@ function loadLeaderboard(){
     if(val&&typeof val==="object"){Object.keys(val).forEach(function(k){if(val[k]&&typeof val[k]==="object")list.push(val[k]);});}
     lbTotalSessions=list.length;
     lbRows=computeLeaderboard(list);
+    lbOverallWinner=computeOverallWinner(list); /* v95: the Admin banner and the TV banner are computed from the same records by the same function, so they always name the same overall winner */
     renderLeaderboard(); return true;
   }).catch(function(){lbBusy=false;lbLoaded=true;renderLeaderboard();var st=$("lbStatus");if(st)st.innerHTML="⚠️ Couldn't reach Firebase — tap Refresh.";return false;});
 }
