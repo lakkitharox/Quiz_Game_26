@@ -957,7 +957,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v98";
+var BUILD_VERSION="Build v99";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1291,6 +1291,12 @@ var hostLinkDown=false, hostLinkDownAt=0, hostResumePending=false, followerResum
 var HOST_HOLD_WATCHDOG_MS=30000; /* v98: how long the host's link-loss hold may sit without a successful resume before the host retries the resume on its own — long enough that a real reconnect would have completed, short enough that a game does not sit frozen. The watchdog is a LOCAL timer only: it checks local flags/timestamps, makes no server calls while the hold is fresh, and when the hold is stale it makes ONE retry through the existing resume path (re-attach the ONE room listener, re-read only the small room row), then waits again. No polling, no heartbeat, no retry storm. */
 var FOLLOWER_STUCK_TIMEOUT_MS=10000; /* v98: how long past the end of its fallback-reveal dwell a follower waits for the host's authoritative reveal before it understands the host is stuck and moves to the next question on its own (local qList, display + interaction only). Long enough that a healthy-but-slow host whose reveal is only a few seconds late never triggers a premature advance. */
 var hostHoldWatchdogTimer=null, hostHoldWatchdogBaseAt=0; /* v98: the watchdog's one local timer and the stamp its current wait is counted from (the hold's start, then each retry) */
+var HOST_AUTO_RELOAD_MS=20000; /* v99: no host game progress for this long while a game is in progress = the host is stuck and reloads itself — twice the healthy Automatic gap (10s countdown, then 10s dwell), so a healthy game never triggers it; 10s would equal the normal gap and reload a healthy host on nearly every question */
+var HOST_AUTO_RELOAD_MIN_INTERVAL_MS=120000; /* v99: at most one auto-reload per 2 minutes, persisted across the reload itself, so a host that freezes again straight after reloading cannot reload-loop; the v98 hold watchdog (30s) remains the fallback inside that window */
+var HOST_AUTO_RELOAD_AT_KEY="tfq-host-auto-reload-at-v99";
+var HOST_AUTO_RELOAD_RESUME_KEY="tfq-host-auto-reload-resume-v99";
+var hostLastProgressAt=Date.now(), hostProgressWaitMs=HOST_AUTO_RELOAD_MS; /* v99: last time THIS host tab made game progress (reveal / advance / confirmed room write) and how long the next progress may legitimately take from there — a longer question timer legitimately waits longer, captured when the progress is stamped */
+var hostAutoReloadFired=false, hostAutoReloadResumePending=false; /* v99: one reload per page load; a resume from the saved room row is in flight after an auto-reload */
 var connCycleInProgress=false, writeReconnectTried=false, tabHiddenAt=0;
 /* ================= PER-TAB HOST IDENTITY (v42) =================
    The single-host guard needs to tell TABS apart, but v41 made
@@ -2340,7 +2346,7 @@ function writeRoomState(){
   upd.ts=Date.now(); upd.hostTab=tabId; upd.lastWriter=tabId; upd.hostSeq=++hostWriteSeq;
   upd.hostClaim={tab:tabId,at:upd.ts}; /* v57: the single-host claim rides with every host write — see hostCreateRoom / stepDownHost */
   return r.update(fbClean(upd)).then(function(){
-    markRoomsOk(); live.lastWriteOkAt=Date.now(); live.lastWriteFailedAt=0; live.roomWriteFails=0; live.roomWriteErrorShown=false; live.claimAt=upd.ts; writeReconnectTried=false; clearLiveError();
+    markRoomsOk(); live.lastWriteOkAt=Date.now(); live.lastWriteFailedAt=0; live.roomWriteFails=0; live.roomWriteErrorShown=false; live.claimAt=upd.ts; writeReconnectTried=false; clearLiveError(); markHostProgress(); /* v99: a confirmed room write is game progress for the auto-refresh safety net */
     live.lastSentHost=cur;
     if(live.extraDelta===extra)live.extraDelta=null;
     return true;
@@ -2546,11 +2552,259 @@ function hostHoldWatchdogTick(){
   }
   armHostHoldWatchdog(); /* if this retry also delivers nothing, the next one comes after another full wait */
 }
+/* ================= v99: HOST AUTO-REFRESH SAFETY NET =================
+   The 6 Dec freeze on v98: the host stayed frozen even though the
+   v98 hold watchdog should have retried the resume after 30s — the
+   follower iPads moved on by themselves, the host itself did not.
+   This is the last-resort net under everything else: the host tab
+   stamps every moment it makes game progress (a reveal, an advance,
+   a confirmed room write — markHostProgress), and ONE local 1-second
+   timer reads only those local stamps. If a game is in progress and
+   no progress has been made for HOST_AUTO_RELOAD_MS (20s — twice the
+   healthy Automatic gap of a 10s countdown then a 10s dwell, so a
+   healthy game never triggers it), the host reloads its own page.
+   A reload clears any stuck local state — a stuck hold, a dead game
+   loop, a throttled timer — whatever the cause. The check makes no
+   server calls: it is not a poll and not a heartbeat.
+   Guards, so it can never fire on an intentional wait:
+   · never in the lobby, never while Admin's Pause is on;
+   · never in Manual mode while the game waits for Admin's Next tap
+     (a Manual reveal, or a round winner waiting for Admin) — only
+     Automatic play, and a Manual question countdown the host itself
+     is driving, count as progress owed;
+   · never while a no-timer question simply waits for answers;
+   · a longer question timer legitimately waits longer — the wait
+     captured at the last progress stamp covers it;
+   · at most one auto-reload per 2 minutes, persisted across the
+     reload itself, so it cannot reload-loop. With a 20s threshold
+     the reload is the first recovery for a stuck hold (before the
+     v98 watchdog's 30s retry); the watchdog remains the fallback
+     while a reload is rate-limited.
+   The reload resumes the game from the saved room row: before
+   reloading, the host leaves a small same-tab note (room code, the
+   screen it was showing, its session record and answer log — local
+   storage only, nothing sent anywhere), and on load
+   beginHostAutoReloadResume re-reads ONLY the small room row,
+   adopts the saved game (phase, question, scores, players, seats)
+   and restarts the held clock. The design comes from the v91
+   device cache exactly as on any manual refresh — no design files
+   are shared or downloaded by the reload or the resume. */
+function markHostProgress(){
+  hostLastProgressAt=Date.now();
+  hostProgressWaitMs=HOST_AUTO_RELOAD_MS;
+  if(state.phase==="playing"&&!(state.answers[0]!==null&&state.answers[1]!==null)){
+    /* The next progress owed is this question's reveal, due when
+       the countdown runs out: a longer time left when the stamp
+       lands waits legitimately longer than 20s. Both answers in
+       means the reveal is due in under a second whatever the
+       timer says. */
+    var waitSecs=(typeof state.timeLeft==="number"&&isFinite(state.timeLeft)?state.timeLeft:0)+10;
+    hostProgressWaitMs=Math.max(HOST_AUTO_RELOAD_MS,waitSecs*1000);
+  }
+}
+function hostAutoReloadOwed(){
+  if(live.mode!=="host"||!live.code||live.claimPending||live.claimLost)return false; /* only the tab driving the game */
+  if(state.paused)return false; /* Admin's Pause is an intentional hold */
+  if(state.phase==="playing")return state.timerDur>0||(state.answers[0]!==null&&state.answers[1]!==null); /* a no-timer question waiting for answers is intentional too */
+  if(state.phase==="reveal")return state.gameMode==="auto"; /* Manual reveal waits for Admin's Next tap */
+  if(state.phase==="finished")return !!roundWinnerPending&&state.gameMode==="auto"; /* a round winner in Manual waits for Admin; a final winner owes nothing */
+  return false; /* lobby — no game to save */
+}
+function hostAutoReloadLastAt(){
+  var best=0;
+  try{if(window.localStorage)best=Math.max(best,+localStorage.getItem(HOST_AUTO_RELOAD_AT_KEY)||0);}catch(e){}
+  try{if(window.sessionStorage)best=Math.max(best,+sessionStorage.getItem(HOST_AUTO_RELOAD_AT_KEY)||0);}catch(e){}
+  return best;
+}
+function hostAutoReloadTick(){
+  try{
+    if(hostAutoReloadFired)return;
+    if(!hostAutoReloadOwed()){markHostProgress();return;} /* intentional waits never accumulate towards a reload */
+    var now=Date.now();
+    if(now-hostLastProgressAt<hostProgressWaitMs)return; /* progress is not overdue yet */
+    if(now-hostAutoReloadLastAt()<HOST_AUTO_RELOAD_MIN_INTERVAL_MS)return; /* rate-limited — the v98 watchdog is the fallback in this window */
+    hostAutoReloadFired=true;
+    try{if(window.localStorage)localStorage.setItem(HOST_AUTO_RELOAD_AT_KEY,String(now));}catch(e){}
+    try{if(window.sessionStorage)sessionStorage.setItem(HOST_AUTO_RELOAD_AT_KEY,String(now));}catch(e){}
+    storeHostAutoReloadResume(now);
+    location.reload();
+  }catch(e){}
+}
+function storeHostAutoReloadResume(now){
+  var rec={code:live.code,tab:tabId,view:(typeof currentView!=="undefined"?currentView:"admin"),at:now,
+    timeLeft:state.timeLeft,questionStartedAt:state.questionStartedAt,revealStartedAt:revealStartedAt,
+    roundWinnerStartedAt:(typeof roundWinnerStartedAt!=="undefined"?roundWinnerStartedAt:0),
+    roundWinnerPending:(typeof roundWinnerPending!=="undefined"?!!roundWinnerPending:false),
+    seqCounter:state.seqCounter,curSess:(typeof curSess!=="undefined"&&curSess)?clone(curSess):null,
+    answerLog:clone(state.answerLog||[])};
+  var raw=JSON.stringify(rec);
+  try{if(window.sessionStorage)sessionStorage.setItem(HOST_AUTO_RELOAD_RESUME_KEY,raw);}catch(e){}
+  try{if(window.localStorage)localStorage.setItem(HOST_AUTO_RELOAD_RESUME_KEY,raw);}catch(e){}
+}
+function clearHostAutoReloadResume(){
+  try{if(window.sessionStorage)sessionStorage.removeItem(HOST_AUTO_RELOAD_RESUME_KEY);}catch(e){}
+  try{if(window.localStorage)localStorage.removeItem(HOST_AUTO_RELOAD_RESUME_KEY);}catch(e){}
+}
+function readHostAutoReloadResume(){
+  var raws=[];
+  try{if(window.sessionStorage)raws.push(sessionStorage.getItem(HOST_AUTO_RELOAD_RESUME_KEY));}catch(e){}
+  try{if(window.localStorage)raws.push(localStorage.getItem(HOST_AUTO_RELOAD_RESUME_KEY));}catch(e){}
+  for(var i=0;i<raws.length;i++){
+    if(!raws[i])continue;
+    var rec=null;
+    try{rec=JSON.parse(raws[i]);}catch(e){continue;}
+    if(!rec||rec.tab!==tabId||typeof rec.at!=="number")continue; /* another tab's note is not this tab's to resume */
+    if(Date.now()-rec.at>5*60*1000){clearHostAutoReloadResume();return null;} /* stale — the reload it belonged to is long past */
+    rec.code=normalizeCode(rec.code||"");
+    if(rec.code.length<3)continue;
+    return rec;
+  }
+  return null;
+}
+function failHostAutoReloadResume(code,msg,blocked){
+  hostAutoReloadResumePending=false;
+  clearHostAutoReloadResume();
+  live.mode="offline"; live.code=null; live.connected=false; live.claimPending=false; live.lastSentHost=null;
+  if(blocked)hostBlocked={code:code,at:Date.now()};
+  setLiveError(msg);
+  renderAdminRoomPanel(); updateLiveUI(); render();
+  if(typeof currentView!=="undefined"&&currentView==="host")maybeHostViewer(); /* the TV can still follow the room as a viewer */
+}
+function adoptSavedGameForResume(pl,rec){
+  /* Adopt the saved room row as this tab's host game — the same
+     fields the host published (hostOwnedState), read back. Returns
+     false when the row does not hold a resumable game, so the caller
+     can fail honestly instead of publishing anything over it. */
+  function num(v){return (typeof v==="number"&&isFinite(v))?v:null;}
+  var idx=num(pl.idx); if(idx===null||idx<0)return false; idx=Math.floor(idx);
+  var round=num(pl.round); round=(round!==null&&round>=1&&round<=3)?Math.floor(round):1;
+  var qs=[];
+  if(pl.qList&&typeof pl.qList==="object"){
+    Object.keys(pl.qList).filter(function(k){return /^\d+$/.test(k);}).sort(function(a,b){return (+a)-(+b);}).forEach(function(k){
+      var e=pl.qList[k]||{}; qs.push({text:typeof e.t==="string"?e.t:"",answer:e.a===true,why:typeof e.w==="string"?e.w:""});
+    });
+  }
+  if(qs.length<=idx||!qs[idx]||!qs[idx].text){
+    var fromBank=roundQuestions(round);
+    if(fromBank.length>idx&&fromBank[idx]&&fromBank[idx].text)qs=fromBank;
+  }
+  if((pl.phase==="playing"||pl.phase==="reveal")&&(qs.length<=idx||!qs[idx]||!qs[idx].text))return false;
+  if(!qs.length){var totalN=num(pl.total); totalN=(totalN!==null&&totalN>0)?Math.floor(totalN):idx+1; for(var qi=0;qi<totalN;qi++)qs.push({text:"",answer:false});}
+  state.phase=pl.phase; state.idx=idx; state.round=round;
+  state.inSession=!!pl.inSession;
+  if(num(pl.sessionId)!==null)state.sessionId=pl.sessionId;
+  state.winnerName=(typeof pl.winnerName==="string"&&pl.winnerName)?pl.winnerName:null;
+  state.active=qs;
+  for(var i=0;i<2;i++){
+    var p=(pl.players&&pl.players[i])||{};
+    state.players[i]={name:(typeof p.name==="string"&&p.name)?String(p.name).slice(0,18):("Team "+(i+1)),
+      score:num(p.score)||0,correct:num(p.correct)||0,streak:num(p.streak)||0};
+  }
+  state.pAns=[(pl.pAns&&pl.pAns[0])||null,(pl.pAns&&pl.pAns[1])||null];
+  state.answers=[null,null];
+  for(var ai=0;ai<2;ai++){
+    var pa=state.pAns[ai];
+    if(pa&&pa.q===idx&&typeof pa.v==="boolean")state.answers[ai]=pa.v;
+    else if(pl.phase==="reveal"&&pl.playerAnswers&&typeof pl.playerAnswers[ai]==="boolean")state.answers[ai]=pl.playerAnswers[ai];
+  }
+  state.answerTimes=fbArr(pl.answerTimes,2,null);
+  state.answerSeq=fbArr(pl.answerSeq,2,null);
+  state.lastGain=fbArr(pl.lastGain,2,0);
+  if(num(pl.timerDur)!==null)state.timerDur=pl.timerDur;
+  state.timeLeft=(num(rec.timeLeft)!==null&&rec.timeLeft>=0)?rec.timeLeft:((num(pl.timeLeft)!==null&&pl.timeLeft>=0)?pl.timeLeft:state.timerDur);
+  if(num(pl.points)!==null)state.points=pl.points;
+  if(num(pl.roundSize)!==null)state.roundSize=pl.roundSize;
+  if(pl.orderMode)state.orderMode=pl.orderMode;
+  if(pl.timerStyle)state.timerStyle=pl.timerStyle;
+  if(pl.timeoutMode)state.timeoutMode=pl.timeoutMode;
+  if(pl.gameMode==="auto"||pl.gameMode==="manual")state.gameMode=pl.gameMode;
+  state.paused=!!pl.paused;
+  if(pl.strict2p!==undefined)state.strict2p=!!pl.strict2p;
+  if(pl.buttonStyle)state.buttonStyle=pl.buttonStyle;
+  if(num(pl.buttonScale)!==null)state.buttonScale=pl.buttonScale;
+  if(pl.trueColor)state.trueColor=pl.trueColor;
+  if(pl.falseColor)state.falseColor=pl.falseColor;
+  if(pl.trueLabel)state.trueLabel=pl.trueLabel;
+  if(pl.falseLabel)state.falseLabel=pl.falseLabel;
+  /* The held clocks keep the time they had left when the reload
+     fired: their stamps move forward by the reload gap only, so a
+     dwell that had already run out while the host was frozen still
+     advances straight away on resume. */
+  var shift=Math.min(Math.max(0,Date.now()-rec.at),15000);
+  state.questionStartedAt=(num(rec.questionStartedAt)&&rec.questionStartedAt>0)?rec.questionStartedAt+shift:Date.now();
+  revealStartedAt=(pl.phase==="reveal"&&num(rec.revealStartedAt)&&rec.revealStartedAt>0)?rec.revealStartedAt+shift:(pl.phase==="reveal"?Date.now():0);
+  roundWinnerPending=(pl.phase==="finished")&&((typeof rec.roundWinnerPending==="boolean")?rec.roundWinnerPending:(state.inSession&&round<3));
+  roundWinnerStartedAt=(roundWinnerPending&&num(rec.roundWinnerStartedAt)&&rec.roundWinnerStartedAt>0)?rec.roundWinnerStartedAt+shift:(roundWinnerPending?Date.now():0);
+  state.seqCounter=(num(rec.seqCounter)!==null)?rec.seqCounter:Math.max(state.answerSeq[0]||0,state.answerSeq[1]||0);
+  state.answerLog=Array.isArray(rec.answerLog)?clone(rec.answerLog):[];
+  curSess=(rec.curSess&&typeof rec.curSess.id==="string")?clone(rec.curSess):null; /* the round's own session record continues — never a second record for the same round */
+  live.occupied=fbArr(pl.occupied,2,null);
+  live.ready=fbArr(pl.ready,2,false).map(function(v){return !!v;});
+  live.lastSeen=[live.occupied[0]?Date.now():0,live.occupied[1]?Date.now():0];
+  live.extraDelta=null; live.lastSentHost=null; live.startPending=false;
+  if(num(pl.hostSeq)!==null&&pl.hostSeq>hostWriteSeq)hostWriteSeq=pl.hostSeq; /* continue the row's write count, never below it */
+  live.claimAt=(pl.hostClaim&&num(pl.hostClaim.at))||num(pl.ts)||0;
+  live.lastRowAt=Date.now();
+  live.lastRowHost={tab:(pl.hostClaim&&pl.hostClaim.tab)||pl.hostTab||null,at:live.claimAt,ts:num(pl.ts)||0,hostSeq:num(pl.hostSeq)};
+  localRevealIdx=-1; localRevealStartedAt=0; localAdvanceIdx=-1; followerContinuingOwn=false;
+  hostLinkDown=false; hostLinkDownAt=0; hostResumePending=false; clearHostHoldWatchdog();
+  autoStartFiredKey=live.code+"|"+state.sessionId; /* this session is already running — it never auto-starts twice */
+  markHostProgress();
+  return true;
+}
+function beginHostAutoReloadResume(){
+  /* On load after an auto-reload: re-enter as the room's host from
+     the saved row. One small read of rooms/<code> — the normal
+     page-load request; the design stands on the device cache. */
+  var rec=readHostAutoReloadResume();
+  if(!rec)return null;
+  hostAutoReloadResumePending=true;
+  live.mode="host"; live.code=rec.code; live.connected=false;
+  live.claimPending=true; live.claimLost=false; live.lastSentHost=null; /* no writes until the saved game is adopted */
+  live.occupied=[null,null]; live.ready=[false,false]; live.lastSeen=[0,0];
+  var code=rec.code;
+  setTimeout(function(){
+    if(hostAutoReloadResumePending&&live.code===code)setLiveError("◌ The Host auto-refreshed after the game froze and is still waiting for Firebase to hand back the saved game — nothing is claimed until the room row arrives.");
+  },15000);
+  fetchRoomRow(code).then(function(row){
+    if(!hostAutoReloadResumePending||live.mode!=="host"||live.code!==code)return; /* left, closed or taken over meanwhile */
+    var pl=row&&row.state;
+    if(!pl||["playing","reveal","finished"].indexOf(pl.phase)===-1){
+      failHostAutoReloadResume(code,live.lastReadFailed
+        ?"✕ The Host auto-refreshed after the game froze, but Firebase did not hand back the saved game, so this tab has NOT resumed hosting and has written nothing. Tap Create Today's Room to try again."
+        :"✕ The Host auto-refreshed after the game froze, but the saved game is no longer in progress in the room, so this tab has not resumed hosting and has written nothing. Tap Create Today's Room to open the room.",false);
+      return;
+    }
+    var cl=pl.hostClaim;
+    if(cl&&cl.tab&&cl.tab!==tabId&&(Date.now()-(+cl.at||0))<CLAIM_STALE_MS){
+      failHostAutoReloadResume(code,"✕ The Host auto-refreshed after the game froze, but another Admin screen now holds the room's host claim in Firebase, so this tab has not resumed hosting and writes nothing. Keep using that screen, or tap “Take over this room” in the room panel to move hosting here.",true);
+      return;
+    }
+    if(!adoptSavedGameForResume(pl,rec)){
+      failHostAutoReloadResume(code,"✕ The Host auto-refreshed after the game froze, but the saved room row does not hold a complete game to resume, so this tab has not resumed hosting and has written nothing over it. Tap Create Today's Room to open the room.",false);
+      return;
+    }
+    hostAutoReloadResumePending=false;
+    clearHostAutoReloadResume();
+    live.claimPending=false;
+    if(socketConnected===false)holdHostGameForLinkLoss(); /* the link is really down — hold exactly as a drop holds, the reconnect resume restarts the clocks */
+    followDesign(code); /* stamp check only — the design on this device stands, nothing is downloaded */
+    hostSubscribeRow(); /* the ONE room listener, as on any host start */
+    if(!hostLinkDown){
+      writeRoomState().then(function(ok){if(ok&&live.mode==="host"&&live.code===code)toast("Host auto-refresh resumed the game from the saved room ✓");});
+      render();
+      finishHostResume(); /* restart the held clock: countdown, reveal dwell or round-winner dwell, from where it stopped */
+    } else render();
+    updateLiveUI(); renderAdminRoomPanel();
+  });
+  return rec;
+}
 function finishHostResume(){
   var downAt=hostLinkDownAt;
   var downtime=downAt?Math.max(0,Date.now()-downAt):0;
   hostLinkDown=false; hostLinkDownAt=0;
   clearHostHoldWatchdog(); /* v98: the resume completed — the watchdog stands down */
+  markHostProgress(); /* v99: a completed resume is progress — the auto-refresh clock starts from here */
   /* The held clocks resume where they stopped: stamps from before
      the drop move forward by the downtime, so the question's
      elapsed time and the reveal dwell do not silently include the
@@ -2611,7 +2865,7 @@ function stepDownHost(){
   var code=live.code;
   live.claimLost=true;
   detachRoomListener();
-  live.mode="offline"; live.code=null; live.connected=false; live.lastSentHost=null; live.claimPending=false; hostResumePending=false; hostLinkDown=false; hostLinkDownAt=0; clearHostHoldWatchdog(); /* v97: this tab no longer drives the game, so its link hold ends with the role · v98: and its watchdog with it */
+  live.mode="offline"; live.code=null; live.connected=false; live.lastSentHost=null; live.claimPending=false; hostResumePending=false; hostLinkDown=false; hostLinkDownAt=0; clearHostHoldWatchdog(); hostAutoReloadResumePending=false; /* v97: this tab no longer drives the game, so its link hold ends with the role · v98: and its watchdog with it · v99: and any auto-refresh resume with it */
   hostBlocked={code:code,at:Date.now()};
   setLiveError("✕ This tab stopped hosting QUIZ-"+(code||"")+" — another Admin screen holds the room's host claim in Firebase, and only one host is allowed. This tab now writes nothing, so it cannot overwrite the game. Keep using the other Admin screen, or tap “Take over this room” in the room panel to move hosting here.");
   renderAdminRoomPanel(); updateLiveUI(); render();
@@ -3752,7 +4006,7 @@ function disconnectLive(silent){
   
   live.lastSeen=[0,0]; 
   detachRoomListener();
-  live.mode="offline";live.code=null;live.connected=false;live.mySlot=null;live.wantSlot=null;live.assigned=false;live.occupied=[null,null];live.ready=[false,false];live.startPending=false;lastHostState=null;liveMyAnswer=null;hostBlocked=null;live.lastWriteOkAt=0;live.lastWriteFailedAt=0;live.lastReadOkAt=0;live.claimDone=false;live.claimStamp=0;live.readyStamp=null;live.answerStamp=null;live.lastRowHostSeq=null;live.lastRowTs=null;live.lastSentHost=null;live.claimAt=0;live.claimPending=false;live.seenSessionId=null;hostLinkDown=false;hostLinkDownAt=0;hostResumePending=false;followerResumePending=false;clearHostHoldWatchdog();followerContinuingOwn=false; /* v97: leaving the room ends any link hold/resume with the role · v98: its watchdog and any continuing-on-its-own state end with it too */
+  live.mode="offline";live.code=null;live.connected=false;live.mySlot=null;live.wantSlot=null;live.assigned=false;live.occupied=[null,null];live.ready=[false,false];live.startPending=false;lastHostState=null;liveMyAnswer=null;hostBlocked=null;live.lastWriteOkAt=0;live.lastWriteFailedAt=0;live.lastReadOkAt=0;live.claimDone=false;live.claimStamp=0;live.readyStamp=null;live.answerStamp=null;live.lastRowHostSeq=null;live.lastRowTs=null;live.lastSentHost=null;live.claimAt=0;live.claimPending=false;live.seenSessionId=null;hostLinkDown=false;hostLinkDownAt=0;hostResumePending=false;followerResumePending=false;clearHostHoldWatchdog();followerContinuingOwn=false;hostAutoReloadResumePending=false;clearHostAutoReloadResume(); /* v97: leaving the room ends any link hold/resume with the role · v98: its watchdog and any continuing-on-its-own state end with it too · v99: and any auto-refresh resume note with it */
   live.hasValidState=false; live.emptyRoom=false;
   if(wasPlayer){state.questions=clone(DEFAULT_QS);state.active=[];state.phase="lobby";state.idx=0;state.answers=[null,null];state.lastGain=[0,0];state.players=[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}];}
   updateLiveUI(); render();
@@ -4531,6 +4785,7 @@ function startGame(){
      of today's room; when it does start, the success message is shown only
      after the room's own send confirms the start state actually went out. */
   if(live.mode==="viewer"){toast("This tab is only following the game — press Start on the Admin tab that created the room");return;}
+  if(hostAutoReloadResumePending){toast("◌ The Host auto-refreshed and is resuming the saved game — Start waits until it lands");return;} /* v99: never start over a game that is being resumed */
   if(!getDb()){
     setLiveError("✕ Game NOT started — the live connection did not load in this tab, so a game started here would reach nobody. Check this device's internet connection, reload the page, create today's room, then press Start.");
     toast("✕ Game NOT started — live connection unavailable in this tab");
@@ -4607,6 +4862,7 @@ function startGame(){
   state.inSession=true;
   live.extraDelta={"pAns/0":null,"pAns/1":null}; /* v57: last game's answers sit in the players' own fields — they are cleared exactly once, here at game start, as part of this start publish; the host's normal publish never carries them */
   beginSessionRecord(); /* v28 + v86: open the Firebase session record for THIS ROUND — every round gets its own record (the 1st / 2nd / 3rd round game session), never one shared record across rounds */
+  markHostProgress(); /* v99: the game starting is progress */
   render(); startTimer();
   writeRoomState().then(function(delivered){
     if(delivered){clearLiveError();toast("Round "+state.round+" of 3 started — statements "+((state.round-1)*10+1)+"–"+((state.round-1)*10+state.active.length)+" from the bank, in order. Statement 1 is live!");}
@@ -4664,11 +4920,11 @@ function revealAnswer(){
   });
   if(state.answerLog.length>40)state.answerLog=state.answerLog.slice(-40);
   revealStartedAt=Date.now(); /* v51: this screen's reveal dwell starts now — the player screens' corner countdown runs off it */
-  state.phase="reveal"; sfxReveal(); render(); /* v53: reveal chime on this screen */
+  state.phase="reveal"; markHostProgress(); sfxReveal(); render(); /* v53: reveal chime on this screen · v99: a reveal is progress */
   queueSaveSession("playing"); /* v28: persist this statement's answers + scores to the session record */
   scheduleAutoAdvance(); /* v36: Automatic only — moves on by itself after the dwell; in Manual this does nothing and Admin taps Next */
 }
-function nextQuestion(){if(live.mode==="player"||hostLinkDown)return;clearAutoAdvance(); /* v97: no advancing unseen while the host link is down */state.idx++;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();render();startTimer();}
+function nextQuestion(){if(live.mode==="player"||hostLinkDown)return;clearAutoAdvance(); /* v97: no advancing unseen while the host link is down */state.idx++;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();markHostProgress();render();startTimer();} /* v99: advancing to the next question is progress */
 function finishGame(){
   if(live.mode==="player"||hostLinkDown)return; /* v97: held with the link */
   clearAutoAdvance();
@@ -4687,11 +4943,11 @@ function finishGame(){
        taps Next Question (ctlNext). */
     stopTimer(); state.paused=false;
     state.phase="finished"; state.winnerName=winnerNameFromPlayers(); sfxWinner(); render(); saveSessionRecord("finished");
-    roundWinnerPending=true; roundWinnerStartedAt=Date.now();
+    roundWinnerPending=true; roundWinnerStartedAt=Date.now(); markHostProgress(); /* v99: the round winner going up is progress */
     scheduleRoundAdvance(); /* Automatic only — in Manual this does nothing and the winner stays up for Admin */
     return;
   }
-  state.phase="finished"; state.inSession=false; state.winnerName=winnerNameFromPlayers(); stopTimer(); sfxWinner(); render(); saveSessionRecord("finished");
+  state.phase="finished"; state.inSession=false; state.winnerName=winnerNameFromPlayers(); stopTimer(); markHostProgress(); sfxWinner(); render(); saveSessionRecord("finished"); /* v99: finishing is progress */
 } /* v53: winner fanfare · v85: the winner's SET name is decided HERE, from the players who actually played, before anything renders or records it */
 function advanceToNextRound(){
   /* v82: round over — the next round belongs to NEW players. The host
@@ -4720,6 +4976,7 @@ function advanceToNextRound(){
   state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0}); state.seqCounter=0; state.answerLog=[]; /* v86: fresh game — the lobby already shows 0s, and nothing from the round just played is added to the next round */
   live.ready=[false,false];
   autoStartFiredKey=null; /* re-arm the automatic start for the new round's lobby */
+  markHostProgress(); /* v99: moving to the next round is progress */
   render();
   toast("🏁 Round "+doneRound+" complete — saved as its own session. Round "+state.round+" of 3 is next: a fresh game, scores start again at 0. New players: add your names on the iPads to join this round.");
 }
@@ -6411,9 +6668,11 @@ renderRoomsStatus(); probeGameServer(); /* v50: ONE read of rooms/<today's code>
 followTodayRoom(); /* v54: ONE listener on the shared /todayRoom node — today's code is followed from there first, so a fresh code reaches this screen by itself */
 followDesign(todayRoomCache||earlyRoomCode||getDailyRoomCode()); /* v60: the shared design is read once here and re-downloaded only when Admin publishes a change; onTodayRoomCode re-points it if today's code changes · v91: “read once” is now literal — the listener sits on the tiny designs/<code>/screenTs stamps only, the design itself is served from this device's cache whenever the stamps match, and a changed stamp fetches just that screen, once */
 watchSocketReconnect(); /* v55 + v97: ONE local listener on Firebase's .info/connected state — real warning on a drop, host hold + resume and player seat re-check on return; no polling */
+var hostAutoReloadResumeRec=beginHostAutoReloadResume(); /* v99: after an auto-refresh, this tab re-enters as host from the saved room row (one small read) and shows the screen it was showing; null on every ordinary load */
 var initialView=routeFromURL();
-switchView(initialView||"host");
-maybeHostViewer();
+switchView((hostAutoReloadResumeRec&&VIEWS.indexOf(hostAutoReloadResumeRec.view)!==-1)?hostAutoReloadResumeRec.view:(initialView||"host"));
+if(!hostAutoReloadResumeRec)maybeHostViewer(); /* a resuming host is not a viewer — it never joins its own room as one */
+setInterval(hostAutoReloadTick,1000); /* v99: the auto-refresh check — ONE local timer reading only local progress stamps; no server calls, no poll, no heartbeat */
 /* v47: there is NO host watchdog any more — it was a background loop
    that kept re-joining (and re-reading) on a timer. A Host screen now
    subscribes once when it opens; the room appears by itself when Admin
