@@ -957,7 +957,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v100";
+var BUILD_VERSION="Build v101";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1267,8 +1267,6 @@ var revealStartedAt=0; /* v51: when the current reveal began ON THIS SCREEN (loc
 var localRevealIdx=-1; /* v89 FALLBACK REVEAL: the question idx this follower screen (Host TV viewer / player iPad) has revealed on its OWN local countdown because the host's reveal row had not arrived by the time the countdown reached 0 — display only, never written to Firebase; the authoritative reveal (scores, winner, the 10-second break) still arrives as a room-row change and simply takes over, since the reveal rendering is identical either way */
 var localAnswerIdx=-1; /* v89: the question idx whose REAL answer + Why this follower already holds locally — the host publishes them with the question itself (see hostOwnedState), so the fallback never has to guess an answer; -1 while no answer is held for the current question */
 var localRevealStartedAt=0; /* v90: when THIS screen's own fallback reveal began (local clock) — the 10-second Automatic dwell ("Next question in…") now starts from THIS stamp on a fallback reveal, instead of waiting for the host's reveal row to stamp revealStartedAt: the answer no longer sits in a dead wait before the countdown starts. When the authoritative reveal row lands, applyRemoteState adopts this stamp as revealStartedAt, so the countdown continues from where the local one had reached — no restart, no double count, no second dwell. Display only, like the fallback itself; the advance still arrives as a room-row change. */
-var localAdvanceIdx=-1; /* v92 LOCAL ADVANCE: the question idx this follower screen (Host TV viewer / player iPad) moved to ON ITS OWN when its Automatic dwell ended but the host's next-question row had not arrived — the fix for the Q3/Q4 stall, where the screens sat on “Next question in 01…” long after the countdown finished. Display + interaction state only, never written to Firebase; the host stays authoritative for scores and the winner. The host's row for this same idx retires it (applyRemoteState runs the one-shot answer safeguard there). -1 while no local advance is outstanding. */
-var followerContinuingOwn=false; /* v98: this follower screen (Host TV viewer / player iPad) moved to the next question ON ITS OWN because its fallback-reveal dwell ended and the host's authoritative reveal still had not arrived after FOLLOWER_STUCK_TIMEOUT_MS — the Host is stuck or unreachable from here, so this screen keeps the game going from its local qList instead of sitting on "Next question in 1…" forever. Display + interaction only, never written to Firebase; the host stays authoritative for scores and the winner, and its row retires this flag when it catches up (applyRemoteState). The connection pill says plainly that this screen is continuing on its own — never a fake "confirmed". */
 function localRevealActive(){return state.phase==="playing"&&localRevealIdx===state.idx&&localAnswerIdx===state.idx;}
 function showingReveal(){return state.phase==="reveal"||localRevealActive();}
 function getTotal(){return state.active.length||state.questions.length}
@@ -1289,13 +1287,13 @@ var live={mode:"offline",code:null,channel:null,connected:false,mySlot:null,want
 var socketConnected=null, socketEverConnected=false, socketLostAt=0, socketWarnTimer=null;
 var hostLinkDown=false, hostLinkDownAt=0, hostResumePending=false, followerResumePending=false;
 var HOST_HOLD_WATCHDOG_MS=30000; /* v98: how long the host's link-loss hold may sit without a successful resume before the host retries the resume on its own — long enough that a real reconnect would have completed, short enough that a game does not sit frozen. The watchdog is a LOCAL timer only: it checks local flags/timestamps, makes no server calls while the hold is fresh, and when the hold is stale it makes ONE retry through the existing resume path (re-attach the ONE room listener, re-read only the small room row), then waits again. No polling, no heartbeat, no retry storm. */
-var FOLLOWER_STUCK_TIMEOUT_MS=10000; /* v98: how long past the end of its fallback-reveal dwell a follower waits for the host's authoritative reveal before it understands the host is stuck and moves to the next question on its own (local qList, display + interaction only). Long enough that a healthy-but-slow host whose reveal is only a few seconds late never triggers a premature advance. */
+var FOLLOWER_STUCK_TIMEOUT_MS=10000; /* v101: how long past the end of its fallback-reveal dwell a follower waits for the host's authoritative reveal before it shows the "Connection disconnected" warning (followerHostUnconfirmed). It stays on the current question and never moves to the next one on its own. Long enough that a healthy-but-slow host whose reveal is only a few seconds late never triggers a false warning. */
 var hostHoldWatchdogTimer=null, hostHoldWatchdogBaseAt=0; /* v98: the watchdog's one local timer and the stamp its current wait is counted from (the hold's start, then each retry) */
 var HOST_AUTO_RELOAD_MS=20000; /* v99: no host game progress for this long while a game is in progress = the host is stuck and reloads itself — twice the healthy Automatic gap (10s countdown, then 10s dwell), so a healthy game never triggers it; 10s would equal the normal gap and reload a healthy host on nearly every question */
 var HOST_AUTO_RELOAD_MIN_INTERVAL_MS=120000; /* v99: at most one auto-reload per 2 minutes, persisted across the reload itself, so a host that freezes again straight after reloading cannot reload-loop; the v98 hold watchdog (30s) remains the fallback inside that window */
 var HOST_AUTO_RELOAD_AT_KEY="tfq-host-auto-reload-at-v99";
 var HOST_AUTO_RELOAD_RESUME_KEY="tfq-host-auto-reload-resume-v99";
-var hostLastProgressAt=Date.now(), hostProgressWaitMs=HOST_AUTO_RELOAD_MS; /* v99: last time THIS host tab made game progress (reveal / advance / confirmed room write) and how long the next progress may legitimately take from there — a longer question timer legitimately waits longer, captured when the progress is stamped */
+var hostLastProgressAt=Date.now(), hostProgressWaitMs=HOST_AUTO_RELOAD_MS; /* v99: last time THIS host tab made game progress (reveal / advance — v101: a room write alone does not count) and how long the next progress may legitimately take from there — a longer question timer legitimately waits longer, captured when the progress is stamped */
 var hostAutoReloadFired=false, hostAutoReloadResumePending=false; /* v99: one reload per page load; a resume from the saved room row is in flight after an auto-reload */
 var connCycleInProgress=false, writeReconnectTried=false, tabHiddenAt=0;
 /* ================= PER-TAB HOST IDENTITY (v42) =================
@@ -2321,7 +2319,7 @@ function hostOwnedState(){
   m.questionText=(state.phase==="playing"||state.phase==="reveal")&&q?q.text:null;
   m.correctAnswer=(state.phase==="playing"||state.phase==="reveal"||state.phase==="finished")&&q?q.answer:null;
   m.questionWhy=(state.phase==="playing"||state.phase==="reveal"||state.phase==="finished")&&q?(qWhy(q)||null):null; /* v62: the explanation rode with the reveal only · v89: the answer and its Why now ride with the QUESTION from the moment it starts (same fields, same existing question-start write — no extra write, no extra call), so every follower screen already holds them locally and can reveal on its own countdown when the reveal row is delayed (see localRevealIdx); follower screens still render them ONLY at a reveal — their own local fallback or the host's row, whichever comes first */
-  m.qList=(state.phase==="playing"||state.phase==="reveal")&&state.active&&state.active.length?state.active.map(function(q){return{t:q.text,a:q.answer===true,w:qWhy(q)};}):null; /* v92: the round's FULL question list (text + answer + Why for every statement) rides with the game. It changes only when a game starts, so this tab's delta writer (writeRoomState) sends it once with the Start write and never again during the round — the row stays ~2–3 KB and per-question traffic is unchanged. Followers adopt it in applyRemoteState, so in Automatic mode a screen whose dwell has ended can move to the next question ITSELF (the local advance in the follow tick) instead of sitting on “Next question in 01…” until a late host row lands; before v92 the row carried only the CURRENT question, so a follower physically had nothing to advance to. The answers already rode with each question for the v89 fallback reveal — this extends the same local knowledge to the whole round; nothing new is exposed and scoring stays with the host. */
+  m.qList=(state.phase==="playing"||state.phase==="reveal")&&state.active&&state.active.length?state.active.map(function(q){return{t:q.text,a:q.answer===true,w:qWhy(q)};}):null; /* v92: the round's FULL question list (text + answer + Why for every statement) rides with the game. It changes only when a game starts, so this tab's delta writer (writeRoomState) sends it once with the Start write and never again during the round — the row stays ~2–3 KB and per-question traffic is unchanged. Followers adopt it in applyRemoteState, so every screen holds the round's statements and answers locally for the v89 fallback reveal. v101: a follower whose dwell ends without the host confirming stays on the current question and shows the "Connection disconnected" warning — it never moves to the next question on its own. The answers already rode with each question for the v89 fallback reveal — this extends the same local knowledge to the whole round; nothing new is exposed and scoring stays with the host. */
   for(var i=0;i<2;i++){
     m["players/"+i+"/score"]=state.players[i].score;
     m["players/"+i+"/correct"]=state.players[i].correct;
@@ -2371,9 +2369,10 @@ function writeRoomState(){
   upd.ts=Date.now(); upd.hostTab=tabId; upd.lastWriter=tabId; upd.hostSeq=++hostWriteSeq;
   upd.hostClaim={tab:tabId,at:upd.ts}; /* v57: the single-host claim rides with every host write — see hostCreateRoom / stepDownHost */
   return r.update(fbClean(upd)).then(function(){
-    markRoomsOk(); live.lastWriteOkAt=Date.now(); live.lastWriteFailedAt=0; live.roomWriteFails=0; live.roomWriteErrorShown=false; live.claimAt=upd.ts; writeReconnectTried=false; clearLiveError(); markHostProgress(); /* v99: a confirmed room write is game progress for the auto-refresh safety net */
+    markRoomsOk(); live.lastWriteOkAt=Date.now(); live.lastWriteFailedAt=0; live.roomWriteFails=0; live.roomWriteErrorShown=false; live.claimAt=upd.ts; writeReconnectTried=false; clearLiveError(); /* v101: a confirmed room write is NOT game progress for the auto-refresh safety net — only a real reveal or advance stamps markHostProgress, so a Host that writes without advancing still reloads after 20 seconds of no game progress */
     live.lastSentHost=cur;
     if(live.extraDelta===extra)live.extraDelta=null;
+    if(hostLinkDown)finishHostResume(); /* v101: a confirmed write proves the link is alive, so a hold still on after one is stale — clear it, shift the held clocks by the downtime, and resume the game by phase */
     return true;
   }).catch(function(err){
     noteRoomsError(err); live.lastWriteFailedAt=Date.now(); live.roomWriteFails=(live.roomWriteFails||0)+1;
@@ -2511,6 +2510,7 @@ function hostSubscribeRow(){
         if(live.mode==="host"){try{finishHostResume();}catch(err2){logHostError("finishHostResume",err2);}}
       }
       checkHostCountdownStall(false); /* v100: every room-row arrival is a chance to notice a stalled Host countdown — an event-driven check, since a throttled timer cannot detect its own throttling */
+      hostAdvanceIfOverdue(); /* v101: every room-row arrival is also a chance to take an overdue step by the wall clock — a follower answer, a pause/unpause, any row */
     }
   };
   var errHandler=function(err){
@@ -2599,8 +2599,9 @@ function hostHoldWatchdogTick(){
    v98 hold watchdog should have retried the resume after 30s — the
    follower iPads moved on by themselves, the host itself did not.
    This is the last-resort net under everything else: the host tab
-   stamps every moment it makes game progress (a reveal, an advance,
-   a confirmed room write — markHostProgress), and ONE local 1-second
+   stamps every moment it makes game progress (a reveal or an
+   advance — markHostProgress; v101: a room write alone no longer
+   counts), and ONE local 1-second
    timer reads only those local stamps. If a game is in progress and
    no progress has been made for HOST_AUTO_RELOAD_MS (20s — twice the
    healthy Automatic gap of a 10s countdown then a 10s dwell, so a
@@ -2788,7 +2789,7 @@ function adoptSavedGameForResume(pl,rec){
   live.claimAt=(pl.hostClaim&&num(pl.hostClaim.at))||num(pl.ts)||0;
   live.lastRowAt=Date.now();
   live.lastRowHost={tab:(pl.hostClaim&&pl.hostClaim.tab)||pl.hostTab||null,at:live.claimAt,ts:num(pl.ts)||0,hostSeq:num(pl.hostSeq)};
-  localRevealIdx=-1; localRevealStartedAt=0; localAdvanceIdx=-1; followerContinuingOwn=false;
+  localRevealIdx=-1; localRevealStartedAt=0;
   hostLinkDown=false; hostLinkDownAt=0; hostResumePending=false; clearHostHoldWatchdog();
   autoStartFiredKey=live.code+"|"+state.sessionId; /* this session is already running — it never auto-starts twice */
   markHostProgress();
@@ -3793,7 +3794,7 @@ function hostLoginSuccess(){
 var sessionNameDraft=[null,null]; /* per-session name being typed on a player iPad — kept across stage re-renders, wiped when a new session starts */
 function applyRemoteState(pl){
   lastHostState=pl;
-  var sessionChanged=(typeof pl.sessionId==="number"&&pl.sessionId!==state.sessionId); /* v98: a genuinely new session always takes over, even over a local advance — the behind-the-host guard below never blocks it */
+  var sessionChanged=(typeof pl.sessionId==="number"&&pl.sessionId!==state.sessionId); /* a genuinely new session always takes over */
   if(sessionChanged){state.sessionId=pl.sessionId;sessionNameDraft=[null,null];joinDraft.n0="";joinDraft.n1=""; /* v21: a new session started — old names (and half-typed ones) never carry over */}
   if(typeof pl.round==="number"&&pl.round>=1&&pl.round<=3)state.round=pl.round; /* v82: the session's round, from the host's row */
   if(pl.inSession!==undefined)state.inSession=!!pl.inSession;
@@ -3829,16 +3830,6 @@ function applyRemoteState(pl){
   if(pl.trueLabel)state.trueLabel=pl.trueLabel==="TRUE"?"FACT":pl.trueLabel;
   if(pl.falseLabel)state.falseLabel=pl.falseLabel==="FALSE"?"MYTH":pl.falseLabel;
   var validIdx=(typeof pl.idx==="number"&&isFinite(pl.idx)&&pl.idx>=0)?Math.floor(pl.idx):null;
-  /* v98 NEVER ROLL BACK, completed: this screen advanced on its own
-     to localAdvanceIdx (v92 dwell-end, or v98 host-stuck timeout)
-     and the host is still behind it — its resumed row for the
-     earlier question (playing or reveal) must not drag this screen
-     back, clear a tap made on the question it is actually showing,
-     or re-point liveMyIdx at the old question. The row is ignored
-     whole; when the host catches up to this idx its row takes over
-     below and the answer safeguard runs there. Lobby / finished
-     rows and a new session always take over, exactly as before. */
-  if(localAdvanceIdx>=0&&validIdx!==null&&validIdx<localAdvanceIdx&&(pl.phase==="playing"||pl.phase==="reveal")&&state.phase==="playing"&&!sessionChanged)return;
   if(validIdx!==null){
     if(validIdx!==liveMyIdx||(pl.phase==="playing"&&state.phase!=="playing")){if(pl.phase==="playing"){liveMyAnswer=null;live.answerPending=false;}}
     if(validIdx!==liveMyIdx)liveMyIdx=validIdx;
@@ -3860,37 +3851,6 @@ function applyRemoteState(pl){
      the room row — chime the moment it enters the reveal, fanfare the
      moment the winner lands. Transition-only: a re-delivered row for
      the phase this screen is already in stays silent. */
-  /* v92 LOCAL-ADVANCE bookkeeping: this screen moved to question
-     localAdvanceIdx on its own (follow tick) because the host's
-     next-question row was late. Two rules keep that safe here:
-     (1) NEVER ROLL BACK — a re-delivered REVEAL row for the earlier
-     question (an unrelated player patch during the reveal makes
-     Firebase re-send that snapshot) must not drag this screen back
-     to the old question; the host's own advance row is already on
-     its way and will match this screen exactly, so the stale row is
-     ignored whole.
-     (2) THE ANSWER SAFEGUARD — when the host's playing row for the
-     locally-advanced question DOES arrive: if this player tapped an
-     answer for it before the host had itself moved on, the host's
-     adoption gate (hostRowChanged takes an answer only for the
-     question it is on, while playing) refused that tap, and the
-     row's answersLocked for this seat proves it — so the local lock
-     is cleared and the player simply taps again, now that the host
-     is on this question. A tap can therefore never be scored
-     against the wrong question, and never sits falsely “locked in”
-     for a question the host never received. Any other row retires
-     the local advance without touching answers. */
-  if(localAdvanceIdx>=0&&validIdx!==null){
-    if(pl.phase==="reveal"&&validIdx<localAdvanceIdx&&state.phase==="playing")return; /* stale re-delivered reveal — ignore it whole */
-    if(validIdx===localAdvanceIdx&&pl.phase==="playing"){
-      if(live.mode==="player"&&(live.mySlot===0||live.mySlot===1)&&liveMyAnswer!==null&&!(pl.answersLocked&&pl.answersLocked[live.mySlot])){
-        liveMyAnswer=null; live.answerPending=false;
-        toast("The host hadn't reached this question when you tapped — tap your answer again");
-      }
-      localAdvanceIdx=-1;
-    } else localAdvanceIdx=-1;
-    followerContinuingOwn=false; /* v98: a host row that retires the local advance means the host has caught up — this screen is no longer continuing on its own, and the pill stops saying so */
-  }
   if(pl.phase==="reveal"&&state.phase!=="reveal"&&localRevealIdx!==validIdx)sfxReveal(); /* v89: no second chime when this screen already chimed for its own local fallback reveal of this same question */
   if(pl.phase==="finished"&&state.phase!=="finished")sfxWinner();
   /* v51: stamp the moment THIS screen enters the reveal — the player
@@ -3949,9 +3909,11 @@ function applyRemoteState(pl){
   var qs=[];
   /* v92: when the host's row carries the round's full question list
      (qList, published at Start — see hostOwnedState), this screen
-     holds EVERY question locally, not just the current one: that is
-     what the local advance in the follow tick moves to when the
-     host's next-question row is late. Firebase may hand the list
+     holds EVERY question locally, not just the current one, so the
+     v89 fallback reveal always has the current answer and Why.
+     v101: it never moves to the next question on its own — if the
+     host has not confirmed, it stays put and shows the
+     "Connection disconnected" warning. Firebase may hand the list
      back as an array or as a numeric-keyed object — both are read. */
   var ql=pl.qList;
   if(ql&&typeof ql==="object"){
@@ -4048,7 +4010,7 @@ function disconnectLive(silent){
   
   live.lastSeen=[0,0]; 
   detachRoomListener();
-  live.mode="offline";live.code=null;live.connected=false;live.mySlot=null;live.wantSlot=null;live.assigned=false;live.occupied=[null,null];live.ready=[false,false];live.startPending=false;lastHostState=null;liveMyAnswer=null;hostBlocked=null;live.lastWriteOkAt=0;live.lastWriteFailedAt=0;live.lastReadOkAt=0;live.claimDone=false;live.claimStamp=0;live.readyStamp=null;live.answerStamp=null;live.lastRowHostSeq=null;live.lastRowTs=null;live.lastSentHost=null;live.claimAt=0;live.claimPending=false;live.seenSessionId=null;hostLinkDown=false;hostLinkDownAt=0;hostResumePending=false;followerResumePending=false;clearHostHoldWatchdog();followerContinuingOwn=false;hostAutoReloadResumePending=false;clearHostAutoReloadResume(); /* v97: leaving the room ends any link hold/resume with the role · v98: its watchdog and any continuing-on-its-own state end with it too · v99: and any auto-refresh resume note with it */
+  live.mode="offline";live.code=null;live.connected=false;live.mySlot=null;live.wantSlot=null;live.assigned=false;live.occupied=[null,null];live.ready=[false,false];live.startPending=false;lastHostState=null;liveMyAnswer=null;hostBlocked=null;live.lastWriteOkAt=0;live.lastWriteFailedAt=0;live.lastReadOkAt=0;live.claimDone=false;live.claimStamp=0;live.readyStamp=null;live.answerStamp=null;live.lastRowHostSeq=null;live.lastRowTs=null;live.lastSentHost=null;live.claimAt=0;live.claimPending=false;live.seenSessionId=null;hostLinkDown=false;hostLinkDownAt=0;hostResumePending=false;followerResumePending=false;clearHostHoldWatchdog();hostAutoReloadResumePending=false;clearHostAutoReloadResume(); /* v97: leaving the room ends any link hold/resume with the role · v98: its watchdog ends with it too · v99: and any auto-refresh resume note with it */
   live.hasValidState=false; live.emptyRoom=false;
   if(wasPlayer){state.questions=clone(DEFAULT_QS);state.active=[];state.phase="lobby";state.idx=0;state.answers=[null,null];state.lastGain=[0,0];state.players=[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}];}
   updateLiveUI(); render();
@@ -4107,13 +4069,28 @@ function hostWriteFresh(){return !!live.lastWriteOkAt&&!(live.lastWriteFailedAt>
 var CONFIRM_FRESH_MS=12000;
 function stateFresh(){return !!live.lastStateAt&&(Date.now()-live.lastStateAt)<=CONFIRM_FRESH_MS;}
 function playerConfirmed(){return live.mode==="player"&&live.assigned&&stateFresh();}
+function followerHostUnconfirmed(){
+  /* v101: true exactly when this follower screen's dwell has ended
+     and the Host has not confirmed — the same condition that used
+     to trigger the follower auto-advance. The screen now STAYS on
+     the current question and shows "Connection disconnected"
+     instead; the warning clears by itself the moment a Host row
+     arrives that moves the game forward, because the phase / idx /
+     stamps change and this stops being true. Follower screens only
+     (viewer / player), never the Host driver tab. */
+  if(live.mode!=="viewer"&&live.mode!=="player")return false;
+  if(state.gameMode!=="auto"||state.paused)return false;
+  if(state.phase==="reveal"&&revealStartedAt&&Date.now()-revealStartedAt>=AUTO_REVEAL_DWELL_MS)return true;
+  if(localRevealActive()&&localRevealStartedAt&&Date.now()-localRevealStartedAt>=AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS)return true;
+  return false;
+}
 function connPillText(){
   /* Connection state ONLY — never game state — so the line always answers
      one question: is this screen connected to the room? v43: answered
      from the evidence above, never from a local guess alone. */
   if(liveErrorMsg)return ["✕ Connection problem — see the message on this screen","err"];
   if(socketConnected===false&&socketEverConnected&&socketRelevantMode())return [(socketLostAt&&Date.now()-socketLostAt>=20000)?"✕ Couldn't reconnect — refresh this page":"✕ Connection lost — trying to reconnect…","err"]; /* v97: the pill follows the SDK socket truth, never a stale last-write */
-  if(followerContinuingOwn&&(live.mode==="viewer"||live.mode==="player"))return ["◌ Continuing on this screen — the host hasn't confirmed yet","wait"]; /* v98: plain and real — this screen moved on by itself because the host's reveal never arrived; it claims nothing about the host or the server, and it clears the moment the host's row catches up (applyRemoteState) */
+  if(followerHostUnconfirmed())return ["✕ Connection disconnected","err"]; /* v101: the dwell ended and the host has not confirmed — this screen stays on the current question and says so plainly; it clears the moment the host's row moves the game forward */
   if(live.mode==="host"){
     if(hostWriteFresh())return ["● Live — room saves are landing on the server","on"];
     if(live.lastWriteOkAt)return ["✕ Server not answering — the last room save failed","err"];
@@ -4844,17 +4821,36 @@ function checkHostCountdownStall(resync){
     logHostError("checkHostCountdownStall",err);
   }
 }
+function hostAdvanceIfOverdue(){
+  /* v101: the Host advances BY THE CLOCK. If a step is overdue by
+     the wall clock (Date.now() only — never a timer that could have
+     slept), take it now: reveal an overdue countdown, advance an
+     overdue reveal dwell, or move on from an overdue round winner.
+     Called on every room-row arrival and on focus/pageshow/
+     visibility return, so a Host whose timers froze in "reveal"
+     (Rounds 2–3, untouched laptop) still moves the moment anything
+     reaches it. Automatic only; Manual still waits for Admin. */
+  try{
+    if(live.mode!=="host"||state.paused||state.gameMode!=="auto")return;
+    var overdue=false;
+    if(state.phase==="playing"&&state.timerDur>0&&state.questionStartedAt&&Date.now()>=state.questionStartedAt+state.timerDur*1000)overdue=true;
+    else if(state.phase==="reveal"&&revealStartedAt&&Date.now()-revealStartedAt>=AUTO_REVEAL_DWELL_MS)overdue=true;
+    else if(state.phase==="finished"&&roundWinnerPending&&roundWinnerStartedAt&&Date.now()-roundWinnerStartedAt>=ROUND_WINNER_DWELL_MS)overdue=true;
+    if(!overdue)return;
+    hostLinkDown=false; hostLinkDownAt=0; clearHostHoldWatchdog(); /* a hold still blocking the owed step is stale — the event that got us here means the link is alive enough to proceed; if it really is down, the step's own write fails and the failure path re-holds */
+    if(state.phase==="playing"){state.timeLeft=0;revealAnswer();}
+    else if(state.phase==="reveal"){if(state.idx<getTotal()-1)nextQuestion();else finishGame();}
+    else if(state.phase==="finished"&&roundWinnerPending)advanceToNextRound();
+  }catch(err){
+    logHostError("hostAdvanceIfOverdue",err);
+  }
+}
 function hostResyncOnReturn(){
   /* v100: window focus / pageshow / visibility return — re-sync the
      Host's clocks against the wall clock. */
   try{
     checkHostCountdownStall(true);
-    if(live.mode!=="host"||state.paused||hostLinkDown||state.gameMode!=="auto")return;
-    if(state.phase==="reveal"&&revealStartedAt&&Date.now()-revealStartedAt>=AUTO_REVEAL_DWELL_MS){
-      if(state.idx<getTotal()-1)nextQuestion(); else finishGame(); /* the dwell ran out while timers slept — take the owed advance now */
-    }else if(state.phase==="finished"&&roundWinnerPending&&roundWinnerStartedAt&&Date.now()-roundWinnerStartedAt>=ROUND_WINNER_DWELL_MS){
-      advanceToNextRound();
-    }
+    hostAdvanceIfOverdue(); /* v101: the owed step, if any, is taken by the wall clock — reveal dwell, round-winner dwell, or an overdue countdown the stall check above did not take */
   }catch(err){
     logHostError("hostResyncOnReturn",err);
   }
@@ -4893,6 +4889,20 @@ function bothRealPlayersSeated(){
     if(live.occupied[i]&&nm&&nm!=="Team "+(i+1))named++;
   }
   return {ok:joined===2&&named===2, joined:joined, named:named};
+}
+function verifyRoundState(){
+  /* v101 round-transition guard: state.active must be THIS round's
+     statements. If it is not (for example Round 1's list carried
+     into Round 2), repair it from the bank slice for state.round
+     instead of freezing or revealing the wrong statement. Returns
+     false only when the round genuinely has no statements. */
+  var want=roundQuestions(state.round);
+  var ok=!!want&&want.length>0&&!!state.active&&state.active.length===want.length;
+  if(ok){for(var i=0;i<want.length;i++){if(!state.active[i]||state.active[i].text!==want[i].text)ok=false;}}
+  if(!ok)state.active=want;
+  if(!state.active||!state.active.length)return false;
+  if(!(state.idx>=0&&state.idx<state.active.length))state.idx=0;
+  return true;
 }
 function startGame(){
   if(live.mode==="player"){toast("Only the host can start the game");return;}
@@ -4975,11 +4985,11 @@ function startGame(){
   var freshSession=!state.inSession||state.phase==="finished";
   if(freshSession)state.round=1;
   state.active=roundQuestions(state.round);
-  if(!state.active.length){toast("Round "+state.round+" has no statements — the bank needs statements "+((state.round-1)*10+1)+"–"+(state.round*10)+" for this round. Add them in Admin → Statements.");return;}
+  if(!verifyRoundState()){toast("Round "+state.round+" has no statements — the bank needs statements "+((state.round-1)*10+1)+"–"+(state.round*10)+" for this round. Add them in Admin → Statements.");return;}
   state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0}); /* v86: every round starts at 0 — scores are never added together across rounds */
   if(freshSession)state.sessionId++; /* a new series = a new sessionId (names were entered fresh in the lobby for it) */
   state.seqCounter=0; state.answerLog=[]; /* v86: this round's answers only — the log belongs to this round's session record */
-  state.idx=0;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();state.winnerName=null; /* v85: a new game clears the last winner's name */
+  state.idx=0;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();revealStartedAt=0;localRevealIdx=-1;localRevealStartedAt=0;state.winnerName=null; /* v85: a new game clears the last winner's name · v101: no stale reveal stamps carry into the new round */
   state.inSession=true;
   live.extraDelta={"pAns/0":null,"pAns/1":null}; /* v57: last game's answers sit in the players' own fields — they are cleared exactly once, here at game start, as part of this start publish; the host's normal publish never carries them */
   beginSessionRecord(); /* v28 + v86: open the Firebase session record for THIS ROUND — every round gets its own record (the 1st / 2nd / 3rd round game session), never one shared record across rounds */
@@ -5019,7 +5029,7 @@ function maybeAutoReveal(){
 }
 function revealAnswer(){
   if(live.mode==="player"||state.phase!=="playing"||hostLinkDown)return; /* v97: held with the link */
-  stopTimer(); var q=getQ();
+  stopTimer(); if(!verifyRoundState()){finishGame();return;} /* v101: repair a wrong round question list before revealing; no statements at all ends the round */ var q=getQ();
   if(!q){finishGame();return;} /* v100: no question to reveal = the round is over. Before v100 this returned with the timer already stopped, leaving the game in "playing" with no timer and no pending advance — frozen for good. */
   state.lastGain=[0,0];
   /* v20 fastest-correct-only scoring: among the correct answers, the
@@ -5116,7 +5126,7 @@ function advanceToNextRound(){
   curSess=null; /* the round's record is closed (finishGame saved it as finished when the winner went up); the next round opens its own record at Start (beginSessionRecord in startGame) */
   state.round=doneRound+1;
   state.sessionId++;
-  state.idx=0; state.active=[]; state.answers=[null,null]; state.pAns=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0]; state.phase="lobby"; state.timeLeft=state.timerDur; state.paused=false;
+  state.idx=0; state.active=[]; state.answers=[null,null]; state.pAns=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0]; state.phase="lobby"; state.timeLeft=state.timerDur; state.paused=false; revealStartedAt=0; localRevealIdx=-1; localRevealStartedAt=0; /* v101: no stale reveal stamps carry across the round boundary */
   state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0}); state.seqCounter=0; state.answerLog=[]; /* v86: fresh game — the lobby already shows 0s, and nothing from the round just played is added to the next round */
   live.ready=[false,false];
   autoStartFiredKey=null; /* re-arm the automatic start for the new round's lobby */
@@ -6839,7 +6849,11 @@ setInterval(hostAutoReloadTick,1000); /* v99: the auto-refresh check — ONE loc
    locally (localRevealStartedAt), so the answer is never followed by a
    dead wait before “Next question in…” begins; the authoritative row
    adopts that same start when it lands — the countdown continues, it
-   never restarts. */
+   never restarts. v101: a follower NEVER moves to the next question
+   on its own — if its dwell ends and the host has not confirmed, it
+   stays on the current question and the connection pill shows
+   "Connection disconnected" (followerHostUnconfirmed) until the
+   host's row moves the game forward. */
 setInterval(function(){
   try{
     var dwellOn=(state.phase==="reveal"||localRevealActive()); /* v90: the dwell runs on the authoritative reveal AND on this screen's own v89 fallback reveal — the fallback starts the same 10-second dwell locally instead of leaving a dead wait until the host's reveal row lands */
@@ -6860,68 +6874,7 @@ setInterval(function(){
          still arrives as a room-row change from the host. */
       if(currentView==="p1"){var rp1=$("p1Stage"); if(rp1){rp1.innerHTML=playerStageHTML(0);applyAccent(rp1,liveDesign.player1);}}
       else if(currentView==="p2"){var rp2=$("p2Stage"); if(rp2){rp2.innerHTML=playerStageHTML(1);applyAccent(rp2,liveDesign.player2);}}
-      /* v92 LOCAL ADVANCE — the Q3/Q4 fix. This screen's dwell has
-         FULLY ended (the corner has counted “Next question in…”
-         down past 01) and the host's next-question row still has
-         not arrived: in Automatic mode the screen moves on ITSELF,
-         to the next question it already holds from the list the
-         host published at Start (qList — see hostOwnedState /
-         applyRemoteState). Strictly gated so it can only ever
-         continue a game the host is already running:
-           · followers only (viewer / player) — the host tab
-             advances through its own scheduleAutoAdvance, never here;
-           · the AUTHORITATIVE reveal row for this question has
-             arrived (phase is “reveal”), so this question's scores
-             on this screen are the host's final ones — a screen
-             still on its v89 fallback reveal keeps waiting for that
-             row, and the moment it lands the v90 takeover stamp
-             usually means this dwell is already over and the
-             advance fires on this very tick;
-           · v98 HOST-STUCK TIMEOUT — the one exception to waiting
-             for that row: a screen still on its v89 fallback reveal
-             whose dwell has ended AND a further
-             FOLLOWER_STUCK_TIMEOUT_MS has passed with no
-             authoritative reveal understands the host is stuck and
-             moves on by itself, the same local advance, instead of
-             sitting on “Next question in 1…” forever. The extra
-             wait is long enough that a healthy-but-slow host (a
-             reveal a few seconds late) never triggers it. The pill
-             then says plainly this screen is continuing on its own
-             (followerContinuingOwn); scores and the winner stay
-             the host's, and its row takes over when it catches up;
-           · never the round's last question — the winner / next
-             round still arrives as the host's row, with its
-             authoritative winner name and session change;
-           · the next question must be REALLY held locally (qList
-             entry with text) — a placeholder is never advanced to.
-         Nothing is written to Firebase. Answers stay safe: a tap
-         on the new question is written with that question's own
-         idx (liveMyIdx moves with the advance), the host adopts an
-         answer only for the question IT is on while playing
-         (hostRowChanged), and applyRemoteState runs the one-shot
-         safeguard if a tap beat the host's own advance. When the
-         host's row lands it matches this screen exactly — same idx,
-         same phase — and keepLocalTime keeps this screen's
-         already-running countdown from bouncing back up. */
-      var authoritativeDwellDone=(state.phase==="reveal"&&revealStartedAt&&Date.now()-revealStartedAt>=AUTO_REVEAL_DWELL_MS);
-      var hostStuckDwellDone=(localRevealActive()&&localRevealStartedAt&&Date.now()-localRevealStartedAt>=AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS); /* v98: fallback dwell fully ended and the authoritative reveal still has not arrived a full timeout later */
-      if((live.mode==="viewer"||live.mode==="player")&&(authoritativeDwellDone||hostStuckDwellDone)&&state.idx<getTotal()-1){
-        var nq=state.active[state.idx+1];
-        if(nq&&nq.text){
-          if(hostStuckDwellDone)followerContinuingOwn=true; /* v98: this advance is this screen continuing on its own — the pill says so until the host's row catches up */
-          state.idx++;
-          state.answers=[null,null]; state.pAns=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0];
-          state.phase="playing"; state.timeLeft=state.timerDur; state.questionStartedAt=Date.now();
-          revealStartedAt=0; localRevealIdx=-1; localRevealStartedAt=0; lastDwellN=null;
-          localAnswerIdx=state.idx; /* the v89 fallback is armed for the new question too — its answer is held locally from qList */
-          localAdvanceIdx=state.idx;
-          liveMyIdx=state.idx; liveMyAnswer=null; live.answerPending=false;
-          var ahs=$("hostStage"); if(ahs&&currentView==="host"){ahs.innerHTML=hostStageHTML();applyAccent(ahs,hostDesign());}
-          var as1=$("p1Stage"); if(as1&&currentView==="p1"){as1.innerHTML=playerStageHTML(0);applyAccent(as1,liveDesign.player1);}
-          var as2=$("p2Stage"); if(as2&&currentView==="p2"){as2.innerHTML=playerStageHTML(1);applyAccent(as2,liveDesign.player2);}
-          renderConnPills(); /* v98: the continuing-on-its-own status appears with the advance itself */
-        }
-      }
+      renderConnPills(); /* v101: once a second through the dwell, so the "Connection disconnected" warning appears within a second of the dwell running out unconfirmed (followerHostUnconfirmed) and clears when the host's row lands */
       return;
     }
     if(live.mode!=="viewer"&&live.mode!=="player")return;
