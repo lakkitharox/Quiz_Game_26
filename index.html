@@ -957,7 +957,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v97";
+var BUILD_VERSION="Build v98";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1268,6 +1268,7 @@ var localRevealIdx=-1; /* v89 FALLBACK REVEAL: the question idx this follower sc
 var localAnswerIdx=-1; /* v89: the question idx whose REAL answer + Why this follower already holds locally — the host publishes them with the question itself (see hostOwnedState), so the fallback never has to guess an answer; -1 while no answer is held for the current question */
 var localRevealStartedAt=0; /* v90: when THIS screen's own fallback reveal began (local clock) — the 10-second Automatic dwell ("Next question in…") now starts from THIS stamp on a fallback reveal, instead of waiting for the host's reveal row to stamp revealStartedAt: the answer no longer sits in a dead wait before the countdown starts. When the authoritative reveal row lands, applyRemoteState adopts this stamp as revealStartedAt, so the countdown continues from where the local one had reached — no restart, no double count, no second dwell. Display only, like the fallback itself; the advance still arrives as a room-row change. */
 var localAdvanceIdx=-1; /* v92 LOCAL ADVANCE: the question idx this follower screen (Host TV viewer / player iPad) moved to ON ITS OWN when its Automatic dwell ended but the host's next-question row had not arrived — the fix for the Q3/Q4 stall, where the screens sat on “Next question in 01…” long after the countdown finished. Display + interaction state only, never written to Firebase; the host stays authoritative for scores and the winner. The host's row for this same idx retires it (applyRemoteState runs the one-shot answer safeguard there). -1 while no local advance is outstanding. */
+var followerContinuingOwn=false; /* v98: this follower screen (Host TV viewer / player iPad) moved to the next question ON ITS OWN because its fallback-reveal dwell ended and the host's authoritative reveal still had not arrived after FOLLOWER_STUCK_TIMEOUT_MS — the Host is stuck or unreachable from here, so this screen keeps the game going from its local qList instead of sitting on "Next question in 1…" forever. Display + interaction only, never written to Firebase; the host stays authoritative for scores and the winner, and its row retires this flag when it catches up (applyRemoteState). The connection pill says plainly that this screen is continuing on its own — never a fake "confirmed". */
 function localRevealActive(){return state.phase==="playing"&&localRevealIdx===state.idx&&localAnswerIdx===state.idx;}
 function showingReveal(){return state.phase==="reveal"||localRevealActive();}
 function getTotal(){return state.active.length||state.questions.length}
@@ -1287,6 +1288,9 @@ var live={mode:"offline",code:null,channel:null,connected:false,mySlot:null,want
    reconnect resumes the same question with the same scores/answers. */
 var socketConnected=null, socketEverConnected=false, socketLostAt=0, socketWarnTimer=null;
 var hostLinkDown=false, hostLinkDownAt=0, hostResumePending=false, followerResumePending=false;
+var HOST_HOLD_WATCHDOG_MS=30000; /* v98: how long the host's link-loss hold may sit without a successful resume before the host retries the resume on its own — long enough that a real reconnect would have completed, short enough that a game does not sit frozen. The watchdog is a LOCAL timer only: it checks local flags/timestamps, makes no server calls while the hold is fresh, and when the hold is stale it makes ONE retry through the existing resume path (re-attach the ONE room listener, re-read only the small room row), then waits again. No polling, no heartbeat, no retry storm. */
+var FOLLOWER_STUCK_TIMEOUT_MS=10000; /* v98: how long past the end of its fallback-reveal dwell a follower waits for the host's authoritative reveal before it understands the host is stuck and moves to the next question on its own (local qList, display + interaction only). Long enough that a healthy-but-slow host whose reveal is only a few seconds late never triggers a premature advance. */
+var hostHoldWatchdogTimer=null, hostHoldWatchdogBaseAt=0; /* v98: the watchdog's one local timer and the stamp its current wait is counted from (the hold's start, then each retry) */
 var connCycleInProgress=false, writeReconnectTried=false, tabHiddenAt=0;
 /* ================= PER-TAB HOST IDENTITY (v42) =================
    The single-host guard needs to tell TABS apart, but v41 made
@@ -2463,7 +2467,7 @@ function hostSubscribeRow(){
   };
   var errHandler=function(err){
     if(live.fbRefObj!==r)return;
-    live.connected=false; hostResumePending=false; /* the hold stays until a later reconnect delivers the row */
+    live.connected=false; hostResumePending=false; /* the hold stays — v98: the hold watchdog retries the resume if no later reconnect delivers the row, so this error can no longer freeze the game for good */
     if(live.mode==="host")setLiveError("✕ This tab is waiting for Firebase — the room listener dropped and Firebase is reconnecting by itself. Nothing is declared failed; updates resume on their own when it answers.");
     updateLiveUI(); render();
   };
@@ -2490,11 +2494,63 @@ function holdHostGameForLinkLoss(){
   hostLinkDown=true; hostLinkDownAt=Date.now();
   stopTimer(); clearAutoAdvance(); clearRoundAdvanceTimer();
   if(autoStartTimer){clearTimeout(autoStartTimer);autoStartTimer=null;autoStartFiredKey=null;} /* a pending automatic start waits for the link; finishHostResume re-checks it */
+  hostHoldWatchdogBaseAt=hostLinkDownAt; armHostHoldWatchdog(); /* v98: the hold now has a way out even if the resume never completes */
+}
+/* ================= v98: HOST HOLD WATCHDOG =================
+   The 6 Dec freeze on v97: the hold above could get stuck TRUE for
+   good. It cleared only when the re-attached room listener's first
+   delivery ran finishHostResume — if that delivery never arrived
+   (zombie socket: .info/connected says up but no data flows) or the
+   listener errored (errHandler cancels the resume, hold stays), the
+   host refused to reveal or advance forever and both iPads sat on
+   "Next question in 1…". The watchdog is ONE local timer armed when
+   the hold starts. While the hold is fresh it does nothing and makes
+   no server calls. If the hold is still on after
+   HOST_HOLD_WATCHDOG_MS with no successful resume, it makes ONE
+   retry through the existing resume path — re-attach the ONE room
+   listener, re-read only the small room row (never the design; the
+   v91 device cache stands) — then waits again. If a fresh row
+   arrives, finishHostResume clears the hold and the game continues
+   from the saved state. If the socket itself still reports down,
+   the retry is only the usual one goOnline nudge and the hold (and
+   its warning) stays exactly as it is: the watchdog never fakes a
+   connection and never advances unseen. No polling loop, no
+   heartbeat, no retry storm — one retry per stale hold. */
+function clearHostHoldWatchdog(){
+  if(hostHoldWatchdogTimer){clearTimeout(hostHoldWatchdogTimer);hostHoldWatchdogTimer=null;}
+  hostHoldWatchdogBaseAt=0;
+}
+function armHostHoldWatchdog(){
+  if(hostHoldWatchdogTimer||!hostLinkDown)return; /* one timer only — re-arming never postpones a wait already running */
+  if(!hostHoldWatchdogBaseAt)hostHoldWatchdogBaseAt=hostLinkDownAt||Date.now();
+  var delay=Math.max(0,hostHoldWatchdogBaseAt+HOST_HOLD_WATCHDOG_MS-Date.now());
+  hostHoldWatchdogTimer=setTimeout(hostHoldWatchdogTick,delay);
+}
+function hostHoldWatchdogTick(){
+  hostHoldWatchdogTimer=null;
+  if(!hostLinkDown||live.mode!=="host")return; /* resumed, stepped down or left — nothing to retry */
+  if(Date.now()-hostHoldWatchdogBaseAt<HOST_HOLD_WATCHDOG_MS){armHostHoldWatchdog();return;} /* not stale yet (clock moved) — keep waiting */
+  hostHoldWatchdogBaseAt=Date.now(); /* this retry starts a fresh wait — one retry, then it waits again */
+  if(socketConnected===false){
+    /* The link genuinely still reports down: nudge the SDK online
+       once (the same nudge the drop handler makes) and keep holding.
+       The socket's own return event re-attaches and resumes; nothing
+       is declared connected and nothing advances unseen. */
+    var db=getDb(); if(db&&db.goOnline){try{db.goOnline();}catch(e){}}
+  } else {
+    /* The socket claims to be up but the resume never completed —
+       the zombie case. Retry the resume itself: re-attach the ONE
+       room listener and re-read only the small room row. Its first
+       delivery runs finishHostResume exactly as a reconnect does. */
+    reattachHostRoom(true);
+  }
+  armHostHoldWatchdog(); /* if this retry also delivers nothing, the next one comes after another full wait */
 }
 function finishHostResume(){
   var downAt=hostLinkDownAt;
   var downtime=downAt?Math.max(0,Date.now()-downAt):0;
   hostLinkDown=false; hostLinkDownAt=0;
+  clearHostHoldWatchdog(); /* v98: the resume completed — the watchdog stands down */
   /* The held clocks resume where they stopped: stamps from before
      the drop move forward by the downtime, so the question's
      elapsed time and the reveal dwell do not silently include the
@@ -2522,6 +2578,7 @@ function reattachHostRoom(resumeGame){
   if(live.mode!=="host"||!live.code||live.claimPending||live.claimLost)return;
   live.lastSentHost=null; /* force ONE small host-fields write on the listener's first delivery — the re-claim (hostClaim/ts/hostSeq ride with it) */
   hostResumePending=!!resumeGame;
+  if(hostLinkDown)armHostHoldWatchdog(); /* v98: a resume attempt under a hold is always covered by the watchdog (no-op while its timer already runs) */
   hostSubscribeRow(); /* the ONE room listener, re-attached once; its first delivery is the saved room row */
 }
 function hostReconnect(){
@@ -2554,7 +2611,7 @@ function stepDownHost(){
   var code=live.code;
   live.claimLost=true;
   detachRoomListener();
-  live.mode="offline"; live.code=null; live.connected=false; live.lastSentHost=null; live.claimPending=false; hostResumePending=false; hostLinkDown=false; hostLinkDownAt=0; /* v97: this tab no longer drives the game, so its link hold ends with the role */
+  live.mode="offline"; live.code=null; live.connected=false; live.lastSentHost=null; live.claimPending=false; hostResumePending=false; hostLinkDown=false; hostLinkDownAt=0; clearHostHoldWatchdog(); /* v97: this tab no longer drives the game, so its link hold ends with the role · v98: and its watchdog with it */
   hostBlocked={code:code,at:Date.now()};
   setLiveError("✕ This tab stopped hosting QUIZ-"+(code||"")+" — another Admin screen holds the room's host claim in Firebase, and only one host is allowed. This tab now writes nothing, so it cannot overwrite the game. Keep using the other Admin screen, or tap “Take over this room” in the room panel to move hosting here.");
   renderAdminRoomPanel(); updateLiveUI(); render();
@@ -3440,7 +3497,8 @@ function hostLoginSuccess(){
 var sessionNameDraft=[null,null]; /* per-session name being typed on a player iPad — kept across stage re-renders, wiped when a new session starts */
 function applyRemoteState(pl){
   lastHostState=pl;
-  if(typeof pl.sessionId==="number"&&pl.sessionId!==state.sessionId){state.sessionId=pl.sessionId;sessionNameDraft=[null,null];joinDraft.n0="";joinDraft.n1=""; /* v21: a new session started — old names (and half-typed ones) never carry over */}
+  var sessionChanged=(typeof pl.sessionId==="number"&&pl.sessionId!==state.sessionId); /* v98: a genuinely new session always takes over, even over a local advance — the behind-the-host guard below never blocks it */
+  if(sessionChanged){state.sessionId=pl.sessionId;sessionNameDraft=[null,null];joinDraft.n0="";joinDraft.n1=""; /* v21: a new session started — old names (and half-typed ones) never carry over */}
   if(typeof pl.round==="number"&&pl.round>=1&&pl.round<=3)state.round=pl.round; /* v82: the session's round, from the host's row */
   if(pl.inSession!==undefined)state.inSession=!!pl.inSession;
  
@@ -3475,6 +3533,16 @@ function applyRemoteState(pl){
   if(pl.trueLabel)state.trueLabel=pl.trueLabel==="TRUE"?"FACT":pl.trueLabel;
   if(pl.falseLabel)state.falseLabel=pl.falseLabel==="FALSE"?"MYTH":pl.falseLabel;
   var validIdx=(typeof pl.idx==="number"&&isFinite(pl.idx)&&pl.idx>=0)?Math.floor(pl.idx):null;
+  /* v98 NEVER ROLL BACK, completed: this screen advanced on its own
+     to localAdvanceIdx (v92 dwell-end, or v98 host-stuck timeout)
+     and the host is still behind it — its resumed row for the
+     earlier question (playing or reveal) must not drag this screen
+     back, clear a tap made on the question it is actually showing,
+     or re-point liveMyIdx at the old question. The row is ignored
+     whole; when the host catches up to this idx its row takes over
+     below and the answer safeguard runs there. Lobby / finished
+     rows and a new session always take over, exactly as before. */
+  if(localAdvanceIdx>=0&&validIdx!==null&&validIdx<localAdvanceIdx&&(pl.phase==="playing"||pl.phase==="reveal")&&state.phase==="playing"&&!sessionChanged)return;
   if(validIdx!==null){
     if(validIdx!==liveMyIdx||(pl.phase==="playing"&&state.phase!=="playing")){if(pl.phase==="playing"){liveMyAnswer=null;live.answerPending=false;}}
     if(validIdx!==liveMyIdx)liveMyIdx=validIdx;
@@ -3525,6 +3593,7 @@ function applyRemoteState(pl){
       }
       localAdvanceIdx=-1;
     } else localAdvanceIdx=-1;
+    followerContinuingOwn=false; /* v98: a host row that retires the local advance means the host has caught up — this screen is no longer continuing on its own, and the pill stops saying so */
   }
   if(pl.phase==="reveal"&&state.phase!=="reveal"&&localRevealIdx!==validIdx)sfxReveal(); /* v89: no second chime when this screen already chimed for its own local fallback reveal of this same question */
   if(pl.phase==="finished"&&state.phase!=="finished")sfxWinner();
@@ -3606,6 +3675,14 @@ function applyRemoteState(pl){
   if(pl.phase==="reveal"&&live.mySlot!==null&&pl.playerAnswers){var mine=pl.playerAnswers[live.mySlot];if(mine!==null&&mine!==undefined)liveMyAnswer=mine;}
   if(pl.phase==="lobby"){liveMyAnswer=null;live.answerPending=false;}
   state.answers=[(pl.answersLocked&&pl.answersLocked[0])?true:null,(pl.answersLocked&&pl.answersLocked[1])?true:null];
+  /* v98: at the AUTHORITATIVE reveal the row already carries each
+     team's actual tap (playerAnswers, published by the host with the
+     reveal — no new field, no new write). Adopt those real taps over
+     the locked-in placeholders above, so the Host TV viewer (whose
+     mySlot is null and which therefore never held either tap) can
+     show who tapped the right answer. During play the placeholders
+     stand exactly as before — a tap is never shown before the reveal. */
+  if(pl.phase==="reveal"&&pl.playerAnswers)state.answers=[typeof pl.playerAnswers[0]==="boolean"?pl.playerAnswers[0]:null,typeof pl.playerAnswers[1]==="boolean"?pl.playerAnswers[1]:null];
   if(live.mySlot!==null&&liveMyAnswer!==null)state.answers[live.mySlot]=liveMyAnswer;
   render(); updateLiveUI();
 }
@@ -3675,7 +3752,7 @@ function disconnectLive(silent){
   
   live.lastSeen=[0,0]; 
   detachRoomListener();
-  live.mode="offline";live.code=null;live.connected=false;live.mySlot=null;live.wantSlot=null;live.assigned=false;live.occupied=[null,null];live.ready=[false,false];live.startPending=false;lastHostState=null;liveMyAnswer=null;hostBlocked=null;live.lastWriteOkAt=0;live.lastWriteFailedAt=0;live.lastReadOkAt=0;live.claimDone=false;live.claimStamp=0;live.readyStamp=null;live.answerStamp=null;live.lastRowHostSeq=null;live.lastRowTs=null;live.lastSentHost=null;live.claimAt=0;live.claimPending=false;live.seenSessionId=null;hostLinkDown=false;hostLinkDownAt=0;hostResumePending=false;followerResumePending=false; /* v97: leaving the room ends any link hold/resume with the role */
+  live.mode="offline";live.code=null;live.connected=false;live.mySlot=null;live.wantSlot=null;live.assigned=false;live.occupied=[null,null];live.ready=[false,false];live.startPending=false;lastHostState=null;liveMyAnswer=null;hostBlocked=null;live.lastWriteOkAt=0;live.lastWriteFailedAt=0;live.lastReadOkAt=0;live.claimDone=false;live.claimStamp=0;live.readyStamp=null;live.answerStamp=null;live.lastRowHostSeq=null;live.lastRowTs=null;live.lastSentHost=null;live.claimAt=0;live.claimPending=false;live.seenSessionId=null;hostLinkDown=false;hostLinkDownAt=0;hostResumePending=false;followerResumePending=false;clearHostHoldWatchdog();followerContinuingOwn=false; /* v97: leaving the room ends any link hold/resume with the role · v98: its watchdog and any continuing-on-its-own state end with it too */
   live.hasValidState=false; live.emptyRoom=false;
   if(wasPlayer){state.questions=clone(DEFAULT_QS);state.active=[];state.phase="lobby";state.idx=0;state.answers=[null,null];state.lastGain=[0,0];state.players=[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}];}
   updateLiveUI(); render();
@@ -3740,6 +3817,7 @@ function connPillText(){
      from the evidence above, never from a local guess alone. */
   if(liveErrorMsg)return ["✕ Connection problem — see the message on this screen","err"];
   if(socketConnected===false&&socketEverConnected&&socketRelevantMode())return [(socketLostAt&&Date.now()-socketLostAt>=20000)?"✕ Couldn't reconnect — refresh this page":"✕ Connection lost — trying to reconnect…","err"]; /* v97: the pill follows the SDK socket truth, never a stale last-write */
+  if(followerContinuingOwn&&(live.mode==="viewer"||live.mode==="player"))return ["◌ Continuing on this screen — the host hasn't confirmed yet","wait"]; /* v98: plain and real — this screen moved on by itself because the host's reveal never arrived; it claims nothing about the host or the server, and it clears the moment the host's row catches up (applyRemoteState) */
   if(live.mode==="host"){
     if(hostWriteFresh())return ["● Live — room saves are landing on the server","on"];
     if(live.lastWriteOkAt)return ["✕ Server not answering — the last room save failed","err"];
@@ -3796,7 +3874,7 @@ function scoreTile(i,e){
   var p=state.players[i], a=state.answers[i], q=getQ();
   var lock="";
   if(state.phase==="playing")lock='<span class="lock '+(a!==null?"done":"")+'">'+(a!==null?"🔒 Locked in":"Thinking…")+'</span>';
-  if(state.phase==="reveal"&&q)lock='<span class="lock '+(a!==null&&a===q.answer&&state.lastGain[i]>0?"done":"")+'">'+(a===null?"No answer — 0":a===q.answer?(state.lastGain[i]>0?("⚡ Correct & fastest +"+state.lastGain[i]):"Correct — but slower, +0"):"Wrong — 0")+'</span>';
+  if(state.phase==="reveal"&&q)lock='<span class="lock '+(a!==null&&a===q.answer?"done":"")+'">'+(a===null?"— No answer — 0":a===q.answer?(state.lastGain[i]>0?("✓ ⚡ Correct & fastest +"+state.lastGain[i]):"✓ Correct — but slower, +0"):"✕ Wrong — 0")+'</span>'; /* v98: a clear ✓ on the tile of every team that tapped the right answer (both tiles when both did), ⚡ + points only on the fastest — the host's lastGain decides that, exactly as scored */
   /* v74: no extra transform scale on the tile — elStyle's font-size
      already carries the element's scale × text size, and the tile is
      em-sized from it, so the same settings always give the same size. */
@@ -3917,7 +3995,32 @@ function hostStageHTML(){
   } else if(q){
     var autoNote=(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused)?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.idx<roundTotal-1?"Next statement coming up…":(state.round<3?("Round "+state.round+" winner coming up…"):"Winner coming up…"))+'</div>' /* v82: a round's last reveal leads into the next round, not the winner — the winner only follows Round 3 · v94: rounds 1–2 now end on their own winner screen first, so the last reveal leads into THAT round's winner, and the next round follows it */:(state.phase==="reveal"&&state.paused?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">⏸ Paused</div>':"");
     var whyBit=(showingReveal()&&qWhy(q))?'<div class="answer-why" style="font-size:'+whyEm(d.els.question,1)+'"><b>Why:</b> '+esc(qWhy(q))+'</div>':""; /* v62: the statement's explanation, only when it has one · v87: sized by the Question element's own Why text size (whyFs, default 140% — bigger than before) */
-    var banner=showingReveal()?'<div><span class="answer-banner '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+whyBit+autoNote:"";
+    /* v98 WHO TAPPED IT RIGHT — Host screen only, authoritative
+       reveal only (phase "reveal": the host has scored it; a
+       follower's own fallback reveal never shows this, because its
+       answers are still locked-in placeholders, not taps). Built
+       only from data already here: each team's tap in
+       state.answers (the host tab's own record; on the Host TV
+       viewer the playerAnswers the reveal row already carries —
+       see applyRemoteState), the correct answer, and lastGain /
+       answerSeq for who was fastest. No new Firebase fields,
+       writes or listeners; scoring is unchanged. */
+    var whoBit="";
+    if(state.phase==="reveal"){
+      var whoParts=[], whoCorrect=[false,false];
+      for(var wi2=0;wi2<2;wi2++){
+        var wa=state.answers[wi2];
+        whoCorrect[wi2]=(wa!==null&&wa!==undefined&&wa===q.answer);
+        if(whoCorrect[wi2]){
+          var otherA=state.answers[1-wi2], otherCorrect=(otherA!==null&&otherA!==undefined&&otherA===q.answer);
+          var fastest=(state.lastGain[wi2]>0||!otherCorrect||(state.answerSeq[wi2]!==null&&state.answerSeq[wi2]!==undefined&&(state.answerSeq[1-wi2]===null||state.answerSeq[1-wi2]===undefined||state.answerSeq[wi2]<state.answerSeq[1-wi2])));
+          whoParts.push('<span style="color:#4ADE80">✓ '+esc(state.players[wi2].name)+' tapped it right</span>'+(fastest?' — fastest ⚡ +'+state.lastGain[wi2]:' — slower, +0'));
+        } else if(wa===null||wa===undefined)whoParts.push('— '+esc(state.players[wi2].name)+' no answer');
+        else whoParts.push('<span style="color:#FCA5A5">✕ '+esc(state.players[wi2].name)+' wrong</span>');
+      }
+      whoBit='<div class="reveal-who" style="margin-top:10px;font-size:15px;font-weight:800;line-height:1.5">'+(!whoCorrect[0]&&!whoCorrect[1]?'No one got it right — ':'')+whoParts.join(' &nbsp;·&nbsp; ')+'</div>';
+    }
+    var banner=showingReveal()?'<div><span class="answer-banner '+(q.answer?"true":"false")+'">It\'s a '+(q.answer?"✓ FACT":"✕ MYTH")+'</span></div>'+whoBit+whyBit+autoNote:"";
     centre='<div><div class="q-kicker">Statement '+(state.idx+1)+' of '+roundTotal+' — Myth or Fact?</div><div class="q-text">'+esc(q.text)+'</div>'+banner+'</div>';
   }
   h+='<div class="stage-el'+(d.els.question.w?" boxed":"")+'" style="'+elStyle(d.els.question)+'"><div>'+centre+'</div></div>';
@@ -4957,7 +5060,7 @@ function miniElHTML(screen,key,e){
     else if(key==="timer")sample=timerSample();
     else if(key==="question")sample=(getQ()&&state.phase!=="lobby")?'<div class="mini-q">'+esc(getQ().text)+'</div>'+(state.phase==="reveal"?'<div style="margin-top:.4em"><span class="answer-banner '+(getQ().answer?"true":"false")+'" style="font-size:.79em;padding:.45em .8em">It\'s a '+(getQ().answer?"✓ FACT":"✕ MYTH")+'</span></div>'+(qWhy(getQ())?'<div class="answer-why" style="white-space:normal;font-size:'+whyEm(e,1)+'"><b>Why:</b> '+esc(qWhy(getQ()))+'</div>':""):""):'<div class="q-kicker">Statement 1 of 10 — Myth or Fact?</div><div class="mini-q">'+esc(SAMPLE_STATEMENT)+'</div><div style="margin-top:.4em"><span class="answer-banner true" style="font-size:.79em;padding:.45em .8em">It\'s a ✓ FACT</span></div><div class="answer-why" style="white-space:normal;font-size:'+whyEm(e,1)+'"><b>Fact:</b> '+esc(SAMPLE_WHY)+'</div><div style="font-size:.72em;font-weight:700;opacity:.85;margin-top:.45em">Sample statement — the real one shows here during a game</div>'; /* v77: ONE sample statement only — the statement, its FACT banner and its actual reason, the reason labelled "Fact" — the same shape the real Host reveal takes (statement, banner, reason). During a real game this element mirrors the game's own statement, its banner and its Why, exactly as hostStageHTML() renders them */
     else if(key==="terms"){sample='<div class="mini-terms" style="'+(d.termsColor?('color:'+d.termsColor+';'):'')+'">'+termsHTMLFor(d)+'</div>';} /* v75: no private font-size — the terms preview inherits the element font-size (scale x terms text size), the same rule the Host screen uses */ /* v72: the FULL terms panel, both columns, every line — the old preview showed only the first line of each, so the box never showed how the terms really look */
-    else {var si=key==="score1"?0:1;var inGame=state.phase!=="lobby";var scP=state.players[si];var scScore=inGame?scP.score:(si===0?30:20);var scCorr=inGame?scP.correct:(si===0?3:2);var scLock="";if(inGame){var scA=state.answers[si],scQ=getQ();if(state.phase==="playing")scLock='<span class="lock '+(scA!==null?"done":"")+'">'+(scA!==null?"🔒 Locked in":"Thinking…")+'</span>';else if(state.phase==="reveal"&&scQ)scLock='<span class="lock '+(scA!==null&&scA===scQ.answer&&state.lastGain[si]>0?"done":"")+'">'+(scA===null?"No answer — 0":scA===scQ.answer?(state.lastGain[si]>0?("⚡ Correct &amp; fastest +"+state.lastGain[si]):"Correct — but slower, +0"):"Wrong — 0")+'</span>';}else scLock=si===0?'<span class="lock done">⚡ Correct &amp; fastest +10</span>':'<span class="lock">Thinking…</span>';sample='<div class="score-tile"><small>'+esc(scP.name)+'</small><strong>'+scScore+'</strong><span>points · '+scCorr+' correct</span>'+scLock+'</div>';} /* v77: during a real game the tile preview carries the game's REAL score, correct count and lock line — the same values scoreTile() renders on the Host screen; the sample fill (30/20) stays only for the lobby, when there is no game data to show */
+    else {var si=key==="score1"?0:1;var inGame=state.phase!=="lobby";var scP=state.players[si];var scScore=inGame?scP.score:(si===0?30:20);var scCorr=inGame?scP.correct:(si===0?3:2);var scLock="";if(inGame){var scA=state.answers[si],scQ=getQ();if(state.phase==="playing")scLock='<span class="lock '+(scA!==null?"done":"")+'">'+(scA!==null?"🔒 Locked in":"Thinking…")+'</span>';else if(state.phase==="reveal"&&scQ)scLock='<span class="lock '+(scA!==null&&scA===scQ.answer?"done":"")+'">'+(scA===null?"— No answer — 0":scA===scQ.answer?(state.lastGain[si]>0?("✓ ⚡ Correct &amp; fastest +"+state.lastGain[si]):"✓ Correct — but slower, +0"):"✕ Wrong — 0")+'</span>';}else scLock=si===0?'<span class="lock done">✓ ⚡ Correct &amp; fastest +10</span>':'<span class="lock">Thinking…</span>';sample='<div class="score-tile"><small>'+esc(scP.name)+'</small><strong>'+scScore+'</strong><span>points · '+scCorr+' correct</span>'+scLock+'</div>';} /* v77: during a real game the tile preview carries the game's REAL score, correct count and lock line — the same values scoreTile() renders on the Host screen; the sample fill (30/20) stays only for the lobby, when there is no game data to show */
   } else if(screen==="join"){
     sample='<div style="background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.3);border-radius:1.1em;padding:1.1em 1.3em;text-align:left;min-width:17em;white-space:normal"><div style="font-family:Montserrat;font-weight:900;font-size:1.35em">Join the game 📱</div><div style="opacity:.88;font-size:.9em;margin:.35em 0 .7em">Room code + your name.</div><div style="font-size:.72em;font-weight:800;letter-spacing:.08em;opacity:.8">ROOM CODE</div><div style="border:1px solid rgba(255,255,255,.35);border-radius:.6em;padding:.45em .6em;font-weight:800;margin:.25em 0 .6em">4821</div><div style="font-size:.72em;font-weight:800;letter-spacing:.08em;opacity:.8">YOUR NAME</div><div style="border:1px solid rgba(255,255,255,.35);border-radius:.6em;padding:.45em .6em;font-weight:800;margin:.25em 0 .7em">Sample Player</div><div style="background:var(--amber);color:#111;border-radius:999px;text-align:center;font-weight:800;padding:.55em .8em">Join Game →</div></div>'; /* v76: the join preview mirrors the real join card — sample room code and sample name in the fields */
   } else if(screen==="leaderboard"){
@@ -6366,6 +6469,18 @@ setInterval(function(){
              row, and the moment it lands the v90 takeover stamp
              usually means this dwell is already over and the
              advance fires on this very tick;
+           · v98 HOST-STUCK TIMEOUT — the one exception to waiting
+             for that row: a screen still on its v89 fallback reveal
+             whose dwell has ended AND a further
+             FOLLOWER_STUCK_TIMEOUT_MS has passed with no
+             authoritative reveal understands the host is stuck and
+             moves on by itself, the same local advance, instead of
+             sitting on “Next question in 1…” forever. The extra
+             wait is long enough that a healthy-but-slow host (a
+             reveal a few seconds late) never triggers it. The pill
+             then says plainly this screen is continuing on its own
+             (followerContinuingOwn); scores and the winner stay
+             the host's, and its row takes over when it catches up;
            · never the round's last question — the winner / next
              round still arrives as the host's row, with its
              authoritative winner name and session change;
@@ -6380,9 +6495,12 @@ setInterval(function(){
          host's row lands it matches this screen exactly — same idx,
          same phase — and keepLocalTime keeps this screen's
          already-running countdown from bouncing back up. */
-      if((live.mode==="viewer"||live.mode==="player")&&state.phase==="reveal"&&revealStartedAt&&Date.now()-revealStartedAt>=AUTO_REVEAL_DWELL_MS&&state.idx<getTotal()-1){
+      var authoritativeDwellDone=(state.phase==="reveal"&&revealStartedAt&&Date.now()-revealStartedAt>=AUTO_REVEAL_DWELL_MS);
+      var hostStuckDwellDone=(localRevealActive()&&localRevealStartedAt&&Date.now()-localRevealStartedAt>=AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS); /* v98: fallback dwell fully ended and the authoritative reveal still has not arrived a full timeout later */
+      if((live.mode==="viewer"||live.mode==="player")&&(authoritativeDwellDone||hostStuckDwellDone)&&state.idx<getTotal()-1){
         var nq=state.active[state.idx+1];
         if(nq&&nq.text){
+          if(hostStuckDwellDone)followerContinuingOwn=true; /* v98: this advance is this screen continuing on its own — the pill says so until the host's row catches up */
           state.idx++;
           state.answers=[null,null]; state.pAns=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0];
           state.phase="playing"; state.timeLeft=state.timerDur; state.questionStartedAt=Date.now();
@@ -6393,6 +6511,7 @@ setInterval(function(){
           var ahs=$("hostStage"); if(ahs&&currentView==="host"){ahs.innerHTML=hostStageHTML();applyAccent(ahs,hostDesign());}
           var as1=$("p1Stage"); if(as1&&currentView==="p1"){as1.innerHTML=playerStageHTML(0);applyAccent(as1,liveDesign.player1);}
           var as2=$("p2Stage"); if(as2&&currentView==="p2"){as2.innerHTML=playerStageHTML(1);applyAccent(as2,liveDesign.player2);}
+          renderConnPills(); /* v98: the continuing-on-its-own status appears with the advance itself */
         }
       }
       return;
