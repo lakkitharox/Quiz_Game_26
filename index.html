@@ -148,6 +148,13 @@ a{color:inherit}
 .stage-mute.left{left:10px}.stage-mute.right{right:10px}
 /* v35: persistent error line — stays on screen until the problem is actually fixed; never used for success claims */
 .live-error{position:fixed;left:50%;transform:translateX(-50%);bottom:52px;z-index:47;max-width:min(680px,92vw);padding:11px 16px;border-radius:14px;background:rgba(69,10,10,.93);border:1.5px solid var(--red);color:#FECACA;font-size:13.5px;font-weight:700;line-height:1.45;text-align:center;backdrop-filter:blur(8px);pointer-events:none} /* v80: the banner is a message, never a control — it sits at bottom:52px, centred, directly across the player join dock (bottom:12px, z-index 45), so while it was up it swallowed the taps meant for the name field and the Join button underneath it. Like the connection pill and the toast, it now lets every tap pass through to the form below. */
+/* v97: the REAL connection-lost warning — shown only while Firebase's
+   own .info/connected state says this screen's socket is down after
+   having been up (see watchSocketReconnect). It is separate from the
+   live-error banner so no unrelated success message can clear it, and
+   like that banner it never swallows a tap. */
+.conn-warning{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:70;width:max-content;max-width:min(680px,94vw);padding:13px 18px;border-radius:14px;background:rgba(69,26,3,.95);border:2px solid var(--amber);color:#FEF3C7;font-size:16px;font-weight:800;line-height:1.45;text-align:center;box-shadow:0 14px 38px rgba(0,0,0,.42);backdrop-filter:blur(8px);pointer-events:none}
+.conn-warning.hard{background:rgba(69,10,10,.96);border-color:var(--red);color:#FECACA}
 
 /* player stage */
 .p-head{min-width:21em;max-width:88vw;padding:.8em 1.1em;border-radius:1em;background:rgba(0,0,0,.42);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(8px)}
@@ -942,6 +949,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 
 <div class="toast" id="toast"></div>
 <div class="live-error" id="liveError" hidden></div>
+<div class="conn-warning" id="connWarning" role="alert" hidden></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -949,7 +957,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v96";
+var BUILD_VERSION="Build v97";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1270,6 +1278,16 @@ function whyEm(e,baseEm){var wf=(e&&typeof e.whyFs==="number"&&isFinite(e.whyFs)
 /* ================= LIVE (v40: Firebase tables — see the game-server section below) ================= */
 var fbDb=null;
 var live={mode:"offline",code:null,channel:null,connected:false,mySlot:null,wantSlot:null,myName:"",clientId:persistedClientId("main"),joinError:"",roomWriteFails:0,roomWriteErrorShown:false,occupied:[null,null],ready:[false,false],readyPending:false,readyWant:null,answerPending:false,startPending:false,assigned:false,lastSeen:[0,0],hostHbTimer:null,startPendingTimer:null,lastStateAt:0,hasValidState:false,emptyRoom:false,joinPending:false,joinStartedAt:0,joinFromSlot:null,joinWaitTimer:null,lastWriteOkAt:0,lastWriteFailedAt:0,lastReadOkAt:0,lastReadFailed:false,claimDone:false,claimStamp:0,readyStamp:null,answerStamp:null,lastRowHostSeq:null,lastRowTs:null,lastSentHost:null,extraDelta:null,claimAt:0,claimLost:false,claimPending:false,seatTaken:[false,false],seenSessionId:null};
+/* v97 CONNECTION SELF-HEALING — the socket truth comes only from
+   Firebase's .info/connected events (watchSocketReconnect below): no
+   polling timer, no heartbeat, no retry loop. socketConnected is null
+   until the SDK first reports, and the warning is shown only after the
+   link has really been up and then really drops. While the HOST's link
+   is down its game is held exactly where it is (hostLinkDown) so the
+   reconnect resumes the same question with the same scores/answers. */
+var socketConnected=null, socketEverConnected=false, socketLostAt=0, socketWarnTimer=null;
+var hostLinkDown=false, hostLinkDownAt=0, hostResumePending=false, followerResumePending=false;
+var connCycleInProgress=false, writeReconnectTried=false, tabHiddenAt=0;
 /* ================= PER-TAB HOST IDENTITY (v42) =================
    The single-host guard needs to tell TABS apart, but v41 made
    live.clientId one persisted id per BROWSER (“main”) — every tab in the
@@ -2293,8 +2311,10 @@ function hostOwnedState(){
    players' seat fields are never in it. Resolves true when the room
    already holds this state or Firebase confirms the update — callers
    that make a claim to the user (Start) check this instead of
-   assuming delivery. One attempt, never retried automatically. While
-   a fresh Create is still checking the room's host claim
+   assuming delivery. One attempt per change — v97's only exception is
+   a single connection cycle if a host write actually fails while the
+   SDK still claims the socket is up (see the catch below); there is
+   no retry loop. While a fresh Create is still checking the room's host claim
    (claimPending), or after this tab lost the claim (claimLost),
    nothing is written at all. */
 function writeRoomState(){
@@ -2316,13 +2336,20 @@ function writeRoomState(){
   upd.ts=Date.now(); upd.hostTab=tabId; upd.lastWriter=tabId; upd.hostSeq=++hostWriteSeq;
   upd.hostClaim={tab:tabId,at:upd.ts}; /* v57: the single-host claim rides with every host write — see hostCreateRoom / stepDownHost */
   return r.update(fbClean(upd)).then(function(){
-    markRoomsOk(); live.lastWriteOkAt=Date.now(); live.lastWriteFailedAt=0; live.roomWriteFails=0; live.roomWriteErrorShown=false; live.claimAt=upd.ts; clearLiveError();
+    markRoomsOk(); live.lastWriteOkAt=Date.now(); live.lastWriteFailedAt=0; live.roomWriteFails=0; live.roomWriteErrorShown=false; live.claimAt=upd.ts; writeReconnectTried=false; clearLiveError();
     live.lastSentHost=cur;
     if(live.extraDelta===extra)live.extraDelta=null;
     return true;
   }).catch(function(err){
     noteRoomsError(err); live.lastWriteFailedAt=Date.now(); live.roomWriteFails=(live.roomWriteFails||0)+1;
-    if(!live.roomWriteErrorShown){live.roomWriteErrorShown=true;setLiveError("\u2715 Firebase has not confirmed the last room save \u2014 the other screens cannot see the current game yet. Nothing retries on its own; the next tap writes again, and this message clears when a save lands.");}
+    if(!live.roomWriteErrorShown){live.roomWriteErrorShown=true;setLiveError("\u2715 Firebase has not confirmed the last room save \u2014 the other screens cannot see the current game yet. This screen is reconnecting itself; this message clears when a save lands.");}
+    /* v97: a write that FAILS while .info/connected still says the
+       socket is up is the zombie-link case — cycle the connection
+       ONCE (goOffline/goOnline) so the SDK events drive the hold,
+       the warning and the resume. writeReconnectTried (reset by the
+       next confirmed save) stops this becoming a retry storm when
+       the failure is not a connection problem at all. */
+    if(!writeReconnectTried&&socketConnected!==false){writeReconnectTried=true;cycleFirebaseConnection();}
     return false;
   });
 }
@@ -2351,7 +2378,7 @@ function hostRowChanged(row){
      row. (Its own writes carry its own tab id and never trigger this.) */
   var cl=pl.hostClaim;
   if(cl&&cl.tab&&cl.tab!==tabId){stepDownHost();return;}
-  if(pl.design){try{migrateLegacyDesign(live.code,pl.design,pl.screenTs);}catch(e){}} /* v60: a legacy row still carrying its design — move it to designs/<code> once and shrink this row (before the own-write return below: a same-tab legacy write must migrate too) */
+  if(pl.design&&!hostResumePending){try{migrateLegacyDesign(live.code,pl.design,pl.screenTs);}catch(e){}} /* v60: a legacy row still carrying its design — move it to designs/<code> once and shrink this row (before the own-write return below: a same-tab legacy write must migrate too) · v97: never during a reconnect/resume — that path re-reads only the small room row and must not share or download any design files; a legacy migration waits for an ordinary row arrival */
   if(pl.lastWriter===tabId)return; /* this tab's own write echoing back */
   live.lastStateAt=Date.now();
   live.lastRowAt=live.lastStateAt; live.lastRowHost={tab:(pl.hostClaim&&pl.hostClaim.tab)||pl.hostTab||null,at:(pl.hostClaim&&+pl.hostClaim.at)||0,ts:(typeof pl.ts==="number"?pl.ts:0),hostSeq:(typeof pl.hostSeq==="number"?pl.hostSeq:null)}; /* v82: the Live monitor's server evidence — updated only by rows that actually arrive from the server */
@@ -2416,23 +2443,89 @@ function hostSubscribeRow(){
       if(live.startPending){live.startPending=false;startGame();}
     }
     var val=snap.val();
-    if(val===null||val===undefined)return;
+    if(val===null||val===undefined){
+      /* v97: a resume whose saved row is gone still ends the hold —
+         the queued write above re-publishes this tab's current game
+         fields (small room data only) and play continues from here. */
+      if(hostResumePending){hostResumePending=false;if(live.mode==="host")finishHostResume();}
+      updateLiveUI();
+      return;
+    }
     hostRowChanged({code:code,state:normalizeRoomState(val),time_left:(typeof val.timeLeft==="number"?val.timeLeft:0)});
+    /* v97: the saved room row has been re-read and adopted (seats,
+       names, Ready, any answers that landed while the link was down)
+       — only now does the held game resume, from this same question
+       with these same scores. If another tab took the room over
+       meanwhile, hostRowChanged has stepped this tab down and there
+       is nothing to resume. */
+    if(hostResumePending){hostResumePending=false;if(live.mode==="host")finishHostResume();}
     updateLiveUI();
   };
   var errHandler=function(err){
     if(live.fbRefObj!==r)return;
-    live.connected=false;
+    live.connected=false; hostResumePending=false; /* the hold stays until a later reconnect delivers the row */
     if(live.mode==="host")setLiveError("✕ This tab is waiting for Firebase — the room listener dropped and Firebase is reconnecting by itself. Nothing is declared failed; updates resume on their own when it answers.");
     updateLiveUI(); render();
   };
   live.fbHandler=handler;
   r.on("value",handler,errHandler);
 }
+/* ================= v97: HOST SELF-HEALING =================
+   The 6 Dec incident: this tab's link to Firebase dropped silently
+   mid-game (Wi-Fi fine), nothing noticed, and both iPads sat stuck
+   for minutes. Now the SDK's own connection state drives recovery:
+   on a real drop the game is HELD exactly where it is (question
+   timer, reveal dwell and round-winner dwell all stop; nothing
+   advances unseen, no answer is scored against a question the
+   iPads never saw), the warning shows, and when the socket returns
+   this tab re-attaches its ONE room listener, re-reads ONLY the
+   small room row (question, scores, players, qList — never the
+   design; designs/<code> is not read, shared or downloaded here,
+   the v91 device cache stands), adopts whatever landed meanwhile,
+   re-claims the host role with one small host-fields write, and
+   resumes the same game. No polling, no heartbeat, no retry loop:
+   one re-attach per reconnect. */
+function holdHostGameForLinkLoss(){
+  if(hostLinkDown)return;
+  hostLinkDown=true; hostLinkDownAt=Date.now();
+  stopTimer(); clearAutoAdvance(); clearRoundAdvanceTimer();
+  if(autoStartTimer){clearTimeout(autoStartTimer);autoStartTimer=null;autoStartFiredKey=null;} /* a pending automatic start waits for the link; finishHostResume re-checks it */
+}
+function finishHostResume(){
+  var downAt=hostLinkDownAt;
+  var downtime=downAt?Math.max(0,Date.now()-downAt):0;
+  hostLinkDown=false; hostLinkDownAt=0;
+  /* The held clocks resume where they stopped: stamps from before
+     the drop move forward by the downtime, so the question's
+     elapsed time and the reveal dwell do not silently include the
+     minutes the link was down. A stamp set after the drop (a game
+     started by the reconnect itself) is left alone. */
+  if(downtime&&state.questionStartedAt&&state.questionStartedAt<=downAt)state.questionStartedAt+=downtime;
+  if(downtime&&revealStartedAt&&revealStartedAt<=downAt)revealStartedAt+=downtime;
+  if(downtime&&roundWinnerStartedAt&&roundWinnerStartedAt<=downAt)roundWinnerStartedAt+=downtime;
+  if(state.paused){render();updateLiveUI();return;} /* Admin's Pause still holds everything, link or no link */
+  if(state.phase==="playing"){
+    if(state.answers[0]!==null&&state.answers[1]!==null)maybeAutoReveal();
+    else startTimer(true); /* preserve the held timeLeft — the same question continues */
+  } else if(state.phase==="reveal"){
+    var remain=revealStartedAt?AUTO_REVEAL_DWELL_MS-(Date.now()-revealStartedAt):AUTO_REVEAL_DWELL_MS;
+    scheduleAutoAdvance(Math.max(0,remain)); /* Automatic only; Manual still waits for Admin, exactly as before */
+  } else if(state.phase==="finished"&&roundWinnerPending){
+    var rremain=roundWinnerStartedAt?ROUND_WINNER_DWELL_MS-(Date.now()-roundWinnerStartedAt):ROUND_WINNER_DWELL_MS;
+    scheduleRoundAdvance(Math.max(0,rremain));
+  } else if(state.phase==="lobby"){
+    maybeAutoStart(); /* both Ready during the outage — Automatic starts from here */
+  }
+  render(); updateLiveUI();
+}
+function reattachHostRoom(resumeGame){
+  if(live.mode!=="host"||!live.code||live.claimPending||live.claimLost)return;
+  live.lastSentHost=null; /* force ONE small host-fields write on the listener's first delivery — the re-claim (hostClaim/ts/hostSeq ride with it) */
+  hostResumePending=!!resumeGame;
+  hostSubscribeRow(); /* the ONE room listener, re-attached once; its first delivery is the saved room row */
+}
 function hostReconnect(){
-  if(live.mode!=="host")return;
-  writeRoomState(); /* write the current game into the room row again… */
-  hostSubscribeRow(); /* …and follow the row again (its SUBSCRIBED handler writes once more) */
+  reattachHostRoom(hostLinkDown);
 }
 function applyAdoptedSeats(){
   /* v42: put the seats/players from an existing room row back into this
@@ -2461,7 +2554,7 @@ function stepDownHost(){
   var code=live.code;
   live.claimLost=true;
   detachRoomListener();
-  live.mode="offline"; live.code=null; live.connected=false; live.lastSentHost=null; live.claimPending=false;
+  live.mode="offline"; live.code=null; live.connected=false; live.lastSentHost=null; live.claimPending=false; hostResumePending=false; hostLinkDown=false; hostLinkDownAt=0; /* v97: this tab no longer drives the game, so its link hold ends with the role */
   hostBlocked={code:code,at:Date.now()};
   setLiveError("✕ This tab stopped hosting QUIZ-"+(code||"")+" — another Admin screen holds the room's host claim in Firebase, and only one host is allowed. This tab now writes nothing, so it cannot overwrite the game. Keep using the other Admin screen, or tap “Take over this room” in the room panel to move hosting here.");
   renderAdminRoomPanel(); updateLiveUI(); render();
@@ -2543,6 +2636,11 @@ function hostCreateRoom(){
       }
     });
     updateLiveUI(); render();
+    /* v97: taking the room back (Take over after a step-down) with a
+       game still on this tab restarts its held clocks; a fresh lobby
+       create is untouched, and a create while the socket is down
+       stays held until the reconnect resume. */
+    if(!hostLinkDown&&(state.phase==="playing"||state.phase==="reveal"||(state.phase==="finished"&&roundWinnerPending)))finishHostResume();
     stopHostDiscovery();
     if(live.hostHbTimer){clearInterval(live.hostHbTimer);live.hostHbTimer=null;} /* v57: the old same-browser localStorage heartbeat is gone — the single-host claim lives in the room row in Firebase */
   };
@@ -2862,13 +2960,13 @@ function playerJoinFrom(prefix){
    uses — so "read it now" and "it changed live" can never disagree.
    On (re)subscribe, the row is read ONCE to catch up; after that the
    socket is the only source. No polls, no retries, no pings. */
-function subscribeRoomRow(code,onStatus){
+function subscribeRoomRow(code,onStatus,skipDesign){
   /* The follower's ONE listener, on rooms/<code>. Firebase delivers the
      current entry once the moment it attaches, then every change — so
      “read it now” and “it changed live” are the same door (onRoomRow)
      and can never disagree. No catch-up reads, no polls, no retries. */
   var db=getDb(); if(!db)return null;
-  followDesign(code); /* v60: following a room also follows its design node, designs/<code> — read once, re-downloaded only on a real publish */
+  if(!skipDesign)followDesign(code); /* v60: following a room also follows its design node, designs/<code> — read once, re-downloaded only on a real publish · v97: a reconnect re-attach passes skipDesign — it re-reads only the small room row and never shares or downloads design files; the design listener already attached and the v91 device cache are left exactly as they are */
   detachRoomListener();
   var r=roomRef(code); if(!r)return null;
   live.fbRefObj=r;
@@ -2878,7 +2976,8 @@ function subscribeRoomRow(code,onStatus){
     var val=snap.val();
     if(first){first=false;if(onStatus)onStatus("SUBSCRIBED");}
     if(val===null||val===undefined){
-      if(hadRoom){onRoomRow(null);return;} /* the entry was deleted — the host closed the room */
+      if(hadRoom){onRoomRow(null);followerResumePending=false;return;} /* the entry was deleted — the host closed the room */
+      followerResumePending=false; /* v97: the reconnect delivery arrived (no room yet) — the resume is over */
       if(live.mode==="viewer"){ /* no room yet is not an error: stay subscribed; it appears by itself when Admin creates it */
         live.emptyRoom=true;
         try{
@@ -2891,8 +2990,9 @@ function subscribeRoomRow(code,onStatus){
     }
     hadRoom=true;
     onRoomRow({code:code,state:normalizeRoomState(val),time_left:(typeof val.timeLeft==="number"?val.timeLeft:0)});
+    followerResumePending=false; /* v97: first reconnect delivery adopted — ordinary arrivals resume from here */
   };
-  var errHandler=function(err){if(live.fbRefObj!==r)return;if(onStatus)onStatus("CHANNEL_ERROR");};
+  var errHandler=function(err){if(live.fbRefObj!==r)return;followerResumePending=false;if(onStatus)onStatus("CHANNEL_ERROR");};
   live.fbHandler=handler;
   r.on("value",handler,errHandler);
   return r;
@@ -2907,7 +3007,7 @@ function onRoomRow(row){
     return;
   }
   var pl=row.state||{};
-  if(pl.design){try{migrateLegacyDesign(live.code||row.code,pl.design,pl.screenTs);}catch(e){}} /* v60: a legacy row still carrying its design — move it to designs/<code> once and shrink this row */
+  if(pl.design&&!followerResumePending){try{migrateLegacyDesign(live.code||row.code,pl.design,pl.screenTs);}catch(e){}} /* v60: a legacy row still carrying its design — move it to designs/<code> once and shrink this row · v97: never on a reconnect delivery — that path touches only the small room row, no design files */
   /* Stale-read guard (v55 rework): a catch-up read issued earlier can
      resolve after newer rows have already been applied, so a genuinely
      old row is still ignored — but never on hostSeq alone. The old guard
@@ -3000,14 +3100,71 @@ function revalidateMySeat(){
     }
   });
 }
-var socketWasConnected=null, socketWatchStarted=false;
+var socketWatchStarted=false;
+function socketRelevantMode(){return live.mode==="host"||live.mode==="player"||live.mode==="viewer";}
+function renderConnWarning(){
+  /* v97: REAL only — this banner exists solely while the SDK's
+     .info/connected state is false after having been true on a
+     screen that is in a room (host, Host TV viewer, or player iPad).
+     It is never shown from a guess, a timer, or silence, and it
+     clears the moment the SDK reports the socket back. The 20-second
+     escalation below only rewords a warning that is already real. */
+  var el=$("connWarning"); if(!el)return;
+  var show=socketConnected===false&&socketEverConnected&&socketRelevantMode();
+  if(!show){el.hidden=true;el.textContent="";el.className="conn-warning";return;}
+  var hard=socketLostAt&&(Date.now()-socketLostAt>=20000);
+  el.className="conn-warning"+(hard?" hard":"");
+  el.textContent=hard
+    ?(live.mode==="host"?"✕ Couldn't reconnect — refresh this page. The game is held at the current question and its state is saved in the room.":"✕ Couldn't reconnect — refresh this page.")
+    :(live.mode==="host"?"⚠ Connection lost — trying to reconnect… The game is held where it is and will resume by itself.":"⚠ Connection lost — trying to reconnect…");
+  el.hidden=false;
+}
+function cycleFirebaseConnection(){
+  /* v97: ONE goOffline/goOnline cycle, used only when a host write
+     fails while the SDK still claims the socket is up. The resulting
+     .info/connected events drive the hold, warning and resume like
+     any real drop. Never looped — see writeReconnectTried. */
+  var db=getDb();
+  if(!db||!db.goOffline||!db.goOnline||connCycleInProgress)return;
+  connCycleInProgress=true;
+  try{db.goOffline();}catch(e){connCycleInProgress=false;return;}
+  setTimeout(function(){
+    connCycleInProgress=false;
+    try{db.goOnline();}catch(e){}
+  },300);
+}
+function reattachFollowerAfterReconnect(){
+  /* v97: a player iPad / Host TV viewer whose link returns re-attaches
+     its ONE room listener once (skipDesign: only the small room row
+     is re-read — no design files are shared or downloaded on a
+     reconnect) and a seated player re-checks its seat with one fresh
+     read, exactly as v55 did. */
+  if((live.mode!=="player"&&live.mode!=="viewer")||!live.code)return;
+  followerResumePending=true;
+  subscribeRoomRow(live.code,function(status){
+    if(status==="SUBSCRIBED"){live.connected=true;}
+    else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
+      live.connected=false;
+      if(live.mode==="player")setLiveError("✕ This iPad lost its connection to the game server. The socket reconnects by itself — if this stays, reload this screen. Nothing about your seat is claimed until the room row shows it.");
+      else setLiveError("✕ This screen is waiting for Firebase — the listener dropped and Firebase reconnects by itself. The game appears on its own when it answers; reload this screen only if this stays for a long time.");
+    }
+    updateLiveUI(); render();
+  },true);
+  if(live.mode==="player")revalidateMySeat();
+}
 function watchSocketReconnect(){
-  /* v55: Firebase's own connection state — ONE local listener, attached
-     once at load. It makes no calls while the socket is steady; only
-     when the socket has dropped and comes back does a seated player
-     screen re-check its seat with one fresh read (revalidateMySeat), so
-     a “Live / confirmed” display that went stale while the connection
-     was down corrects itself the moment the connection returns. */
+  /* v55 + v97: Firebase's own connection state — ONE local listener
+     on .info/connected, attached once at load. This is the ONLY
+     connection watcher: no polling timer, no heartbeat, no retry
+     loop, and it makes no calls while the socket is steady.
+     • Drop (true → false): the real warning shows on whichever
+       screen lost its link (host, Host TV, iPad), the host's game
+       is held where it is, and the SDK is nudged online once.
+     • Return (false → true): the warning clears, the host
+       re-attaches and resumes from the saved room row, and a player
+       screen re-attaches and re-checks its seat (v55).
+     The first report is never a "loss": a screen that has not
+     connected yet shows its ordinary connecting state, not a warning. */
   if(socketWatchStarted)return;
   var db=getDb(); if(!db)return;
   socketWatchStarted=true;
@@ -3015,9 +3172,27 @@ function watchSocketReconnect(){
   try{ref=db.ref(".info/connected");}catch(e){return;}
   ref.on("value",function(snap){
     var nowConnected=!!(snap&&snap.val());
-    var was=socketWasConnected;
-    socketWasConnected=nowConnected;
-    if(nowConnected&&was===false)revalidateMySeat();
+    if(nowConnected){
+      var was=socketConnected;
+      socketConnected=true; socketEverConnected=true; socketLostAt=0;
+      if(socketWarnTimer){clearTimeout(socketWarnTimer);socketWarnTimer=null;}
+      renderConnWarning();
+      if(was===false){
+        if(live.mode==="host")reattachHostRoom(true);
+        else if(live.mode==="player"||live.mode==="viewer")reattachFollowerAfterReconnect();
+      }
+      updateLiveUI();
+      return;
+    }
+    if(socketConnected===false)return; /* already known down — one drop, one hold, one warning */
+    socketConnected=false; socketLostAt=Date.now();
+    if(!socketEverConnected){renderConnWarning();return;} /* not connected YET is not a lost connection */
+    if(socketRelevantMode())live.connected=false;
+    if(live.mode==="host")holdHostGameForLinkLoss();
+    renderConnWarning(); renderConnPills(); updateLiveUI();
+    if(socketWarnTimer)clearTimeout(socketWarnTimer);
+    socketWarnTimer=setTimeout(function(){socketWarnTimer=null;renderConnWarning();renderConnPills();},20000); /* wording escalation only — not a poll, not a retry */
+    if(!connCycleInProgress){try{db.goOnline();}catch(e){}} /* one nudge; the SDK's own reconnect does the rest */
   });
 }
 function playerReconcile(pl){
@@ -3500,7 +3675,7 @@ function disconnectLive(silent){
   
   live.lastSeen=[0,0]; 
   detachRoomListener();
-  live.mode="offline";live.code=null;live.connected=false;live.mySlot=null;live.wantSlot=null;live.assigned=false;live.occupied=[null,null];live.ready=[false,false];live.startPending=false;lastHostState=null;liveMyAnswer=null;hostBlocked=null;live.lastWriteOkAt=0;live.lastWriteFailedAt=0;live.lastReadOkAt=0;live.claimDone=false;live.claimStamp=0;live.readyStamp=null;live.answerStamp=null;live.lastRowHostSeq=null;live.lastRowTs=null;live.lastSentHost=null;live.claimAt=0;live.claimPending=false;live.seenSessionId=null;
+  live.mode="offline";live.code=null;live.connected=false;live.mySlot=null;live.wantSlot=null;live.assigned=false;live.occupied=[null,null];live.ready=[false,false];live.startPending=false;lastHostState=null;liveMyAnswer=null;hostBlocked=null;live.lastWriteOkAt=0;live.lastWriteFailedAt=0;live.lastReadOkAt=0;live.claimDone=false;live.claimStamp=0;live.readyStamp=null;live.answerStamp=null;live.lastRowHostSeq=null;live.lastRowTs=null;live.lastSentHost=null;live.claimAt=0;live.claimPending=false;live.seenSessionId=null;hostLinkDown=false;hostLinkDownAt=0;hostResumePending=false;followerResumePending=false; /* v97: leaving the room ends any link hold/resume with the role */
   live.hasValidState=false; live.emptyRoom=false;
   if(wasPlayer){state.questions=clone(DEFAULT_QS);state.active=[];state.phase="lobby";state.idx=0;state.answers=[null,null];state.lastGain=[0,0];state.players=[{name:"Team 1",score:0,streak:0,correct:0},{name:"Team 2",score:0,streak:0,correct:0}];}
   updateLiveUI(); render();
@@ -3564,6 +3739,7 @@ function connPillText(){
      one question: is this screen connected to the room? v43: answered
      from the evidence above, never from a local guess alone. */
   if(liveErrorMsg)return ["✕ Connection problem — see the message on this screen","err"];
+  if(socketConnected===false&&socketEverConnected&&socketRelevantMode())return [(socketLostAt&&Date.now()-socketLostAt>=20000)?"✕ Couldn't reconnect — refresh this page":"✕ Connection lost — trying to reconnect…","err"]; /* v97: the pill follows the SDK socket truth, never a stale last-write */
   if(live.mode==="host"){
     if(hostWriteFresh())return ["● Live — room saves are landing on the server","on"];
     if(live.lastWriteOkAt)return ["✕ Server not answering — the last room save failed","err"];
@@ -3609,8 +3785,9 @@ function updateLiveUI(){
   $("connStatus").textContent=isHost?(hostWriteFresh()?("Live host · "+countJoined()+" joined"):(live.lastWriteOkAt?"Server not answering…":"Connecting…")):isPlayer?(live.assigned?(playerConfirmed()?("Live · "+dispName(live.mySlot)):("Waiting · "+dispName(live.mySlot))):(live.connected?"Joining…":"Connecting…")):live.mode==="viewer"?(hostIsAlive()?"Live · following the game":(live.lastStateAt&&live.connected?"Waiting for a valid game state":(live.lastStateAt?"Connection dropped":"Connecting to the game…"))):"Demo mode";
   renderAdminRoomPanel();
   renderJoinDocks();
-  
+
   renderConnPills();
+  renderConnWarning(); /* v97: mode changes show/hide the real socket warning with the role */
   try{updateHostConnectUI();}catch(e){}
 }
 
@@ -4111,24 +4288,25 @@ function maybeAutoStart(){
      This is one scheduled start, not a poll — nothing retries. */
   autoStartTimer=setTimeout(function(){
     autoStartTimer=null;
-    if(state.gameMode!=="auto"||state.phase!=="lobby"||!(live.ready[0]&&live.ready[1])||(live.mode!=="host"&&live.mode!=="offline")){autoStartFiredKey=null;return;}
+    if(state.gameMode!=="auto"||state.phase!=="lobby"||!(live.ready[0]&&live.ready[1])||(live.mode!=="host"&&live.mode!=="offline")||hostLinkDown){autoStartFiredKey=null;return;} /* v97: never auto-start into a dropped link — the resume re-checks */
     toast("✅ Both players are ready — starting automatically…");
     startGame();
   },600);
 }
 function clearAutoAdvance(){if(autoAdvanceTimer){clearTimeout(autoAdvanceTimer);autoAdvanceTimer=null;}}
-function scheduleAutoAdvance(){
+function scheduleAutoAdvance(delayMs){
   clearAutoAdvance();
   if(state.gameMode!=="auto")return;
   if(state.phase!=="reveal"||state.paused)return;
   if(live.mode==="player")return;
+  if(hostLinkDown)return; /* v97: the dwell is held while the host link is down; finishHostResume reschedules the remainder */
   autoAdvanceTimer=setTimeout(function(){
     autoAdvanceTimer=null;
-    if(state.gameMode!=="auto"||state.phase!=="reveal"||state.paused)return;
+    if(state.gameMode!=="auto"||state.phase!=="reveal"||state.paused||hostLinkDown)return;
     if(live.mode==="player")return;
     if(state.idx<getTotal()-1)nextQuestion();
     else finishGame();
-  },AUTO_REVEAL_DWELL_MS);
+  },(typeof delayMs==="number"&&isFinite(delayMs))?Math.max(0,delayMs):AUTO_REVEAL_DWELL_MS);
 }
 /* ================= v94: EVERY ROUND ENDS BY SHOWING ITS WINNER =================
    A round no longer jumps straight from its last reveal into the next
@@ -4149,18 +4327,20 @@ function scheduleAutoAdvance(){
 var ROUND_WINNER_DWELL_MS=10000; /* v94: how long a round winner stays on screen in Automatic mode before the next round's lobby — the same 10 seconds as the reveal break */
 var roundAdvanceTimer=null;
 var roundWinnerPending=false; /* v94: a round (1 or 2) has ended, its winner is on screen, and the move to the next round is still owed */
+var roundWinnerStartedAt=0; /* v97: when the round winner went up on this tab — lets a link-loss hold resume the winner dwell where it stopped */
 function clearRoundAdvanceTimer(){if(roundAdvanceTimer){clearTimeout(roundAdvanceTimer);roundAdvanceTimer=null;}}
-function cancelRoundAdvance(){clearRoundAdvanceTimer();roundWinnerPending=false;}
-function scheduleRoundAdvance(){
+function cancelRoundAdvance(){clearRoundAdvanceTimer();roundWinnerPending=false;roundWinnerStartedAt=0;}
+function scheduleRoundAdvance(delayMs){
   clearRoundAdvanceTimer();
   if(state.gameMode!=="auto"||!roundWinnerPending)return;
   if(live.mode==="player")return;
+  if(hostLinkDown)return; /* v97: held with the link; finishHostResume reschedules the remainder */
   roundAdvanceTimer=setTimeout(function(){
     roundAdvanceTimer=null;
-    if(state.gameMode!=="auto"||!roundWinnerPending||state.phase!=="finished")return;
+    if(state.gameMode!=="auto"||!roundWinnerPending||state.phase!=="finished"||hostLinkDown)return;
     if(live.mode==="player")return;
     advanceToNextRound();
-  },ROUND_WINNER_DWELL_MS);
+  },(typeof delayMs==="number"&&isFinite(delayMs))?Math.max(0,delayMs):ROUND_WINNER_DWELL_MS);
 }
 function setGameMode(mode,announce){
   state.gameMode=mode==="manual"?"manual":"auto";
@@ -4183,12 +4363,12 @@ function setGameMode(mode,announce){
   render();
   if(announce)toast(state.gameMode==="auto"?"▶▶ Automatic — starts when both players are Ready, then plays itself":"✋ Manual — you press Start and advance each question yourself; the timer still reveals the answer");
 }
-function startTimer(){
+function startTimer(preserveTimeLeft){
   stopTimer();
   if(state.timerDur===0||state.phase!=="playing")return;
-  state.timeLeft=state.timerDur;
+  if(!preserveTimeLeft)state.timeLeft=state.timerDur; /* v97: a reconnect resume preserves the held countdown instead of restarting the question clock */
   timerId=setInterval(function(){
-    if(state.paused)return;
+    if(state.paused||hostLinkDown)return; /* v97: held while the host link is down — nothing advances unseen */
     state.timeLeft--;
     if(state.timeLeft<=0){state.timeLeft=0;revealAnswer();return;} /* v36: the timer reveals the answer in BOTH modes — Automatic and Manual (“Timer reveals it”) */
     sfxTick(state.timeLeft); /* v53: countdown tick — firm in the last 3 seconds, a much softer tick each second before that */
@@ -4353,12 +4533,12 @@ function answer(i,val){
    submitted (the countdown ending also reveals, via the timer). A short
    beat lets the second player see their own locked-in state first. */
 function maybeAutoReveal(){
-  if(state.phase!=="playing")return;
+  if(state.phase!=="playing"||hostLinkDown)return; /* v97: both answers in during an outage reveal on the resume, not unseen */
   if(state.answers[0]===null||state.answers[1]===null)return;
-  setTimeout(function(){ if(state.phase==="playing") revealAnswer(); },900);
+  setTimeout(function(){ if(state.phase==="playing"&&!hostLinkDown) revealAnswer(); },900);
 }
 function revealAnswer(){
-  if(live.mode==="player"||state.phase!=="playing")return;
+  if(live.mode==="player"||state.phase!=="playing"||hostLinkDown)return; /* v97: held with the link */
   stopTimer(); var q=getQ(); if(!q)return;
   state.lastGain=[0,0];
   /* v20 fastest-correct-only scoring: among the correct answers, the
@@ -4385,9 +4565,9 @@ function revealAnswer(){
   queueSaveSession("playing"); /* v28: persist this statement's answers + scores to the session record */
   scheduleAutoAdvance(); /* v36: Automatic only — moves on by itself after the dwell; in Manual this does nothing and Admin taps Next */
 }
-function nextQuestion(){if(live.mode==="player")return;clearAutoAdvance();state.idx++;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();render();startTimer();}
+function nextQuestion(){if(live.mode==="player"||hostLinkDown)return;clearAutoAdvance(); /* v97: no advancing unseen while the host link is down */state.idx++;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();render();startTimer();}
 function finishGame(){
-  if(live.mode==="player")return;
+  if(live.mode==="player"||hostLinkDown)return; /* v97: held with the link */
   clearAutoAdvance();
   /* v82 + v86: the last statement of rounds 1–2 ends that round's own
      session — its record is closed as finished (below in v94's winner
@@ -4404,7 +4584,7 @@ function finishGame(){
        taps Next Question (ctlNext). */
     stopTimer(); state.paused=false;
     state.phase="finished"; state.winnerName=winnerNameFromPlayers(); sfxWinner(); render(); saveSessionRecord("finished");
-    roundWinnerPending=true;
+    roundWinnerPending=true; roundWinnerStartedAt=Date.now();
     scheduleRoundAdvance(); /* Automatic only — in Manual this does nothing and the winner stays up for Admin */
     return;
   }
@@ -4425,9 +4605,10 @@ function advanceToNextRound(){
      closed it as a finished session of its own when the round's winner
      went up (v94), and the next round starts as a fresh game with
      scores at 0. */
+  if(hostLinkDown)return; /* v97: held with the link */
   stopTimer();
   if(!roundWinnerPending)return; /* v94: the move to the next round is taken only from a round winner still on screen — the Automatic dwell or Admin's Next Question tap; anything else that lands here has nothing to advance */
-  roundWinnerPending=false; clearRoundAdvanceTimer();
+  roundWinnerPending=false; roundWinnerStartedAt=0; clearRoundAdvanceTimer();
   var doneRound=state.round;
   curSess=null; /* the round's record is closed (finishGame saved it as finished when the winner went up); the next round opens its own record at Start (beginSessionRecord in startGame) */
   state.round=doneRound+1;
@@ -6126,7 +6307,7 @@ renderCurrentSession(); renderSessionsStatus(); loadSessionsFromFirebase(); /* v
 renderRoomsStatus(); probeGameServer(); /* v50: ONE read of rooms/<today's code> up front — so Admin → Live shows Firebase's real state before anyone tries to connect. If it fails, nothing retries in the background. */
 followTodayRoom(); /* v54: ONE listener on the shared /todayRoom node — today's code is followed from there first, so a fresh code reaches this screen by itself */
 followDesign(todayRoomCache||earlyRoomCode||getDailyRoomCode()); /* v60: the shared design is read once here and re-downloaded only when Admin publishes a change; onTodayRoomCode re-points it if today's code changes · v91: “read once” is now literal — the listener sits on the tiny designs/<code>/screenTs stamps only, the design itself is served from this device's cache whenever the stamps match, and a changed stamp fetches just that screen, once */
-watchSocketReconnect(); /* v55: ONE local listener on Firebase's connection state — a seated player re-checks its seat once when the socket comes back */
+watchSocketReconnect(); /* v55 + v97: ONE local listener on Firebase's .info/connected state — real warning on a drop, host hold + resume and player seat re-check on return; no polling */
 var initialView=routeFromURL();
 switchView(initialView||"host");
 maybeHostViewer();
@@ -6245,12 +6426,39 @@ setInterval(function(){
 },10000);
 /* v19: a Host tab that loaded in the background (or whose first join raced
    the network waking up) retries the moment it is actually shown — display
-   screens are often opened and left while the presenter sets up. */
+   screens are often opened and left while the presenter sets up.
+   v97: a tab that was suspended/backgrounded for a while re-attaches
+   its ONE room listener when it comes back and re-reads only the
+   small room row — the host re-claims its role and resumes the held
+   game, a player re-checks its seat. No design files are shared or
+   downloaded on this path (skipDesign / host room listener only);
+   the v91 device design cache stands. A brief tab switch changes
+   nothing beyond the v55 player seat re-check. */
+function handleTabReturn(longAway){
+  if(currentView==="host"&&live.mode==="offline"){maybeHostViewer();return;}
+  if(socketConnected===false){
+    renderConnWarning();
+    var db=getDb(); if(db&&db.goOnline){try{db.goOnline();}catch(e){}} /* one nudge — the SDK event, not this, decides when the warning clears */
+    return;
+  }
+  if(longAway&&live.mode==="host")reattachHostRoom(hostLinkDown);
+  else if(longAway&&(live.mode==="player"||live.mode==="viewer"))reattachFollowerAfterReconnect();
+  else if(live.mode==="player")revalidateMySeat(); /* v55: a player screen shown again re-checks its seat once against the room row */
+}
 document.addEventListener("visibilitychange",function(){
   try{
-    if(document.hidden)return;
-    if(currentView==="host"&&live.mode==="offline")maybeHostViewer();
-    else if(live.mode==="player")revalidateMySeat(); /* v55: a player screen shown again re-checks its seat once against the room row */
+    if(document.hidden){tabHiddenAt=Date.now();return;}
+    var hiddenFor=tabHiddenAt?Date.now()-tabHiddenAt:0;
+    tabHiddenAt=0;
+    handleTabReturn(hiddenFor>=5000);
+  }catch(e){}
+});
+window.addEventListener("pageshow",function(e){
+  try{if(e&&e.persisted)handleTabReturn(true);}catch(err){} /* restored from the back/forward cache — its socket and listeners are stale by definition */
+});
+window.addEventListener("online",function(){
+  try{
+    if(socketConnected===false){var db=getDb();if(db&&db.goOnline)db.goOnline();}
   }catch(e){}
 });
 /* The room panel + connection pills re-render every 3s so the day's
