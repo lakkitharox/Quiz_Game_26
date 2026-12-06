@@ -957,7 +957,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v99";
+var BUILD_VERSION="Build v100";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 var FIREBASE_CONFIG={apiKey:"AIzaSyDdcinLZmooysV3X5szBQnMan1UE8PEv98",authDomain:"quiz-game-64857.firebaseapp.com",databaseURL:"https://quiz-game-64857-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"quiz-game-64857",storageBucket:"quiz-game-64857.firebasestorage.app",messagingSenderId:"420755053613",appId:"1:420755053613:web:66555f697cf45298fd2ca4"};
 /* The Myth or Fact bank — 40 statements (answer:true = FACT, answer:false = MYTH).
@@ -1699,6 +1699,31 @@ function getDb(){
 }
 function fbRef(path){var db=getDb();return db?db.ref(path):null;}
 function roomRef(code){return fbRef("rooms/"+code);}
+/* ================= v100: SAFETY-NET ERROR LOG =================
+   The v100 try/catch safety nets (render, the Host countdown tick,
+   the room-listener handler) report here. On an actual error — and
+   only then, so a healthy game adds zero server load — one SMALL
+   record is written to errors/<roomCode>/<timestamp> holding just
+   the error message, the function name, the current question index
+   and the phase, nothing else. That lets the exact drawing bug be
+   read from the server afterwards instead of needing the Host's
+   browser console. The same error repeating (a drawing fault hit
+   every tick) is written once a minute at most, so a persistent
+   fault can never flood the free database. This helper itself
+   never throws: a failed log write is swallowed. */
+var hostErrorLogLast={};
+function logHostError(fn,err){
+  try{
+    var msg=String((err&&err.message)||err||"Unknown error").slice(0,300);
+    if(window.console&&console.error)console.error("[v100 safety net] "+fn+": "+msg,err);
+    if(!live.code)return;
+    var now=Date.now(), key=fn+"|"+msg;
+    if(hostErrorLogLast[key]&&now-hostErrorLogLast[key]<60000)return;
+    hostErrorLogLast[key]=now;
+    var r=fbRef("errors/"+live.code+"/"+now);
+    if(r){var pr=r.set({message:msg,"function":fn,questionIndex:state.idx,phase:state.phase});if(pr&&pr.catch)pr.catch(function(){});}
+  }catch(e){}
+}
 function fbClean(o){return JSON.parse(JSON.stringify(o));}
 /* Firebase stores arrays as objects when they contain nulls and drops
    null entries entirely, so every array the game shares is rebuilt to
@@ -2447,29 +2472,46 @@ function hostSubscribeRow(){
   var first=true;
   var handler=function(snap){
     if(live.fbRefObj!==r)return;
-    if(first){
-      first=false; live.connected=true; clearLiveError();
-      queueRoomWrite();
-      if(live.startPending){live.startPending=false;startGame();}
-    }
-    var val=snap.val();
-    if(val===null||val===undefined){
-      /* v97: a resume whose saved row is gone still ends the hold —
-         the queued write above re-publishes this tab's current game
-         fields (small room data only) and play continues from here. */
-      if(hostResumePending){hostResumePending=false;if(live.mode==="host")finishHostResume();}
+    /* v100: the whole handler is wrapped — a bad row adoption (or a
+       drawing failure while showing that row) can never abort this
+       listener, and finishHostResume runs in the finally, so the
+       link-loss hold clears even if adopting/drawing the row fails.
+       Before v100 one throw here left hostResumePending/hold stuck
+       and the game frozen in "playing" with no timer. */
+    try{
+      if(first){
+        first=false; live.connected=true; clearLiveError();
+        queueRoomWrite();
+        if(live.startPending){live.startPending=false;startGame();}
+      }
+      var val=snap.val();
+      if(val===null||val===undefined){
+        /* v97: a resume whose saved row is gone still ends the hold —
+           the queued write above re-publishes this tab's current game
+           fields (small room data only) and play continues from here.
+           The finally below runs finishHostResume. */
+        updateLiveUI();
+        return;
+      }
+      hostRowChanged({code:code,state:normalizeRoomState(val),time_left:(typeof val.timeLeft==="number"?val.timeLeft:0)});
       updateLiveUI();
-      return;
+    }catch(err){
+      logHostError("hostSubscribeRow",err);
+    }finally{
+      /* v97: the saved room row has been re-read and adopted (seats,
+         names, Ready, any answers that landed while the link was
+         down) — only now does the held game resume, from this same
+         question with these same scores. If another tab took the
+         room over meanwhile, hostRowChanged has stepped this tab
+         down and there is nothing to resume. v100: this runs in a
+         finally, so the hold clears even when the adoption above
+         threw. */
+      if(hostResumePending){
+        hostResumePending=false;
+        if(live.mode==="host"){try{finishHostResume();}catch(err2){logHostError("finishHostResume",err2);}}
+      }
+      checkHostCountdownStall(false); /* v100: every room-row arrival is a chance to notice a stalled Host countdown — an event-driven check, since a throttled timer cannot detect its own throttling */
     }
-    hostRowChanged({code:code,state:normalizeRoomState(val),time_left:(typeof val.timeLeft==="number"?val.timeLeft:0)});
-    /* v97: the saved room row has been re-read and adopted (seats,
-       names, Ready, any answers that landed while the link was down)
-       — only now does the held game resume, from this same question
-       with these same scores. If another tab took the room over
-       meanwhile, hostRowChanged has stepped this tab down and there
-       is nothing to resume. */
-    if(hostResumePending){hostResumePending=false;if(live.mode==="host")finishHostResume();}
-    updateLiveUI();
   };
   var errHandler=function(err){
     if(live.fbRefObj!==r)return;
@@ -4566,6 +4608,16 @@ function snapshotJoinInputs(){
   }
 }
 function render(){
+  /* v100 SAFETY NET: drawing can never abort its caller again. A
+     drawing failure degrades to the last good frame already on
+     screen (the stage innerHTML assignments below only replace a
+     stage once its new HTML has been built), the error is logged
+     (console + errors/<roomCode>), and the game loop carries on —
+     the advance was already scheduled before render was called
+     (see revealAnswer/finishGame). Before v100 one drawing throw
+     after stopTimer() killed the countdown AND the advance, and
+     the score write at the end of render never ran either. */
+  try{
   ensureDesign();
   /* v22 — the join form no longer lives in the stage markup this function
      rebuilds (see the join dock above): v19's snapshot-and-refocus fix
@@ -4585,6 +4637,13 @@ function render(){
   renderJoinDocks(); /* rebuilds a dock only when its mode changed — typing is never disturbed */
   renderAdmin();
   if(live.mode==="host")queueRoomWrite();
+  }catch(err){
+    logHostError("render",err);
+    /* The state change that asked for this drawing still goes to
+       the room even though the drawing failed — scores and phase
+       must never be held hostage by a screen paint. */
+    try{if(live.mode==="host")queueRoomWrite();}catch(e2){}
+  }
 }
 function stopTimer(){if(timerId){clearInterval(timerId);timerId=null;}}
 /* ================= AUTO / MANUAL GAME MODE (v36) =================
@@ -4725,18 +4784,80 @@ function startTimer(preserveTimeLeft){
   if(state.timerDur===0||state.phase!=="playing")return;
   if(!preserveTimeLeft)state.timeLeft=state.timerDur; /* v97: a reconnect resume preserves the held countdown instead of restarting the question clock */
   timerId=setInterval(function(){
-    if(state.paused||hostLinkDown)return; /* v97: held while the host link is down — nothing advances unseen */
-    state.timeLeft--;
-    if(state.timeLeft<=0){state.timeLeft=0;revealAnswer();return;} /* v36: the timer reveals the answer in BOTH modes — Automatic and Manual (“Timer reveals it”) */
-    sfxTick(state.timeLeft); /* v53: countdown tick — firm in the last 3 seconds, a much softer tick each second before that */
-    var hs=$("hostStage");hs.innerHTML=hostStageHTML();applyAccent(hs,hostDesign());
-    var s1=$("p1Stage");s1.innerHTML=playerStageHTML(0);applyAccent(s1,liveDesign.player1);
-    var s2=$("p2Stage");s2.innerHTML=playerStageHTML(1);applyAccent(s2,liveDesign.player2);
-    if(!$("view-admin").hidden)renderLiveMonitor();
-    /* v47: the tick is LOCAL display only — no server write per second.
-       Followers run the same local countdown (follow tick in INIT) and
-       the reveal arrives as a room-row change. */
+    /* v100: the Host tick gets the same try/catch the follower tick
+       always had — it was the only tick without one. A drawing
+       failure in one tick is logged and the interval keeps counting;
+       it can no longer take the countdown down with it. */
+    try{
+      if(state.paused||hostLinkDown)return; /* v97: held while the host link is down — nothing advances unseen */
+      state.timeLeft--;
+      if(state.timeLeft<=0){state.timeLeft=0;revealAnswer();return;} /* v36: the timer reveals the answer in BOTH modes — Automatic and Manual (“Timer reveals it”) */
+      sfxTick(state.timeLeft); /* v53: countdown tick — firm in the last 3 seconds, a much softer tick each second before that */
+      var hs=$("hostStage");hs.innerHTML=hostStageHTML();applyAccent(hs,hostDesign());
+      var s1=$("p1Stage");s1.innerHTML=playerStageHTML(0);applyAccent(s1,liveDesign.player1);
+      var s2=$("p2Stage");s2.innerHTML=playerStageHTML(1);applyAccent(s2,liveDesign.player2);
+      if(!$("view-admin").hidden)renderLiveMonitor();
+      /* v47: the tick is LOCAL display only — no server write per second.
+         Followers run the same local countdown (follow tick in INIT) and
+         the reveal arrives as a room-row change. */
+    }catch(err){
+      logHostError("hostCountdownTick",err);
+    }
   },1000);
+}
+/* ================= v100: NON-TIMER STALL DETECTOR =================
+   A countdown interval cannot detect its own throttling: if the
+   Host tab's timers are put to sleep (background tab, device
+   sleep, browser timer throttling) the tick simply never runs and
+   nothing inside it can notice. So the check is EVENT-driven: on
+   window focus, on pageshow, on visibility return, and on every
+   room-row arrival (hostSubscribeRow), the Host compares the wall
+   clock against state.questionStartedAt + timerDur. Past that
+   deadline with the game still "playing" means the countdown
+   stalled — reveal now, exactly as the tick would have. Before
+   the deadline, a focus/pageshow re-sync (resync=true) snaps
+   timeLeft back to the wall clock and restarts a fresh interval;
+   a room-row arrival only restarts the clock if the interval is
+   actually gone, so ordinary play is untouched. Pause and the
+   v97 link hold are intentional holds, never stalls: both are
+   excluded here, togglePause shifts questionStartedAt by the
+   paused span, and finishHostResume already shifts it by the
+   link downtime — so the deadline math stays honest. The reveal
+   dwell / round-winner dwell get the same overdue check on a
+   focus/pageshow re-sync (Automatic only; Manual still waits for
+   Admin, exactly as before). Local only — no server calls beyond
+   the reveal/advance writes the game already makes. */
+var hostPausedAt=0; /* v100: when Admin's Pause began, so unpausing can shift the question clock by the paused span */
+function checkHostCountdownStall(resync){
+  try{
+    if(live.mode!=="host"||state.phase!=="playing"||state.paused||hostLinkDown)return;
+    if(!(state.timerDur>0)||!state.questionStartedAt)return;
+    var now=Date.now();
+    var deadline=state.questionStartedAt+state.timerDur*1000;
+    if(now>=deadline){state.timeLeft=0;revealAnswer();return;} /* the countdown stalled past its deadline — reveal now */
+    if(resync||!timerId){
+      state.timeLeft=Math.max(1,Math.ceil((deadline-now)/1000)); /* snap the display back to the wall clock */
+      startTimer(true); /* a fresh interval, preserving the synced timeLeft */
+      render();
+    }
+  }catch(err){
+    logHostError("checkHostCountdownStall",err);
+  }
+}
+function hostResyncOnReturn(){
+  /* v100: window focus / pageshow / visibility return — re-sync the
+     Host's clocks against the wall clock. */
+  try{
+    checkHostCountdownStall(true);
+    if(live.mode!=="host"||state.paused||hostLinkDown||state.gameMode!=="auto")return;
+    if(state.phase==="reveal"&&revealStartedAt&&Date.now()-revealStartedAt>=AUTO_REVEAL_DWELL_MS){
+      if(state.idx<getTotal()-1)nextQuestion(); else finishGame(); /* the dwell ran out while timers slept — take the owed advance now */
+    }else if(state.phase==="finished"&&roundWinnerPending&&roundWinnerStartedAt&&Date.now()-roundWinnerStartedAt>=ROUND_WINNER_DWELL_MS){
+      advanceToNextRound();
+    }
+  }catch(err){
+    logHostError("hostResyncOnReturn",err);
+  }
 }
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a}
 /* ================= v82: THREE ROUNDS · v86: EACH ROUND IS ITS OWN SESSION =================
@@ -4898,7 +5019,8 @@ function maybeAutoReveal(){
 }
 function revealAnswer(){
   if(live.mode==="player"||state.phase!=="playing"||hostLinkDown)return; /* v97: held with the link */
-  stopTimer(); var q=getQ(); if(!q)return;
+  stopTimer(); var q=getQ();
+  if(!q){finishGame();return;} /* v100: no question to reveal = the round is over. Before v100 this returned with the timer already stopped, leaving the game in "playing" with no timer and no pending advance — frozen for good. */
   state.lastGain=[0,0];
   /* v20 fastest-correct-only scoring: among the correct answers, the
      earliest tap (answer order, then answer time as tiebreak) takes the
@@ -4920,9 +5042,21 @@ function revealAnswer(){
   });
   if(state.answerLog.length>40)state.answerLog=state.answerLog.slice(-40);
   revealStartedAt=Date.now(); /* v51: this screen's reveal dwell starts now — the player screens' corner countdown runs off it */
-  state.phase="reveal"; markHostProgress(); sfxReveal(); render(); /* v53: reveal chime on this screen · v99: a reveal is progress */
-  queueSaveSession("playing"); /* v28: persist this statement's answers + scores to the session record */
+  state.phase="reveal"; markHostProgress(); /* v99: a reveal is progress */
+  /* v100 SCORE FIRST + ADVANCE NO MATTER WHAT: the scores are
+     written to the room row NOW — score fields, phase,
+     correctAnswer and questionWhy ride in this one host-fields
+     write (hostOwnedState) — BEFORE any drawing happens, so the
+     realtime score is on the server and every screen can show it
+     even if drawing this reveal then fails. The advance is
+     scheduled before render() too, so no drawing failure can
+     cancel it. Before v100 render() ran first and the room write
+     was at render's end: one drawing throw lost the scores AND
+     the advance, and the game froze with the score never updated. */
+  try{writeRoomState();}catch(err){logHostError("revealAnswer",err);} /* even a synchronous write failure must not cancel the advance below */
   scheduleAutoAdvance(); /* v36: Automatic only — moves on by itself after the dwell; in Manual this does nothing and Admin taps Next */
+  sfxReveal(); render(); /* v53: reveal chime on this screen — after the score is safe and the advance is owed */
+  queueSaveSession("playing"); /* v28: persist this statement's answers + scores to the session record */
 }
 function nextQuestion(){if(live.mode==="player"||hostLinkDown)return;clearAutoAdvance(); /* v97: no advancing unseen while the host link is down */state.idx++;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();markHostProgress();render();startTimer();} /* v99: advancing to the next question is progress */
 function finishGame(){
@@ -4942,12 +5076,22 @@ function finishGame(){
        the winner dwell (scheduleRoundAdvance), Manual mode when Admin
        taps Next Question (ctlNext). */
     stopTimer(); state.paused=false;
-    state.phase="finished"; state.winnerName=winnerNameFromPlayers(); sfxWinner(); render(); saveSessionRecord("finished");
+    state.phase="finished"; state.winnerName=winnerNameFromPlayers();
     roundWinnerPending=true; roundWinnerStartedAt=Date.now(); markHostProgress(); /* v99: the round winner going up is progress */
+    /* v100: the finished phase, winner name and scores are written
+       to the room row and the move to the next round is scheduled
+       BEFORE render() — a drawing failure can no longer cancel
+       the round advance or keep the result off the server. (Before
+       v100 roundWinnerPending was only set after render(), so one
+       drawing throw stranded the game on the winner screen.) */
+    try{writeRoomState();}catch(err){logHostError("finishGame",err);} /* even a synchronous write failure must not cancel the round advance below */
     scheduleRoundAdvance(); /* Automatic only — in Manual this does nothing and the winner stays up for Admin */
+    sfxWinner(); render(); saveSessionRecord("finished");
     return;
   }
-  state.phase="finished"; state.inSession=false; state.winnerName=winnerNameFromPlayers(); stopTimer(); markHostProgress(); sfxWinner(); render(); saveSessionRecord("finished"); /* v99: finishing is progress */
+  state.phase="finished"; state.inSession=false; state.winnerName=winnerNameFromPlayers(); stopTimer(); markHostProgress(); /* v99: finishing is progress */
+  try{writeRoomState();}catch(err){logHostError("finishGame",err);} /* v100: the final scores + winner reach the room row before any drawing, exactly as at a reveal */
+  sfxWinner(); render(); saveSessionRecord("finished");
 } /* v53: winner fanfare · v85: the winner's SET name is decided HERE, from the players who actually played, before anything renders or records it */
 function advanceToNextRound(){
   /* v82: round over — the next round belongs to NEW players. The host
@@ -4987,10 +5131,15 @@ function togglePause(){
   if(live.mode==="player")return;
   if(state.phase!=="playing"&&state.phase!=="reveal"){toast("Pause works while a game is playing");return;}
   state.paused=!state.paused;
-  if(state.paused){clearAutoAdvance();toast("⏸ Game paused by Admin — timer and automatic play are held");}
+  if(state.paused){hostPausedAt=Date.now();clearAutoAdvance();toast("⏸ Game paused by Admin — timer and automatic play are held");}
   else{
+    /* v100: the question clock excludes the paused span, so the
+       stall detector's questionStartedAt + timerDur deadline (and
+       answer elapsed times) stay honest after a Pause. */
+    if(hostPausedAt&&state.phase==="playing"&&state.questionStartedAt)state.questionStartedAt+=Date.now()-hostPausedAt;
+    hostPausedAt=0;
     toast("▶ Game resumed");
-    if(state.phase==="reveal")scheduleAutoAdvance();
+    if(state.phase==="reveal"){revealStartedAt=Date.now();scheduleAutoAdvance();} /* v100: the dwell restarts on unpause, so its stamp restarts too — the focus re-sync must not read the pre-pause stamp as an overdue dwell */
   }
   render();
 }
@@ -6829,10 +6978,17 @@ document.addEventListener("visibilitychange",function(){
     var hiddenFor=tabHiddenAt?Date.now()-tabHiddenAt:0;
     tabHiddenAt=0;
     handleTabReturn(hiddenFor>=5000);
+    hostResyncOnReturn(); /* v100: re-sync the Host clocks against the wall clock on return */
   }catch(e){}
 });
 window.addEventListener("pageshow",function(e){
-  try{if(e&&e.persisted)handleTabReturn(true);}catch(err){} /* restored from the back/forward cache — its socket and listeners are stale by definition */
+  try{
+    if(e&&e.persisted)handleTabReturn(true); /* restored from the back/forward cache — its socket and listeners are stale by definition */
+    hostResyncOnReturn(); /* v100: pageshow re-syncs too, not only visibilitychange — a throttled countdown is caught the moment the page is shown again */
+  }catch(err){}
+});
+window.addEventListener("focus",function(){
+  try{hostResyncOnReturn();}catch(err){} /* v100: window focus re-sync — the event a sleeping-timer Host can still receive, unlike its own tick */
 });
 window.addEventListener("online",function(){
   try{
