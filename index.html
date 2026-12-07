@@ -957,7 +957,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v104";
+var BUILD_VERSION="Build v105";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 /* v102 WAKE LOCK — every screen (Host, both iPad players, Admin,
    Leaderboard TV) asks the browser to keep the screen awake, so no
@@ -1268,7 +1268,7 @@ function elStyle(e){var fs=((e.s||100)/100)*((e.fs||100)/100);var st="left:"+e.x
    the teams get ready, terms shown) and the game screens (during play).
    hostDesign() is the one the current phase renders from; designs saved
    before the split fall back to the old single Host design. */
-function hostDesignKey(){return state.phase==="lobby"?"hostIdle":"hostGame";}
+function hostDesignKey(){return (state.phase==="lobby"&&!hostWinnerHoldActive())?"hostIdle":"hostGame";} /* v105: while the winner hold is up in the next round's lobby, the Host screen keeps the GAME design the winner screen was showing — not the idle/lobby design — so nothing jumps when the room moves on underneath it */
 function hostDesign(){var d=liveDesign[hostDesignKey()];return d||liveDesign.host;}
 function applyAccent(stageEl,d){stageEl.style.setProperty("--amber",d.accent);stageEl.style.color=d.text}
 
@@ -1285,6 +1285,51 @@ var state={
 };
 function elapsedNow(){ if(state.questionStartedAt) return Math.max(0,(Date.now()-state.questionStartedAt)/1000); if(state.timerDur>0) return Math.max(0,state.timerDur-state.timeLeft); return 0; }
 function fmtSecs(v){ return v===null||v===undefined?"—":(Math.round(v*10)/10)+"s"; }
+/* ================= v105: WINNER SCREEN STAYS ON THE HOST TV =================
+   After a round ends, the winner shows on every screen for the usual
+   dwell, then the room advances to the next round's lobby exactly as
+   before — the iPads show the name input and the new teams set their
+   names. The Host screen, instead of switching to the lobby, KEEPS
+   showing that winner screen until the next round actually starts.
+   This is a LOCAL display hold on the tab rendering the Host screen
+   only: at the moment the room leaves the finished phase for the
+   next lobby, this tab snapshots the winner it was showing (name,
+   both teams' names/scores/correct counts, the tie note, the badge
+   round/statement and the timer values), because the advance itself
+   resets the scores and clears the names underneath. While the room
+   sits in that lobby (the same sessionId + round the snapshot was
+   taken for) hostStageHTML renders the snapshot; the moment the
+   phase becomes playing the hold is cleared and the game takes
+   over. No Firebase fields, no room-state change, no dwell change:
+   the room, the iPads, scoring and the Automatic/Manual flow are
+   untouched. Applies to every round — after Round 3 the same hold
+   covers the Round 1 lobby the restart steps back to. */
+var hostWinnerHold=null;
+function hostWinnerHoldActive(){return !!(hostWinnerHold&&state.phase==="lobby"&&hostWinnerHold.forSessionId===state.sessionId&&hostWinnerHold.forRound===state.round);}
+function winnerTieNoteHTML(wn,a,b){
+  var tieNote="";
+  if(wn&&a.score===b.score){ /* v93: level scores, winner decided on speed — say so, with the two averages, wherever this screen holds the session's answer log (the host); follower screens show the winner's name from the published winnerName */
+    var wi=decideWinner();
+    if(wi!==-1){var avW=avgCorrectTime(wi), avL=avgCorrectTime(1-wi);
+      if(avW!==null)tieNote='<br>Tied on points — '+esc(wn)+' wins on average answer speed: '+fmtSecs(avW)+' per correct answer'+(avL!==null?(' vs '+fmtSecs(avL)+'.'):' — the other team had no correct answers.');}
+  }
+  return tieNote;
+}
+function winnerCentreHTML(wn,players,roundTotal,tieNote,round,gameMode){
+  var a=players[0],b=players[1];
+  var title=wn?(wn+" wins the game"):"It's a tie!"; /* v85: the winner is announced by the name that team SET (state.winnerName, published by the host at the finish) — "Team 1" / "Team 2" appears only when that team never set a name */
+  var centre='<div class="winner-box"><div class="trophy">'+(wn?"🏆":"🤝")+'</div><h2>'+esc(title)+'</h2><p>'+esc(a.name)+': <b>'+a.score+' pts</b> ('+a.correct+' correct) &nbsp;·&nbsp; '+esc(b.name)+': <b>'+b.score+' pts</b> ('+b.correct+' correct)<br>Out of '+roundTotal+' statements.'+tieNote+'</p></div>';
+  if(round<3)centre+='<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(gameMode==="auto"?"New teams Get Ready.....":("Next: Round "+(round+1)+" — new teams will set their names"))+'</div>'; /* v94: a round winner is not the end — the note says what happens next, in the mode's own terms */
+  return centre;
+}
+function captureHostWinnerHold(forSessionId,forRound){
+  var a=state.players[0],b=state.players[1],wn=displayWinnerName();
+  hostWinnerHold={forSessionId:forSessionId,forRound:forRound,round:state.round,idx:state.idx,
+    roundTotal:state.active.length||Math.min(state.roundSize||10,getTotal()),
+    winnerName:wn,tieNote:winnerTieNoteHTML(wn,a,b),
+    players:[{name:a.name,score:a.score,correct:a.correct},{name:b.name,score:b.score,correct:b.correct}],
+    timeLeft:state.timeLeft,timerDur:state.timerDur};
+}
 var timerId=null;
 var revealStartedAt=0; /* v51: when the current reveal began ON THIS SCREEN (local clock) — drives the player screens' corner countdown through the dwell; display only, the advance itself still arrives as a room-row change */
 var localRevealIdx=-1; /* v89 FALLBACK REVEAL: the question idx this follower screen (Host TV viewer / player iPad) has revealed on its OWN local countdown because the host's reveal row had not arrived by the time the countdown reached 0 — display only, never written to Firebase; the authoritative reveal (scores, winner, the 10-second break) still arrives as a room-row change and simply takes over, since the reveal rendering is identical either way */
@@ -3847,6 +3892,18 @@ function hostLoginSuccess(){
 var sessionNameDraft=[null,null]; /* per-session name being typed on a player iPad — kept across stage re-renders, wiped when a new session starts */
 function applyRemoteState(pl){
   lastHostState=pl;
+  /* v105 WINNER HOLD (Host TV viewer only — the iPads are players and
+     never hold): the room just left the finished phase for a
+     fresh-names lobby (the sessionId bump is that move — the next
+     round, or Round 1 again after Round 3), so snapshot the winner
+     BEFORE the lobby row below resets the scores, names and
+     winnerName. A same-session lobby (Admin Stop — back to lobby)
+     takes no hold. Any non-lobby phase — above all playing, the
+     next round starting — clears it. */
+  if(live.mode==="viewer"){
+    if(state.phase==="finished"&&pl.phase==="lobby"&&typeof pl.sessionId==="number"&&pl.sessionId!==state.sessionId&&typeof pl.round==="number")captureHostWinnerHold(pl.sessionId,pl.round);
+    else if(pl.phase&&pl.phase!=="lobby")hostWinnerHold=null;
+  }
   var sessionChanged=(typeof pl.sessionId==="number"&&pl.sessionId!==state.sessionId); /* a genuinely new session always takes over */
   if(sessionChanged){state.sessionId=pl.sessionId;sessionNameDraft=[null,null];joinDraft.n0="";joinDraft.n1=""; /* v21: a new session started — old names (and half-typed ones) never carry over */}
   if(typeof pl.round==="number"&&pl.round>=1&&pl.round<=3)state.round=pl.round; /* v82: the session's round, from the host's row */
@@ -4082,6 +4139,7 @@ function playerSendAnswer(val){
 }
 function disconnectLive(silent){
   var wasPlayer=live.mode==="player";
+  hostWinnerHold=null; /* v105: leaving the room ends any held winner screen */
   if(live.mode==="host"){try{if(window.localStorage)localStorage.removeItem(OPEN_ROOM_KEY);}catch(e){}} /* v19: the room is closed — stop pointing same-browser Host tabs at it */
   if(live.hostHbTimer){clearInterval(live.hostHbTimer);live.hostHbTimer=null;}
   if(live.mode==="host"){try{if(window.localStorage)localStorage.removeItem(HOST_HB_KEY);}catch(e){}} /* v32: room closed — the single-host guard releases this browser */
@@ -4330,11 +4388,11 @@ function updateLiveUI(){
 }
 
 /* ================= HOST STAGE ================= */
-function scoreTile(i,e){
-  var p=state.players[i], a=state.answers[i], q=getQ();
+function scoreTile(i,e,heldPlayer){ /* v105: heldPlayer is the winner-hold snapshot's team — its name/score/correct stay on the tile while the lobby resets the real ones underneath, with no lock line, exactly as on the finished screen */
+  var p=heldPlayer||state.players[i], a=state.answers[i], q=getQ();
   var lock="";
-  if(state.phase==="playing")lock='<span class="lock '+(a!==null?"done":"")+'">'+(a!==null?"🔒 Locked in":"Thinking…")+'</span>';
-  if(state.phase==="reveal"&&q)lock='<span class="lock '+(a!==null&&a===q.answer?"done":"")+'">'+(a===null?"— No answer — 0":a===q.answer?(state.lastGain[i]>0?("✓ ⚡ Correct & fastest +"+state.lastGain[i]):"✓ Correct — but slower, +0"):"✕ Wrong — 0")+'</span>'; /* v98: a clear ✓ on the tile of every team that tapped the right answer (both tiles when both did), ⚡ + points only on the fastest — the host's lastGain decides that, exactly as scored */
+  if(!heldPlayer&&state.phase==="playing")lock='<span class="lock '+(a!==null?"done":"")+'">'+(a!==null?"🔒 Locked in":"Thinking…")+'</span>';
+  if(!heldPlayer&&state.phase==="reveal"&&q)lock='<span class="lock '+(a!==null&&a===q.answer?"done":"")+'">'+(a===null?"— No answer — 0":a===q.answer?(state.lastGain[i]>0?("✓ ⚡ Correct & fastest +"+state.lastGain[i]):"✓ Correct — but slower, +0"):"✕ Wrong — 0")+'</span>'; /* v98: a clear ✓ on the tile of every team that tapped the right answer (both tiles when both did), ⚡ + points only on the fastest — the host's lastGain decides that, exactly as scored */
   /* v74: no extra transform scale on the tile — elStyle's font-size
      already carries the element's scale × text size, and the tile is
      em-sized from it, so the same settings always give the same size. */
@@ -4357,9 +4415,10 @@ function safeTimeLeft(){
   if(typeof state.timerDur==="number"&&isFinite(state.timerDur)&&state.timerDur>0)return state.timerDur;
   return null;
 }
-function timerHTML(){
-  var dur=(typeof state.timerDur==="number"&&isFinite(state.timerDur)&&state.timerDur>=0)?state.timerDur:10;
-  var left=safeTimeLeft();
+function timerHTML(held){ /* v105: held is the winner-hold snapshot — the timer keeps the finished screen's values instead of jumping to the lobby's full countdown */
+  var durRaw=held?held.timerDur:state.timerDur, leftRaw=held?held.timeLeft:state.timeLeft;
+  var dur=(typeof durRaw==="number"&&isFinite(durRaw)&&durRaw>=0)?durRaw:10;
+  var left=(typeof leftRaw==="number"&&isFinite(leftRaw)&&leftRaw>=0)?leftRaw:((typeof durRaw==="number"&&isFinite(durRaw)&&durRaw>=0)?durRaw:null);
   var pct=dur===0?100:(left===null?100:Math.max(0,Math.min(100,left/dur*100)));
   var num=dur===0?"∞":(left===null?"—":left);
   var paused=state.paused?' <span style="font-size:.6em">⏸ PAUSED</span>':"";
@@ -4398,17 +4457,20 @@ function cornerTimerHTML(){
 }
 function hostStageHTML(){
   ensureDesign();
+  var hold=hostWinnerHoldActive()?hostWinnerHold:null; /* v105: the room is in the next round's lobby, but this screen is still showing the winner — badge, timer, centre and score tiles all render from the snapshot until the round starts */
   var d=hostDesign(), total=getTotal(), q=getQ();
-  var roundTotal=state.active.length||Math.min(state.roundSize||10,total);
-  var badgeTxt=state.phase==="lobby"?"● Lobby":state.phase==="playing"?(showingReveal()?"Answer revealed":"● Live — question open"):state.phase==="reveal"?"Answer revealed":(state.round>=3?"Final result":"Round "+state.round+" result"); /* v89: a follower showing its own fallback reveal reads "Answer revealed" too · v94: rounds 1–2 end on their own result screen now, so the badge names the round result — only Round 3 is the final result */
+  var roundTotal=hold?hold.roundTotal:(state.active.length||Math.min(state.roundSize||10,total));
+  var badgeTxt=hold?(hold.round>=3?"Final result":"Round "+hold.round+" result"):state.phase==="lobby"?"● Lobby":state.phase==="playing"?(showingReveal()?"Answer revealed":"● Live — question open"):state.phase==="reveal"?"Answer revealed":(state.round>=3?"Final result":"Round "+state.round+" result"); /* v89: a follower showing its own fallback reveal reads "Answer revealed" too · v94: rounds 1–2 end on their own result screen now, so the badge names the round result — only Round 3 is the final result */
   badgeTxt+=" · "+(state.gameMode==="manual"?"✋ Manual":"▶▶ Auto");
   var h='<div class="stage-bg" style="'+stageBgStyle(d)+'"></div><div class="stage-shade" style="opacity:'+(d.overlay/100)+'"></div>';
   h+=brandingHTML(d);
-  h+='<div class="stage-el" style="'+elStyle(d.els.badge)+'"><span class="stage-badge '+(state.phase==="playing"&&!showingReveal()?"live":"")+'">'+badgeTxt+" · Statement "+(state.phase==="lobby"?0:Math.min(state.idx+1,roundTotal))+" / "+roundTotal+" · Round "+state.round+" of 3"+'</span></div>'; /* v82: rounds run in bank order — the badge names the round, not a random pick */
-  if(!showingReveal())h+='<div class="stage-el" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML()+'</div></div>'; /* v87: NO timer on the Host screen while the answer is revealing — the countdown belongs to the question; on reveal the layer is not rendered at all. It shows in the lobby, while playing and on the final result exactly as before. (Player screens are unchanged: their timer already renders only while playing.) */
+  h+='<div class="stage-el" style="'+elStyle(d.els.badge)+'"><span class="stage-badge '+(state.phase==="playing"&&!showingReveal()?"live":"")+'">'+badgeTxt+" · Statement "+(hold?Math.min(hold.idx+1,roundTotal):state.phase==="lobby"?0:Math.min(state.idx+1,roundTotal))+" / "+roundTotal+" · Round "+(hold?hold.round:state.round)+" of 3"+'</span></div>'; /* v82: rounds run in bank order — the badge names the round, not a random pick */
+  if(!showingReveal())h+='<div class="stage-el" style="'+elStyle(d.els.timer)+'"><div>'+timerHTML(hold)+'</div></div>'; /* v87: NO timer on the Host screen while the answer is revealing — the countdown belongs to the question; on reveal the layer is not rendered at all. It shows in the lobby, while playing and on the final result exactly as before. (Player screens are unchanged: their timer already renders only while playing.) */
   /* centre element: lobby panel / question / winner */
   var centre="";
-  if(state.phase==="lobby"){
+  if(hold){
+    centre=winnerCentreHTML(hold.winnerName,hold.players,roundTotal,hold.tieNote,hold.round,state.gameMode); /* v105: the held winner screen — the same box the dwell showed, while the room underneath is already in the next lobby and the new teams type their names on the iPads */
+  } else if(state.phase==="lobby"){
     /* v76: NO sample text on the live Host screen — samples live only in
        the designer previews, where they exist so sizes and wrapping can
        be judged. The live screen shows the real lobby here, and during a
@@ -4443,15 +4505,7 @@ function hostStageHTML(){
   } else if(state.phase==="finished"){
     var a=state.players[0],b=state.players[1];
     var wn=displayWinnerName(); /* v93: the decided winner's name — on a tied score this is the average-speed tie-break winner (the host's published winnerName, or this screen's own decideWinner) — so level scores with a winner decided no longer read as “It's a tie!” */
-    var title=wn?(wn+" wins the round "+state.round):"It's a tie!"; /* v85: the winner is announced by the name that team SET (state.winnerName, published by the host at the finish) — “Team 1” / “Team 2” appears only when that team never set a name · v94: on rounds 1–2 the box announces the ROUND winner — the series win is Round 3's alone */
-    var tieNote="";
-    if(wn&&a.score===b.score){ /* v93: level scores, winner decided on speed — say so, with the two averages, wherever this screen holds the session's answer log (the host); follower screens show the winner's name from the published winnerName */
-      var wi=decideWinner();
-      if(wi!==-1){var avW=avgCorrectTime(wi), avL=avgCorrectTime(1-wi);
-        if(avW!==null)tieNote='<br>Tied on points — '+esc(wn)+' wins on average answer speed: '+fmtSecs(avW)+' per correct answer'+(avL!==null?(' vs '+fmtSecs(avL)+'.'):' — the other team had no correct answers.');}
-    }
-    centre='<div class="winner-box"><div class="trophy">'+(wn?"🏆":"🤝")+'</div><h2>'+esc(title)+'</h2><p>'+esc(a.name)+': <b>'+a.score+' pts</b> ('+a.correct+' correct) &nbsp;·&nbsp; '+esc(b.name)+': <b>'+b.score+' pts</b> ('+b.correct+' correct)<br>Out of '+roundTotal+' statements.'+tieNote+'</p></div>';
-    if(state.round<3)centre+='<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.gameMode==="auto"?"New teams Get Ready.....":("Next: Round "+(state.round+1)+" — new teams will set their names"))+'</div>'; /* v94: a round winner is not the end — the note says what happens next, in the mode's own terms */
+    centre=winnerCentreHTML(wn,state.players,roundTotal,winnerTieNoteHTML(wn,a,b),state.round,state.gameMode);
   } else if(q){
     var autoNote=(state.phase==="reveal"&&state.gameMode==="auto"&&!state.paused)?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">'+(state.idx<roundTotal-1?"Next statement coming up…":(state.round<3?("Round "+state.round+" winner coming up…"):"Winner coming up…"))+'</div>' /* v82: a round's last reveal leads into the next round, not the winner — the winner only follows Round 3 · v94: rounds 1–2 now end on their own winner screen first, so the last reveal leads into THAT round's winner, and the next round follows it */:(state.phase==="reveal"&&state.paused?'<div style="margin-top:10px;font-size:13.5px;font-weight:700;opacity:.9">⏸ Paused</div>':"");
     var whyBit=(showingReveal()&&qWhy(q))?'<div class="answer-why" style="font-size:'+whyEm(d.els.question,1)+'"><b>Answer:</b> '+esc(qWhy(q))+'</div>':""; /* v62: the statement's explanation, only when it has one · v87: sized by the Question element's own Why text size (whyFs, default 140% — bigger than before) */
@@ -4488,8 +4542,8 @@ function hostStageHTML(){
      the game starts the game screen takes over and this is gone. Its
      visibility/position/size are the designer's “Terms & conditions”
      element, so it can be hidden or shown from the designer. */
-  if(state.phase==="lobby"&&d.els.terms&&d.els.terms.show){var termsEl={};for(var tk in d.els.terms)termsEl[tk]=d.els.terms[tk];termsEl.fs=(d.termsSize||100);h+='<div class="stage-el'+(d.els.terms.w?" boxed":"")+'" style="'+elStyle(termsEl)+'"><div class="terms-panel" style="'+(d.termsColor?('color:'+d.termsColor+';'):'')+'">'+termsHTMLFor(d)+'</div></div>';} /* v75: the terms box follows the ONE sizing rule — elStyle with the element's scale and the terms text size as its fs — exactly the designer's model, so the terms look the same in both */
-  h+=scoreTile(0,d.els.score1)+scoreTile(1,d.els.score2);
+  if(state.phase==="lobby"&&!hold&&d.els.terms&&d.els.terms.show){ /* v105: no terms panel over the held winner screen — it returns with the ordinary lobby once the hold clears */var termsEl={};for(var tk in d.els.terms)termsEl[tk]=d.els.terms[tk];termsEl.fs=(d.termsSize||100);h+='<div class="stage-el'+(d.els.terms.w?" boxed":"")+'" style="'+elStyle(termsEl)+'"><div class="terms-panel" style="'+(d.termsColor?('color:'+d.termsColor+';'):'')+'">'+termsHTMLFor(d)+'</div></div>';} /* v75: the terms box follows the ONE sizing rule — elStyle with the element's scale and the terms text size as its fs — exactly the designer's model, so the terms look the same in both */
+  h+=scoreTile(0,d.els.score1,hold?hold.players[0]:null)+scoreTile(1,d.els.score2,hold?hold.players[1]:null);
   /* No tabs, no buttons on the Host screen — Admin controls the game. */
   return h;
 }
@@ -4717,7 +4771,7 @@ function playerStageHTML(i){
     body='<div class="p-wait"><b style="font-size:1.125em">'+lobbyHead+'</b><br>'+lobbySub+joinBit+'</div>';
   } else if(state.phase==="finished"){
     var wn=displayWinnerName(); /* v93: the decided winner by their SET name, as published by the host — on a tied score this is the average-speed tie-break winner, so a level finish is only “a tie” here when the host decided no winner */
-    var win=!wn?"It's a tie! 🤝":(wn===p.name?(state.round>=3?"🏆 You win!":"🏆 You win this round!"):esc(wn)+" wins the round "+state.round); /* v85: the other team's win is announced by their SET name, as published by the host · v94: rounds 1–2 end on a ROUND winner here too — the wording says round, and only Round 3 says game over */
+    var win=!wn?"It's a tie! 🤝":(wn===p.name?(state.round>=3?"🏆 You win!":"🏆 You win this round!"):esc(wn)+" wins the game"); /* v85: the other team's win is announced by their SET name, as published by the host · v94: rounds 1–2 end on a ROUND winner here too — the wording says round, and only Round 3 says game over */
     body='<div class="p-wait"><b style="font-size:1.19em">'+(state.round>=3?("Game over — "+win):("Round "+state.round+" over — "+win))+'</b><br>You scored <b>'+p.score+' points</b>.</div>'; /* v88: points only on the player screens — the game-over line no longer adds a count of right answers after the points */
   } else if(state.phase==="playing"&&!rev){
     qHTML=q&&q.text?'<div class="p-q">'+esc(q.text)+'</div>':""; /* v83: the statement ALONE in its own layer — the "Round · Statement N of M — Myth or Fact?" progress line that used to sit above it on the player screens is gone entirely (the Host screen and Admin still show the progress; the players just read the statement) */ /* v76: the countdown that used to sit as a fixed pill above the question now lives in the designed Timer layer above — one timer on the player screen, placed and sized in the designer */
@@ -5253,6 +5307,7 @@ function startGame(){
      until they are). A Start pressed in the lobby itself is
      untouched: the names set there ARE the fresh ones. */
   if(state.phase==="finished"){
+    captureHostWinnerHold(state.sessionId+1,1); /* v105: snapshot the winner before this step to the Round 1 lobby resets it — the Host screen keeps showing it while the new teams set their names, until the round starts */
     state.round=1; state.sessionId++; state.inSession=false; state.winnerName=null;
     state.idx=0; state.active=[]; state.answers=[null,null]; state.pAns=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0]; state.answerLog=[]; state.seqCounter=0;
     state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0});
@@ -5276,7 +5331,7 @@ function startGame(){
   state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0}); /* v86: every round starts at 0 — scores are never added together across rounds */
   if(freshSession)state.sessionId++; /* a new series = a new sessionId (names were entered fresh in the lobby for it) */
   state.seqCounter=0; state.answerLog=[]; /* v86: this round's answers only — the log belongs to this round's session record */
-  state.idx=0;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();revealStartedAt=0;localRevealIdx=-1;localRevealStartedAt=0;state.winnerName=null; /* v85: a new game clears the last winner's name · v101: no stale reveal stamps carry into the new round */
+  state.idx=0;state.answers=[null,null];state.pAns=[null,null];state.answerTimes=[null,null];state.answerSeq=[null,null];state.lastGain=[0,0];state.phase="playing";state.timeLeft=state.timerDur;state.paused=false;state.questionStartedAt=Date.now();revealStartedAt=0;localRevealIdx=-1;localRevealStartedAt=0;state.winnerName=null; hostWinnerHold=null; /* v105: the round is starting — the held winner screen clears and the game takes over · v85: a new game clears the last winner's name · v101: no stale reveal stamps carry into the new round */
   state.inSession=true;
   live.extraDelta={"pAns/0":null,"pAns/1":null}; /* v57: last game's answers sit in the players' own fields — they are cleared exactly once, here at game start, as part of this start publish; the host's normal publish never carries them */
   beginSessionRecord(); /* v28 + v86: open the Firebase session record for THIS ROUND — every round gets its own record (the 1st / 2nd / 3rd round game session), never one shared record across rounds */
@@ -5413,6 +5468,7 @@ function advanceToNextRound(){
   if(!roundWinnerPending)return; /* v94: the move to the next round is taken only from a round winner still on screen — the Automatic dwell or Admin's Next Question tap; anything else that lands here has nothing to advance */
   roundWinnerPending=false; roundWinnerStartedAt=0; clearRoundAdvanceTimer();
   var doneRound=state.round;
+  captureHostWinnerHold(state.sessionId+1,doneRound+1); /* v105: snapshot this round's winner before the advance resets the scores and names — the Host screen keeps showing it through the next round's lobby, until that round starts */
   curSess=null; /* the round's record is closed (finishGame saved it as finished when the winner went up); the next round opens its own record at Start (beginSessionRecord in startGame) */
   state.round=doneRound+1;
   state.sessionId++;
@@ -5424,8 +5480,8 @@ function advanceToNextRound(){
   render();
   toast("🏁 Round "+doneRound+" complete — saved as its own session. Round "+state.round+" of 3 is next: a fresh game, scores start again at 0. New players: add your names on the iPads to join this round.");
 }
-function endGame(){if(live.mode==="player"){toast("Only Admin / host can end the game");return;}clearAutoAdvance();cancelRoundAdvance();stopTimer();state.paused=false;state.phase="finished";state.inSession=false;state.winnerName=winnerNameFromPlayers();sfxWinner();render();saveSessionRecord("finished");toast("Game stopped by Admin — winner is on the Host screen 🏆");} /* v53: winner fanfare · v85: same winner-name decision as a natural finish · v94: an Admin stop cancels any owed round move — the winner it shows is final */
-function stopToLobby(){if(live.mode==="player"){toast("Only Admin / host can stop the game");return;}clearAutoAdvance();cancelRoundAdvance();stopTimer();state.paused=false;state.phase="lobby";state.winnerName=null;state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;render();toast("■ Game stopped — back to lobby. Scores kept; press Start to play again.");}
+function endGame(){if(live.mode==="player"){toast("Only Admin / host can end the game");return;}clearAutoAdvance();cancelRoundAdvance();hostWinnerHold=null;stopTimer();state.paused=false;state.phase="finished";state.inSession=false;state.winnerName=winnerNameFromPlayers();sfxWinner();render();saveSessionRecord("finished");toast("Game stopped by Admin — winner is on the Host screen 🏆");} /* v53: winner fanfare · v85: same winner-name decision as a natural finish · v94: an Admin stop cancels any owed round move — the winner it shows is final */
+function stopToLobby(){if(live.mode==="player"){toast("Only Admin / host can stop the game");return;}clearAutoAdvance();cancelRoundAdvance();hostWinnerHold=null;stopTimer();state.paused=false;state.phase="lobby";state.winnerName=null;state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;render();toast("■ Game stopped — back to lobby. Scores kept; press Start to play again.");}
 function restartGame(){if(live.mode==="player"){toast("Only Admin / host can restart");return;}clearAutoAdvance();state.paused=false;state.inSession=false;startGame();} /* v30: startGame reports the outcome — no unconditional “restarted” toast · v82: a restart is a fresh session — back to Round 1 with scores reset, as a restart always was */
 function togglePause(){
   if(live.mode==="player")return;
@@ -5443,7 +5499,7 @@ function togglePause(){
   }
   render();
 }
-function resetGame(){if(live.mode==="player")return;clearAutoAdvance();cancelRoundAdvance();stopTimer();state.sessionId++;state.round=1;state.inSession=false;state.phase="lobby";state.idx=0;state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;state.paused=false;render();toast("Back to lobby for a new session — each iPad clears its own name & Ready, so the name bar shows on both iPads again. Scores kept; Start Game resets scores.");}
+function resetGame(){if(live.mode==="player")return;clearAutoAdvance();cancelRoundAdvance();hostWinnerHold=null;stopTimer();state.sessionId++;state.round=1;state.inSession=false;state.phase="lobby";state.idx=0;state.answers=[null,null];state.answerTimes=[null,null];state.lastGain=[0,0];state.timeLeft=state.timerDur;state.paused=false;render();toast("Back to lobby for a new session — each iPad clears its own name & Ready, so the name bar shows on both iPads again. Scores kept; Start Game resets scores.");}
 function newSession(){
   /* Activation flow: between groups of guests, Admin taps New Session.
      Scores, answers and NAMES all clear and every iPad shows its name bar
@@ -5451,7 +5507,7 @@ function newSession(){
      nobody ever re-enters the room code during the day. */
   if(live.mode==="player"){toast("Only Admin / host can start a new session");return;}
   if(curSess&&state.answerLog.length){saveSessionRecord(state.phase==="finished"?"finished":"ended");} curSess=null; /* v28: close out the previous game's record before wiping it */
-  clearAutoAdvance(); cancelRoundAdvance(); stopTimer(); state.paused=false; state.sessionId++; /* v57: Ready and the names are the iPads' own seat fields — they clear them themselves when this new session reaches them in the lobby (playerReconcile); the host clears only the scores it owns */
+  clearAutoAdvance(); cancelRoundAdvance(); hostWinnerHold=null; stopTimer(); state.paused=false; state.sessionId++; /* v57: Ready and the names are the iPads' own seat fields — they clear them themselves when this new session reaches them in the lobby (playerReconcile); the host clears only the scores it owns */
   state.players.forEach(function(p){p.score=0;p.streak=0;p.correct=0;});
   state.answers=[null,null]; state.answerTimes=[null,null]; state.answerSeq=[null,null]; state.lastGain=[0,0]; state.answerLog=[]; state.active=[]; state.phase="lobby"; state.idx=0; state.timeLeft=state.timerDur;
   state.round=1; state.inSession=false; /* v82: a new session starts again at Round 1 */
