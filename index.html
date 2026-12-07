@@ -957,7 +957,7 @@ footer{max-width:1240px;margin:0 auto;padding:0 16px 26px;color:var(--muted2);fo
 /* Single source of truth for the build version — every screen's
    top label and the About line are filled from this one string.
    Bump this one value when the build version changes. */
-var BUILD_VERSION="Build v103";
+var BUILD_VERSION="Build v104";
 (function(){var els=document.querySelectorAll("[data-version-label]");for(var i=0;i<els.length;i++)els[i].textContent=BUILD_VERSION;})();
 /* v102 WAKE LOCK — every screen (Host, both iPad players, Admin,
    Leaderboard TV) asks the browser to keep the screen awake, so no
@@ -1290,6 +1290,9 @@ var revealStartedAt=0; /* v51: when the current reveal began ON THIS SCREEN (loc
 var localRevealIdx=-1; /* v89 FALLBACK REVEAL: the question idx this follower screen (Host TV viewer / player iPad) has revealed on its OWN local countdown because the host's reveal row had not arrived by the time the countdown reached 0 — display only, never written to Firebase; the authoritative reveal (scores, winner, the 10-second break) still arrives as a room-row change and simply takes over, since the reveal rendering is identical either way */
 var localAnswerIdx=-1; /* v89: the question idx whose REAL answer + Why this follower already holds locally — the host publishes them with the question itself (see hostOwnedState), so the fallback never has to guess an answer; -1 while no answer is held for the current question */
 var localRevealStartedAt=0; /* v90: when THIS screen's own fallback reveal began (local clock) — the 10-second Automatic dwell ("Next question in…") now starts from THIS stamp on a fallback reveal, instead of waiting for the host's reveal row to stamp revealStartedAt: the answer no longer sits in a dead wait before the countdown starts. When the authoritative reveal row lands, applyRemoteState adopts this stamp as revealStartedAt, so the countdown continues from where the local one had reached — no restart, no double count, no second dwell. Display only, like the fallback itself; the advance still arrives as a room-row change. */
+var nudgeRevealStartedAt=0; /* v104: when THIS screen's own fallback reveal began, kept ONLY for nudge timing (followerNudgeRevealStuck) — the same moment localRevealStartedAt is stamped, but NEVER cleared or restarted when the Host's authoritative reveal takes over. v103's b6 fix restarts revealStartedAt on a late authoritative reveal (so the warning does not stay red) and clears localRevealStartedAt, which also delayed the wake-up nudge by a fresh 20 seconds; this separate stamp keeps the nudge firing promptly, as in v102, while the warning display keeps the v103 behaviour. Display never reads it. */
+var nudgeRevealKey=null; /* v104: which question nudgeRevealStartedAt belongs to (session|round|idx) — the stamp is inert for any other question, so it can never nudge a later question early */
+var revealConfirmedAt=0; /* v104: when the Host's authoritative reveal row actually arrived on this follower screen. The corner dwell countdown still counts from revealStartedAt (which may adopt the earlier local fallback stamp, v90), but the "Waiting for Host…" / "Connection disconnected" display counts from THIS stamp: the Host advances one dwell after ITS reveal, so counting the warning from the earlier fallback stamp flashed "Waiting for Host…" for a fraction of a second on every healthy timeout question. Counting from the confirmation, the warning shows only when the Host genuinely has not advanced a full dwell after confirming. */
 var followerQStartedAt=0; /* v102: when the current question started ON THIS follower screen's own clock — stamped in applyRemoteState when a NEW question arrives, from the row's remaining seconds (now minus the elapsed part), and kept for that same question so mid-question rows never bounce the countdown. The follower tick recomputes timeLeft from this stamp + timerDur by the wall clock (Date.now()), exactly like the Host — a late tick snaps to the true remaining time instead of drifting. Display only; the Host stays authoritative. */
 var followerQKey=null; /* v102: which question followerQStartedAt belongs to (session|round|idx) — a different key is a new question and re-stamps; the same key keeps the stamp */
 var followerPausedAt=0; /* v102: when Admin's Pause began on this follower screen, so unpausing can shift the countdown stamp (and the dwell stamps) by the paused span — a pause never eats the countdown */
@@ -1343,7 +1346,7 @@ var hostWriteSeq=0; /* v42: stamps each room write with this tab's id + a counte
 var adoptHostSeq=null; /* v55: the hostSeq stored in the existing room row, read on create/takeover — the (re)starting host continues from it, so its writes never carry a lower hostSeq than followers have already seen */
 var pendingWantSlot=null; /* set by a /PlayerN screen's own join form so the host pins that exact slot */
 var joinDraft={"c0":"","n0":"","c1":"","n1":""}; /* v19: text typed into a player screen's join form, kept across stage re-renders (see render()) */
-var lastHostState=null, liveMyAnswer=null, liveMyIdx=-1, roomWriteQueued=false;
+var lastHostState=null, liveMyAnswer=null, liveMyIdx=-1, roomWriteQueued=false, roomWriteGen=0; /* v104: roomWriteGen identifies the pending queued write, so the worker clock can flush it and the original 60ms timer then no-ops instead of writing twice */
 
 /* Per-screen publish stamps — a screen only accepts a design whose
    stamp for that screen is at least as new as the one it already has,
@@ -2397,13 +2400,25 @@ function writeRoomState(){
   if(!changed&&last)return Promise.resolve(true); /* the room already holds exactly this state — nothing to send */
   upd.ts=Date.now(); upd.hostTab=tabId; upd.lastWriter=tabId; upd.hostSeq=++hostWriteSeq;
   upd.hostClaim={tab:tabId,at:upd.ts}; /* v57: the single-host claim rides with every host write — see hostCreateRoom / stepDownHost */
+  /* v104: the delta baseline moves when the write is ISSUED, not when
+     its promise resolves. A throttled Host can leave that promise
+     unresolved for a long time; with the baseline frozen, a field
+     that returns to its baseline value (phase playing → reveal →
+     playing) is omitted from the next delta and every follower stays
+     stuck on the reveal while the Host plays on. If this write
+     fails, the catch below drops the baseline so the next write
+     resends the full state. The one-off extraDelta clears at issue
+     for the same reason — re-sending it late could wipe a fresh
+     answer (the game-start pAns clear). */
+  live.lastSentHost=cur;
+  if(live.extraDelta===extra)live.extraDelta=null;
   return r.update(fbClean(upd)).then(function(){
     markRoomsOk(); live.lastWriteOkAt=Date.now(); live.lastWriteFailedAt=0; live.roomWriteFails=0; live.roomWriteErrorShown=false; live.claimAt=upd.ts; writeReconnectTried=false; clearLiveError(); /* v101: a confirmed room write is NOT game progress for the auto-refresh safety net — only a real reveal or advance stamps markHostProgress, so a Host that writes without advancing still reloads after 20 seconds of no game progress */
-    live.lastSentHost=cur;
-    if(live.extraDelta===extra)live.extraDelta=null;
     if(hostLinkDown)finishHostResume(); /* v101: a confirmed write proves the link is alive, so a hold still on after one is stale — clear it, shift the held clocks by the downtime, and resume the game by phase */
     return true;
   }).catch(function(err){
+    if(live.lastSentHost===cur)live.lastSentHost=null; /* v104: this write did not land — the next one resends everything */
+    if(extra&&!live.extraDelta)live.extraDelta=extra;
     noteRoomsError(err); live.lastWriteFailedAt=Date.now(); live.roomWriteFails=(live.roomWriteFails||0)+1;
     if(!live.roomWriteErrorShown){live.roomWriteErrorShown=true;setLiveError("\u2715 Firebase has not confirmed the last room save \u2014 the other screens cannot see the current game yet. This screen is reconnecting itself; this message clears when a save lands.");}
     /* v97: a write that FAILS while .info/connected still says the
@@ -2417,7 +2432,8 @@ function writeRoomState(){
   });
 }
 
-function queueRoomWrite(){ if(roomWriteQueued) return; roomWriteQueued=true; setTimeout(function(){roomWriteQueued=false;writeRoomState();},60); }
+function queueRoomWrite(){ if(roomWriteQueued) return; roomWriteQueued=true; var gen=++roomWriteGen; setTimeout(function(){if(gen!==roomWriteGen||!roomWriteQueued)return; roomWriteQueued=false;writeRoomState();},60); }
+function flushQueuedRoomWrite(){ if(!roomWriteQueued||live.claimPending||live.claimLost)return; roomWriteQueued=false; roomWriteGen++; writeRoomState(); } /* v104: publish the already-queued write now — the same single delta write the 60ms timer would have made, never an extra one (the generation bump makes that timer no-op). Called by the worker clock, so a throttled or dead main-thread timer can no longer hold a question/winner publish back from the followers. */
 /* ================= v47: THE HOST FOLLOWS ITS OWN ROOM ROW =================
    The host subscribes to changes on its room's row in rooms.
    Player taps land IN that row (see playerPatchState), so this one
@@ -2543,6 +2559,7 @@ function hostSubscribeRow(){
         hostResumePending=false;
         if(live.mode==="host"){try{finishHostResume();}catch(err2){logHostError("finishHostResume",err2);}}
       }
+      startHostClockWorker(); /* v104: a room-row arrival also offers the worker clock its start — event-driven, so it starts even if the main-thread timers are already dead */
       checkHostCountdownStall(false); /* v100: every room-row arrival is a chance to notice a stalled Host countdown — an event-driven check, since a throttled timer cannot detect its own throttling */
       hostAdvanceIfOverdue(); /* v101: every room-row arrival is also a chance to take an overdue step by the wall clock — a follower answer, a pause/unpause, any row */
     }
@@ -2837,6 +2854,7 @@ function beginHostAutoReloadResume(){
   if(!rec)return null;
   hostAutoReloadResumePending=true;
   live.mode="host"; live.code=rec.code; live.connected=false;
+  startHostClockWorker(); /* v104: the resumed Host gets its worker clock from the first moment, not whenever a main-thread timer next fires */
   live.claimPending=true; live.claimLost=false; live.lastSentHost=null; /* no writes until the saved game is adopted */
   live.occupied=[null,null]; live.ready=[false,false]; live.lastSeen=[0,0];
   var code=rec.code;
@@ -2999,6 +3017,7 @@ function hostCreateRoom(){
   hostBlocked=null;
   autoStartFiredKey=null; if(autoStartTimer){clearTimeout(autoStartTimer);autoStartTimer=null;} /* v52: a freshly created room gets a fresh automatic-start latch */
   live.code=getDailyRoomCode(); live.mode="host"; live.connected=false; live.occupied=[null,null]; live.ready=[false,false]; live.lastSeen=[0,0]; /* today's code — the same room all day, reopening never changes it */
+  startHostClockWorker(); /* v104: start the worker clock the moment this tab becomes the Host — before any throttling can develop */
   live.claimPending=true; live.claimLost=false; live.lastSentHost=null; /* v57: no writes until the Firebase host-claim check below passes; a fresh create then sends its owned fields once, as a delta */
   try{if(window.localStorage)localStorage.setItem(OPEN_ROOM_KEY,live.code);}catch(e){}
   var hadAdopt=(!!adoptSeats||typeof adoptHostSeq==="number"); /* takeover already read the existing row — its seats and write count are adopted below, no second read needed */
@@ -3870,6 +3889,8 @@ function applyRemoteState(pl){
         if(followerQStartedAt)followerQStartedAt+=pausedSpan;
         if(revealStartedAt)revealStartedAt+=pausedSpan;
         if(localRevealStartedAt)localRevealStartedAt+=pausedSpan;
+        if(nudgeRevealStartedAt)nudgeRevealStartedAt+=pausedSpan; /* v104: the nudge stamp excludes the paused span too, exactly like the display stamps */
+        if(revealConfirmedAt)revealConfirmedAt+=pausedSpan; /* v104: and the warning-display stamp */
       }
       followerPausedAt=0;
     }
@@ -3908,8 +3929,8 @@ function applyRemoteState(pl){
   /* v51: stamp the moment THIS screen enters the reveal — the player
      screens' corner countdown (“Next question in 3… 2… 1…”) runs off
      this local stamp and the shared dwell length, nothing else. */
-  if(pl.phase==="reveal"&&(state.phase!=="reveal"||!revealStartedAt))revealStartedAt=(localRevealIdx===validIdx&&localRevealStartedAt&&(Date.now()-localRevealStartedAt)<AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS)?localRevealStartedAt:Date.now(); /* v103 (b6): adopt the local stamp only while it is younger than dwell + grace (20s) — a staler stamp would keep the "Connection disconnected" warning red for the rest of the dwell even though the Host has now confirmed, so the reveal clock restarts from this authoritative arrival instead. Warning thresholds and grace unchanged. · v90 TAKEOVER: if this screen's own fallback reveal already started the dwell for this same question, the authoritative row ADOPTS that local start instead of stamping now — the "Next question in…" countdown continues from where the local one had reached (no restart, no second 10-second wait, no double count); a screen that never fell back stamps now, exactly as before */
-  else if(pl.phase&&pl.phase!=="reveal")revealStartedAt=0;
+  if(pl.phase==="reveal"&&(state.phase!=="reveal"||!revealStartedAt)){revealStartedAt=(localRevealIdx===validIdx&&localRevealStartedAt&&(Date.now()-localRevealStartedAt)<AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS)?localRevealStartedAt:Date.now();revealConfirmedAt=Date.now();} /* v103 (b6): adopt the local stamp only while it is younger than dwell + grace (20s) — a staler stamp would keep the "Connection disconnected" warning red for the rest of the dwell even though the Host has now confirmed, so the reveal clock restarts from this authoritative arrival instead. Warning thresholds and grace unchanged. v104: this restart is DISPLAY only — nudgeRevealStartedAt keeps the original fallback moment, so the wake-up nudge is not delayed by it (followerNudgeRevealStuck), and revealConfirmedAt stamps the authoritative arrival for the warning display. · v90 TAKEOVER: if this screen's own fallback reveal already started the dwell for this same question, the authoritative row ADOPTS that local start instead of stamping now — the "Next question in…" countdown continues from where the local one had reached (no restart, no second 10-second wait, no double count); a screen that never fell back stamps now, exactly as before */
+  else if(pl.phase&&pl.phase!=="reveal"){revealStartedAt=0;revealConfirmedAt=0;}
   if(VALID_PHASES.indexOf(pl.phase)!==-1)state.phase=pl.phase;
   if(validIdx!==null)state.idx=validIdx;
   if(newTimerDur!==null)state.timerDur=newTimerDur;
@@ -4003,7 +4024,7 @@ function applyRemoteState(pl){
      question; any row that is not a playing row retires a fallback
      (the authoritative reveal row takes over the identical display). */
   if(pl.phase==="playing"&&validIdx!==null){localAnswerIdx=(pl.correctAnswer===null||pl.correctAnswer===undefined)?-1:validIdx;if(validIdx!==localRevealIdx)localRevealStartedAt=0;} /* v90: a playing row for a question this screen has NOT fallback-revealed clears any stale local dwell stamp, so a later fallback always stamps its own fresh start */
-  if(pl.phase!=="playing"){localRevealIdx=-1;localRevealStartedAt=0;} /* v90: the local dwell stamp retires together with the fallback — on a reveal row it has already been handed over to revealStartedAt above, so clearing it here loses nothing */
+  if(pl.phase!=="playing"){localRevealIdx=-1;localRevealStartedAt=0;} /* v90: the local dwell stamp retires together with the fallback — on a reveal row it has already been handed over to revealStartedAt above, so clearing it here loses nothing. v104: nudgeRevealStartedAt is deliberately NOT cleared here — it keeps the fallback's original moment for nudge timing, guarded by its question key */
   if(pl.phase==="reveal"&&live.mySlot!==null&&pl.playerAnswers){var mine=pl.playerAnswers[live.mySlot];if(mine!==null&&mine!==undefined)liveMyAnswer=mine;}
   if(pl.phase==="lobby"){liveMyAnswer=null;live.answerPending=false;}
   state.answers=[(pl.answersLocked&&pl.answersLocked[0])?true:null,(pl.answersLocked&&pl.answersLocked[1])?true:null];
@@ -4163,7 +4184,7 @@ function followerHostUnconfirmed(){
      last confirmed progress only — the dwell stamps. */
   if(live.mode!=="viewer"&&live.mode!=="player")return false;
   if(state.gameMode!=="auto"||state.paused)return false;
-  if(state.phase==="reveal"&&revealStartedAt&&Date.now()-revealStartedAt>=AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS)return true;
+  if(state.phase==="reveal"&&(revealConfirmedAt||revealStartedAt)&&Date.now()-(revealConfirmedAt||revealStartedAt)>=AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS)return true; /* v104: counted from the authoritative arrival, not the adopted fallback stamp */
   if(localRevealActive()&&localRevealStartedAt&&Date.now()-localRevealStartedAt>=AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS)return true;
   return false;
 }
@@ -4171,13 +4192,37 @@ function followerHostWaiting(){
   /* v102: the dwell has ended but the grace period has not — the
      Host is merely slow, so the pill says "Waiting for Host…"
      instead of claiming a disconnection. Same stamps and guards
-     as followerHostUnconfirmed, the window just before it. */
+     as followerHostUnconfirmed, the window just before it.
+     v104: the window opens 1.5 seconds after the dwell ends, not
+     the instant it ends — row-delivery jitter at the dwell
+     boundary flashed "Waiting for Host…" for a fraction of a
+     second on healthy games. A Host that is genuinely slow still
+     shows it; the disconnected warning and the nudge keep their
+     exact v102/v103 timing. */
   if(live.mode!=="viewer"&&live.mode!=="player")return false;
   if(state.gameMode!=="auto"||state.paused)return false;
   var now=Date.now();
-  if(state.phase==="reveal"&&revealStartedAt){var e1=now-revealStartedAt;if(e1>=AUTO_REVEAL_DWELL_MS&&e1<AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS)return true;}
-  if(localRevealActive()&&localRevealStartedAt){var e2=now-localRevealStartedAt;if(e2>=AUTO_REVEAL_DWELL_MS&&e2<AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS)return true;}
+  if(state.phase==="reveal"&&(revealConfirmedAt||revealStartedAt)){var e1=now-(revealConfirmedAt||revealStartedAt);if(e1>=AUTO_REVEAL_DWELL_MS+1500&&e1<AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS)return true;} /* v104: from the authoritative arrival — no healthy blip */
+  if(localRevealActive()&&localRevealStartedAt){var e2=now-localRevealStartedAt;if(e2>=AUTO_REVEAL_DWELL_MS+1500&&e2<AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS)return true;}
   return false;
+}
+function followerNudgeRevealStuck(){
+  /* v104: the NUDGE's own stuck check, independent of the warning
+     display. True when this screen's fallback reveal for the CURRENT
+     question began at least dwell + grace (20s) ago and the game is
+     still on that question's reveal (the local fallback, or the
+     Host's authoritative reveal that took it over). The stamp
+     (nudgeRevealStartedAt) is never restarted by that takeover, so
+     after a late Host reveal the nudge still fires on the next
+     1-second tick, as in v102 — while followerHostUnconfirmed (the
+     warning) keeps v103's restarted clock and does not stay red.
+     Same guards as the warning: follower screens, Automatic, not
+     paused. */
+  if(live.mode!=="viewer"&&live.mode!=="player")return false;
+  if(state.gameMode!=="auto"||state.paused)return false;
+  if(state.phase!=="reveal"&&!localRevealActive())return false;
+  if(!nudgeRevealStartedAt||nudgeRevealKey!==followerQuestionKey())return false;
+  return Date.now()-nudgeRevealStartedAt>=AUTO_REVEAL_DWELL_MS+FOLLOWER_STUCK_TIMEOUT_MS;
 }
 function maybeFollowerNudge(){
   /* v102 FOLLOWER NUDGE — the recovery for a Host whose timers froze
@@ -4208,7 +4253,7 @@ function maybeFollowerNudge(){
   try{
     if(live.mode!=="player"||!live.assigned||(live.mySlot!==0&&live.mySlot!==1)||!live.code)return false;
     if(state.paused||socketConnected===false)return false;
-    var stuck=followerHostUnconfirmed();
+    var stuck=followerHostUnconfirmed()||followerNudgeRevealStuck(); /* v104: the nudge also fires off its own never-reset stamp, so a late authoritative reveal (which restarts the warning clock) no longer delays the wake-up by a fresh 20 seconds */
     if(!stuck&&state.phase==="playing"&&!localRevealActive()&&state.timerDur>0&&followerQStartedAt&&followerQKey===followerQuestionKey()){
       if(Date.now()>=followerQStartedAt+state.timerDur*1000+FOLLOWER_NUDGE_PLAYING_OVERDUE_MS)stuck=true;
     }
@@ -4801,6 +4846,7 @@ var AUTO_REVEAL_DWELL_MS=10000; /* v62: the Automatic-mode break between questio
 var autoAdvanceTimer=null;
 var autoStartFiredKey=null; /* v52: “code|sessionId” the automatic start already fired for — the fire-once latch */
 var autoStartTimer=null; /* v52: the one scheduled automatic start, while it is in its short beat */
+var autoStartDueAt=0; /* v104: when that beat ends, by the wall clock — the worker clock fires the start from this stamp if the main-thread timer was throttled or killed */
 function maybeAutoStart(){
   if(state.gameMode!=="auto")return; /* Manual — Admin presses Start; both players being Ready changes nothing */
   if(state.phase!=="lobby"||state.paused)return; /* lobby only — never while playing or after the game finished */
@@ -4821,12 +4867,14 @@ function maybeAutoStart(){
      leaving the lobby inside the beat cancels the start (and frees
      the latch, so a later genuine both-Ready moment can still fire).
      This is one scheduled start, not a poll — nothing retries. */
-  autoStartTimer=setTimeout(function(){
-    autoStartTimer=null;
-    if(state.gameMode!=="auto"||state.phase!=="lobby"||!(live.ready[0]&&live.ready[1])||(live.mode!=="host"&&live.mode!=="offline")||hostLinkDown){autoStartFiredKey=null;return;} /* v97: never auto-start into a dropped link — the resume re-checks */
-    toast("✅ Both players are ready — starting automatically…");
-    startGame();
-  },600);
+  autoStartDueAt=Date.now()+600;
+  autoStartTimer=setTimeout(fireAutoStart,600);
+}
+function fireAutoStart(){
+  autoStartTimer=null; autoStartDueAt=0;
+  if(state.gameMode!=="auto"||state.phase!=="lobby"||!(live.ready[0]&&live.ready[1])||(live.mode!=="host"&&live.mode!=="offline")||hostLinkDown){autoStartFiredKey=null;return;} /* v97: never auto-start into a dropped link — the resume re-checks */
+  toast("✅ Both players are ready — starting automatically…");
+  startGame();
 }
 function clearAutoAdvance(){if(autoAdvanceTimer){clearTimeout(autoAdvanceTimer);autoAdvanceTimer=null;}}
 function scheduleAutoAdvance(delayMs){
@@ -4996,6 +5044,92 @@ function hostAdvanceIfOverdue(){
     else if(state.phase==="finished"&&roundWinnerPending)advanceToNextRound();
   }catch(err){
     logHostError("hostAdvanceIfOverdue",err);
+  }
+}
+/* ================= v104: HOST CLOCK THAT SURVIVES THROTTLING =================
+   The Host laptop sits untouched, and the browser/power throttling
+   slows or stops ALL of the page's main-thread timers together —
+   countdown tick, dwell timeout, 1-second sweep, auto-refresh check,
+   hold watchdog — so no timer-based recovery can fire and the game
+   stalls mid-question (v103 froze 40s on Round 2 Q9). The Wake Lock
+   keeps the screen on but does not keep timers at full speed.
+   So the Host's game-driving clock moves off the main thread: a
+   dedicated Web Worker (inline via Blob URL — this is a single HTML
+   file) posts a tick message every 250 milliseconds, so an owed step
+   is taken within a quarter second of falling due — the followers'
+   dwell ends and the next question is already there, with no
+   "Waiting for Host…" blip in between. Message delivery is
+   not subject to timer throttling, so the tick reaches the main
+   thread when setInterval/setTimeout do not. The Worker posts ticks
+   only — it never touches the DOM, Firebase, scores or game state;
+   every step is taken here, on the main thread, by the existing
+   wall-clock functions:
+   · hostAdvanceIfOverdue — reveal / dwell advance / round-winner
+     move, by Date.now() against the existing stamps (plus the
+     countdown's own reveal in Manual mode, and the countdown
+     display repaint, so the Host screen never sits frozen while
+     the game moves underneath it);
+   · the both-answers reveal, once its 900ms beat is due;
+   · the automatic start, once its 600ms beat is due (a between-
+     rounds lobby can no longer stall waiting for a dead timer);
+   · flushQueuedRoomWrite — the already-queued publish, so a dead
+     60ms timer cannot hold a question back from the followers;
+   · the v98 hold watchdog retry, once its 30s wait is due;
+   · hostAutoReloadTick — the v99 auto-refresh safety net, which
+     likewise no longer depends on a main-thread interval.
+   On a healthy page every one of these is a no-op or the same step
+   its own timer was about to take (the timers stay as first
+   trigger; whichever fires first takes the step and the other's
+   rechecks make it a no-op). No polling, no heartbeat, no new
+   Firebase listeners or writes — the only writes are the game
+   writes the Host already makes. Started once, when this tab is
+   the Host (the 1-second follow tick and the room listener both
+   offer the start; it no-ops until live.mode is "host"). If a
+   Worker cannot be created here (unsupported, or refused), it
+   fails silently and the page behaves exactly as v103 — main-
+   thread timers, follower nudge and auto-refresh as before. */
+var hostClockWorker=null, hostClockWorkerUrl=null, hostClockWorkerFailed=false;
+function startHostClockWorker(){
+  try{
+    if(hostClockWorker||hostClockWorkerFailed||live.mode!=="host")return;
+    if(typeof Worker!=="function"||typeof Blob!=="function"||!window.URL||typeof URL.createObjectURL!=="function"){hostClockWorkerFailed=true;return;}
+    hostClockWorkerUrl=URL.createObjectURL(new Blob(["setInterval(function(){postMessage(1);},250);"],{type:"text/javascript"}));
+    hostClockWorker=new Worker(hostClockWorkerUrl);
+    hostClockWorker.onmessage=function(){hostClockTick();};
+    hostClockWorker.onerror=function(){try{if(hostClockWorker)hostClockWorker.terminate();}catch(e){} hostClockWorker=null; hostClockWorkerFailed=true; /* fall back to the main-thread timers exactly as before */};
+  }catch(e){hostClockWorker=null;hostClockWorkerFailed=true;/* silent — a Host without the worker clock behaves exactly as v103 */}
+}
+function hostClockTick(){
+  try{
+    if(live.mode!=="host")return; /* only the tab driving the game; follower screens never take game steps */
+    hostAdvanceIfOverdue(); /* the owed step, if any, by the wall clock (Automatic) */
+    if(state.phase==="playing"&&!state.paused&&!hostLinkDown&&state.timerDur>0&&state.questionStartedAt&&Date.now()>=state.questionStartedAt+state.timerDur*1000){state.timeLeft=0;revealAnswer();} /* the countdown itself is due — the timer reveals in BOTH modes (v36), so a Manual game whose countdown interval was throttled or killed still reveals on time; only the advance waits for Admin, exactly as before */
+    if(state.phase==="playing"&&!state.paused&&!hostLinkDown&&state.answers[0]!==null&&state.answers[1]!==null&&bothAnswersKey===followerQuestionKey()&&bothAnswersInAt&&Date.now()-bothAnswersInAt>=900)revealAnswer(); /* both answers in and the beat is due — the same reveal maybeAutoReveal's timer would have taken */
+    if(autoStartTimer&&autoStartDueAt&&Date.now()>=autoStartDueAt){clearTimeout(autoStartTimer);fireAutoStart();} /* the automatic start's beat is due — fireAutoStart rechecks everything, exactly as its timer would */
+    if(hostLinkDown&&hostHoldWatchdogBaseAt&&Date.now()-hostHoldWatchdogBaseAt>=HOST_HOLD_WATCHDOG_MS){if(hostHoldWatchdogTimer){clearTimeout(hostHoldWatchdogTimer);hostHoldWatchdogTimer=null;}hostHoldWatchdogTick();} /* v98 watchdog retry, due by the wall clock even if its timer never fired */
+    flushQueuedRoomWrite(); /* publish whatever step above (or an earlier render) queued */
+    hostAutoReloadTick(); /* v99 safety net — still only after 20s of no progress, still rate-limited */
+    if(state.phase==="playing"&&!state.paused&&state.timerDur>0&&state.questionStartedAt){
+      /* The countdown DISPLAY too: if the main-thread interval is
+         throttled or dead, the Host screen's number would sit frozen
+         even while the game moves — repaint it from the wall clock
+         whenever the displayed second changes, exactly as the
+         startTimer tick does (the second-change guard means the two
+         paths never double-tick or double-paint). */
+      var remainMs=state.questionStartedAt+state.timerDur*1000-Date.now();
+      if(remainMs>0){
+        var left=Math.ceil(remainMs/1000);
+        if(left!==state.timeLeft){
+          state.timeLeft=left; sfxTick(left);
+          var hs=$("hostStage"); hs.innerHTML=hostStageHTML(); applyAccent(hs,hostDesign());
+          var s1=$("p1Stage"); s1.innerHTML=playerStageHTML(0); applyAccent(s1,liveDesign.player1);
+          var s2=$("p2Stage"); s2.innerHTML=playerStageHTML(1); applyAccent(s2,liveDesign.player2);
+          if(!$("view-admin").hidden)renderLiveMonitor();
+        }
+      }
+    }
+  }catch(err){
+    logHostError("hostClockTick",err);
   }
 }
 function hostResyncOnReturn(){
@@ -5175,10 +5309,13 @@ function answer(i,val){
 /* v20 game rule: the answer is revealed as soon as BOTH players have
    submitted (the countdown ending also reveals, via the timer). A short
    beat lets the second player see their own locked-in state first. */
+var bothAnswersInAt=0, bothAnswersKey=null; /* v104: when the second answer landed for the current question (session|round|idx) — the worker clock reveals from this stamp if the 900ms main-thread beat was throttled or killed */
 function maybeAutoReveal(){
   if(state.phase!=="playing"||hostLinkDown)return; /* v97: both answers in during an outage reveal on the resume, not unseen */
   if(state.answers[0]===null||state.answers[1]===null)return;
-  setTimeout(function(){ if(state.phase==="playing"&&!hostLinkDown) revealAnswer(); },900);
+  var key=followerQuestionKey();
+  if(bothAnswersKey!==key){bothAnswersKey=key;bothAnswersInAt=Date.now();}
+  setTimeout(function(){ if(state.phase==="playing"&&!hostLinkDown&&followerQuestionKey()===key) revealAnswer(); },900); /* v104: keyed to this question, so a beat timer the browser held for a minute can never reveal a later question early */
 }
 function revealAnswer(){
   if(live.mode==="player"||state.phase!=="playing"||hostLinkDown)return; /* v97: held with the link */
@@ -7019,6 +7156,7 @@ setInterval(hostAutoReloadTick,1000); /* v99: the auto-refresh check — ONE loc
    longer depends on a single setTimeout firing on time. */
 setInterval(function(){
   try{
+    startHostClockWorker(); /* v104: offer the worker clock its start once a second — it starts the moment this tab is the Host, then no-ops; from then on its ticks drive the game even if this interval is throttled or killed */
     hostAdvanceIfOverdue(); /* v102 HOST WALL-CLOCK SWEEP: on the Host tab (the function itself checks host + Automatic + not paused) every tick of this existing 1-second interval takes any overdue step by the wall clock — reveal, reveal-dwell advance, or round-winner move — so a throttled setTimeout can no longer stall the game; the setTimeouts remain the first trigger, this is the sweep behind them. No-op on follower screens. */
     var dwellOn=(state.phase==="reveal"||localRevealActive()); /* v90: the dwell runs on the authoritative reveal AND on this screen's own v89 fallback reveal — the fallback starts the same 10-second dwell locally instead of leaving a dead wait until the host's reveal row lands */
     if(!dwellOn)lastDwellN=null; /* v53: re-arm the dwell tick for the next reveal */
@@ -7057,7 +7195,7 @@ setInterval(function(){
     var fPrevLeft=state.timeLeft;
     state.timeLeft=fRemainMs>0?Math.ceil(fRemainMs/1000):0;
     if(state.timeLeft>0){if(state.timeLeft!==fPrevLeft)sfxTick(state.timeLeft);} /* v53: follower countdown tick — same rule as the host's timer (firm last 3s, soft before); v102: only when the displayed second changes */
-    else if(localRevealIdx!==state.idx&&localAnswerIdx===state.idx){localRevealIdx=state.idx;localRevealStartedAt=Date.now();sfxReveal();} /* v90: the fallback stamps its own dwell start in the same moment it fires — the 10-second "Next question in…" countdown runs from here (cornerTimerHTML + the dwell branch above), not from whenever the host's reveal row eventually lands · v89 FALLBACK REVEAL: this screen's own countdown just reached 0 and the host's reveal row has NOT arrived (it can sit queued behind a big design download on the same single Firebase connection) — reveal HERE, now, from the answer this screen already holds locally: the stage repaints below show the FACT/MYTH banner + Why at once. Display only — nothing is written to Firebase, answers stay locked by tap time, and scores/winner still arrive with the host's row; when that row lands it takes over the identical reveal display (applyRemoteState retires localRevealIdx), so there is no double reveal and no conflict. Armed only when the real answer is already on this screen (localAnswerIdx), so a screen that somehow never received it keeps waiting for the host's row exactly as before. */
+    else if(localRevealIdx!==state.idx&&localAnswerIdx===state.idx){localRevealIdx=state.idx;localRevealStartedAt=Date.now();nudgeRevealStartedAt=localRevealStartedAt;nudgeRevealKey=followerQuestionKey();sfxReveal();} /* v90: the fallback stamps its own dwell start in the same moment it fires — the 10-second "Next question in…" countdown runs from here (cornerTimerHTML + the dwell branch above), not from whenever the host's reveal row eventually lands · v89 FALLBACK REVEAL: this screen's own countdown just reached 0 and the host's reveal row has NOT arrived (it can sit queued behind a big design download on the same single Firebase connection) — reveal HERE, now, from the answer this screen already holds locally: the stage repaints below show the FACT/MYTH banner + Why at once. Display only — nothing is written to Firebase, answers stay locked by tap time, and scores/winner still arrive with the host's row; when that row lands it takes over the identical reveal display (applyRemoteState retires localRevealIdx), so there is no double reveal and no conflict. Armed only when the real answer is already on this screen (localAnswerIdx), so a screen that somehow never received it keeps waiting for the host's row exactly as before. */
     maybeFollowerNudge(); /* v102: playing-overdue case — countdown past its wall-clock deadline by ~5s, no Host reveal and no local fallback reveal: the same one-time nudge (deduped per question; no-op while the countdown is healthy) */
     var hs=$("hostStage"); if(hs&&currentView==="host"){hs.innerHTML=hostStageHTML();applyAccent(hs,hostDesign());}
     var s1=$("p1Stage"); if(s1&&currentView==="p1"){s1.innerHTML=playerStageHTML(0);applyAccent(s1,liveDesign.player1);}
